@@ -1,0 +1,129 @@
+"""What a mapper sees of one timeline item, and the map from Fusion bodies to SolidCraft bodies."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
+
+from .params import ParamMap
+from .report import Loss
+from .units import cm_to_mm, is_formula
+
+
+class NotMapped(Exception):
+    """A mapper cannot build this feature, or this option of it. The feature then falls back."""
+
+    def __init__(self, reason: str, suggestion: Optional[str] = None):
+        super().__init__(reason)
+        self.reason = reason
+        self.suggestion = suggestion
+
+
+class BodyMap:
+    """Fusion native body tokens to SolidCraft body names.
+
+    Body tokens stay the same over the timeline (docs/spike.md), so a token found in a pick names the body that the
+    last feature changing it reported. The component and name of each body are kept for bodies that no feature
+    reports, such as a derived body.
+    """
+
+    def __init__(self) -> None:
+        self._names: Dict[str, str] = {}
+        self._fusion: Dict[str, Tuple[Optional[str], str]] = {}
+        self._saved: Dict[str, Tuple[dict, dict]] = {}
+
+    def has(self, token: str) -> bool:
+        return token in self._names
+
+    def sc_name(self, token: str) -> str:
+        """The SolidCraft name of the body. Raises KeyError for a token that is not in the map."""
+        return self._names[token]
+
+    def bind(self, token: str, fusion_name: str, component: Optional[str] = None) -> str:
+        """Give the token a SolidCraft name that no other token has: the Fusion name, or the Fusion name with ` (2)`,
+        ` (3)` and so on when Fusion has that name in more than one component."""
+        current = self._names.get(token)
+        taken = set(self._names.values()) - {current}
+        name, n = fusion_name, 2
+        while name in taken:
+            name, n = f"{fusion_name} ({n})", n + 1
+        self._names[token] = name
+        self._fusion[token] = (component, fusion_name)
+        return name
+
+    def assign(self, token: str, sc_name: str, fusion_name: str, component: Optional[str] = None) -> None:
+        """Point the token at a SolidCraft body that exists already, for example a piece that a cut split off."""
+        for other in [t for t, n in self._names.items() if n == sc_name and t != token]:
+            self.drop(other)
+        self._names[token] = sc_name
+        self._fusion[token] = (component, fusion_name)
+
+    def drop(self, token: str) -> None:
+        self._names.pop(token, None)
+        self._fusion.pop(token, None)
+
+    def find(self, component: Optional[str], fusion_name: str) -> Optional[str]:
+        """The token of the body with this component and Fusion name, or None."""
+        for token, (comp, name) in self._fusion.items():
+            if name == fusion_name and (component is None or comp is None or comp == component):
+                return token
+        return None
+
+    def items(self) -> List[Tuple[str, str]]:
+        return list(self._names.items())
+
+    def checkpoint(self, name: str) -> None:
+        self._saved[name] = (dict(self._names), dict(self._fusion))
+
+    def restore(self, name: str) -> None:
+        names, fusion = self._saved[name]
+        self._names, self._fusion = dict(names), dict(fusion)
+
+
+@dataclass
+class FeatureContext:
+    """One timeline item for a mapper. `sketches` maps a sketch's timeline index to its SolidCraft name, or to None
+    when the sketch could not be built. Losses that a mapper records go to `losses`."""
+
+    bundle: Any
+    index: int
+    feature: dict
+    bodies: BodyMap
+    params: ParamMap
+    session: Any
+    sketches: Dict[int, Optional[str]] = field(default_factory=dict)
+    losses: List[Loss] = field(default_factory=list)
+    _topology: Dict[str, dict] = field(default_factory=dict, repr=False)
+
+    def topology(self, body: str) -> dict:
+        """body_topology of a SolidCraft body, read once per item: the design does not change before the batch."""
+        if body not in self._topology:
+            self._topology[body] = self.session.topology(body)
+        return self._topology[body]
+
+    def length(self, role: Optional[str], value: Optional[dict]) -> str:
+        """A length field: the expression of the feature's model parameter with this role, else the recorded
+        {expression, value} (value in cm). A numbers-only expression gives the value in mm, so its unit is known."""
+        expr = self.params.expr_for(self.index, role) if role else None
+        if expr:
+            return expr
+        if not value or "value" not in value:
+            raise NotMapped(f"the feature records no value for {role or 'a length'}")
+        text = (value.get("expression") or "").strip()
+        if text and not is_formula(text):
+            return self.params.convert(text)
+        return f"{cm_to_mm(value['value'])} mm"
+
+    def result_bodies(self) -> List[dict]:
+        """The bodies of results/<index>.json, or an empty list when the feature has no result."""
+        result = self.bundle.result(self.index) if self.bundle is not None else None
+        return list(result["bodies"]) if result else []
+
+
+def type_key(fusion_type: str) -> str:
+    """The MAPPERS key of a Fusion timeline type: `adsk::fusion::ExtrudeFeature`, `ExtrudeFeature` and `Extrude`
+    all give `Extrude`."""
+    key = fusion_type.rsplit("::", 1)[-1]
+    if key.endswith("Feature") and key != "Feature":
+        key = key[: -len("Feature")]
+    return key

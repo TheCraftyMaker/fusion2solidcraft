@@ -10,12 +10,13 @@ from .rollback import RollbackGuard
 # Fusion enum values by name. A value that is not in a table is written as the number.
 _OPERATION = {0: "Join", 1: "Cut", 2: "Intersect", 3: "NewBody", 4: "NewComponent"}
 _EXTENT_TYPE = {0: "OneSide", 1: "TwoSides", 2: "Symmetric"}
+_DIRECTION = {0: "Positive", 1: "Negative", 2: "Symmetric"}
 _SHELL_TYPE = {0: "Sharp", 1: "Rounded"}
 _FILLET_TYPE = {0: "Rule", 1: "Constant", 2: "Chord", 3: "Variable", 4: "FullRound"}
 
 # (attribute, role) pairs of the entities that a feature type picks.
 PICK_FIELDS = {
-    "Extrude": [("profile", "profile")],
+    "Extrude": [("profile", "profile"), ("participantBodies", "participant")],
     "SplitBody": [("splitBodies", "bodies"), ("splittingTool", "tool")],
     "Remove": [("itemToRemove", "item")],
     "Combine": [("targetBody", "target"), ("toolBodies", "tools")],
@@ -61,6 +62,8 @@ def _extent(definition):
     for flag in ("isFullLength", "isPositiveDirection"):
         if hasattr(definition, flag):
             rec[flag] = bool(getattr(definition, flag))
+    if hasattr(definition, "direction"):  # AllExtentDefinition
+        rec["direction"] = _enum(_DIRECTION)(definition.direction)
     return rec
 
 
@@ -74,18 +77,26 @@ def _start_extent(definition):
 
 def _extrude(r, f):
     two = bool(r.get(f, "hasTwoExtents"))
+    extent_type = r.get(f, "extentType", _enum(_EXTENT_TYPE))
+    # A TwoSides extent definition has no distance: the two sides are extentOne and extentTwo.
+    two_sides = extent_type == "TwoSides"
     props = {
         "operation": r.get(f, "operation", _enum(_OPERATION)),
-        "extent_type": r.get(f, "extentType", _enum(_EXTENT_TYPE)),
+        "extent_type": extent_type,
         "has_two_extents": two,
-        "extent_one": r.get(f, "extentDefinition", _extent),
-        "extent_two": r.get(f, "extentTwo", _extent) if two else None,
+        "extent_one": r.get(f, "extentOne" if two_sides else "extentDefinition", _extent),
+        "extent_two": r.get(f, "extentTwo", _extent) if two or two_sides else None,
         "taper_angle_one": r.get(f, "taperAngleOne", _expr) if two else r.get(f, "taperAngle", _expr),
         "taper_angle_two": r.get(f, "taperAngleTwo", _expr) if two else None,
         "start_extent": r.get(f, "startExtent", _start_extent),
         "is_solid": r.get(f, "isSolid", bool),
         "is_thin_extrude": r.get(f, "isThinExtrude", bool),
     }
+    if extent_type == "Symmetric" and props["extent_one"] is not None:
+        # The symmetric extentDefinition is a DistanceExtentDefinition; the full-length flag is on symmetricExtent.
+        full = r.get(f, "symmetricExtent", lambda s: bool(s.isFullLength))
+        if full is not None:
+            props["extent_one"]["isFullLength"] = full
     if props["is_thin_extrude"]:
         props["thin_wall_thickness_one"] = r.get(f, "thinExtrudeWallThicknessOne", _expr)
         props["thin_wall_thickness_two"] = r.get(f, "thinExtrudeWallThicknessTwo", _expr) if two else None
@@ -144,11 +155,15 @@ def read_feature(index, name, kind, entity):
     reader = _Reader()
     props = _PROPERTIES[kind](reader, entity) if kind in _PROPERTIES else {}
     picks, unreadable = [], []
-    if kind in PICK_FIELDS:
+    for field in PICK_FIELDS.get(kind, []):
+        # Each field on its own, so a field that does not read keeps the picks of the others.
         try:
-            picks, unreadable = read_picks(entity, PICK_FIELDS[kind])
+            field_picks, field_unreadable = read_picks(entity, [field])
         except Exception as exc:
-            reader.errors.append("picks: %s" % type(exc).__name__)
+            reader.errors.append("picks %s: %s" % (field[1], type(exc).__name__))
+            continue
+        picks.extend(field_picks)
+        unreadable.extend(field_unreadable)
     if unreadable:
         props["unreadable_picks"] = unreadable
     if reader.errors:

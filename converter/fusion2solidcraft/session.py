@@ -13,6 +13,8 @@ CMD_IMPORT_STEP = "file.insert_step"
 CMD_REMOVE_BODY = "solid.remove"
 CMD_RENAME = "body.rename"
 CMD_SAVE = "file.save"
+CMD_MEASURE = "inspect.measure"
+CMD_SKETCH_INSPECT = "sketch.inspect"
 
 CONNECT_ENV = "SOLIDCRAFT_CONNECT"
 TOKEN_ENV = "SOLIDCRAFT_TOKEN"
@@ -56,11 +58,23 @@ class SolidCraftSession:
         # The server uses up the restored checkpoint and every later one.
         self._checkpoints = {k: v for k, v in self._checkpoints.items() if v < checkpoint}
 
-    def measure(self):
-        return self._client.call("measure", {}, self._timeout_s)
+    def forget(self, name):
+        """Drop a checkpoint without going back to it."""
+        checkpoint = self._checkpoints.pop(name)
+        self._command(CMD_RESTORE, {"checkpoint": checkpoint, "forget": True})
+
+    def measure(self, bodies=None):
+        """Measure every body, or only the named ones."""
+        if bodies is None:
+            return self._client.call("measure", {}, self._timeout_s)
+        return self._command(CMD_MEASURE, {"bodies": list(bodies)})
 
     def topology(self, body):
         return self._client.call("body_topology", {"body": body}, self._timeout_s)
+
+    def sketch_profiles(self, sketch):
+        """The regions of a sketch: index, area_mm2 and centroid_sketch (mm, sketch space) of each."""
+        return self._command(CMD_SKETCH_INSPECT, {"sketch": sketch}).get("profiles", [])
 
     def import_step(self, data, names):
         """Import STEP bytes as bodies and rename them, in order, to `names`. Returns the final names.

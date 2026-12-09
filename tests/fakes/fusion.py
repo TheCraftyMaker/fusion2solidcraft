@@ -228,6 +228,12 @@ def body(name="Body1", component="Body", faces=6, edges=12, volume=1.0, area=6.0
                boundingBox=Obj("BoundingBox3D", minPoint=P(*box[0]), maxPoint=P(*box[1])), **kw)
 
 
+def extrude(**attrs):
+    """An ExtrudeFeature. Like Fusion's, it has participantBodies (empty unless given)."""
+    attrs.setdefault("participantBodies", Coll([]))
+    return Obj("ExtrudeFeature", **attrs)
+
+
 def face(owner, point=(0, 0, 0), area=2.0, surface="Plane"):
     return Obj("BRepFace", body=owner, pointOnFace=P(*point), area=area, geometry=Obj(surface))
 

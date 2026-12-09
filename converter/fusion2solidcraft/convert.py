@@ -1,0 +1,281 @@
+"""The conversion loop: each timeline item in order, checked against Fusion, with the fallback where it differs."""
+
+from __future__ import annotations
+
+import copy
+from typing import Callable, Dict, List, Optional, Set
+
+from .check import CheckOutcome, check_result, compare, sc_body
+from .context import BodyMap, FeatureContext, NotMapped, type_key
+from .fallback import FallbackError, apply_fallback
+from .mappers import mapper_for
+from .mcp_client import McpError, McpServerExited, McpTimeout
+from .params import ParamMap, write_parameters
+from .picks import Unresolved, edge_at, is_seam
+from .report import (
+    CONVERTED,
+    FALLBACK,
+    FEATURE_GEOMETRY_DIFFERS,
+    FEATURE_NOT_SUPPORTED,
+    SELECTION_UNRESOLVED,
+    SKETCH,
+    SKETCH_CONSTRAINT_DROPPED,
+    Loss,
+    Report,
+)
+from .session import StepFailed
+from .sketches import sketch_steps
+from .units import point_mm
+
+Progress = Callable[[int, int, str], None]
+FINAL_PREFIX = "__f2s_final_"
+
+
+class ConversionError(Exception):
+    """The conversion cannot go on. `index` is the timeline index of the item it stopped at, or None."""
+
+    def __init__(self, index: Optional[int], name: Optional[str], cause: object):
+        where = f"timeline item {index} ({name})" if index is not None else "conversion"
+        super().__init__(f"{where}: {cause}")
+        self.index = index
+
+
+class _Failed(Exception):
+    """A feature that did not convert, with the loss to record."""
+
+    def __init__(self, code: str, message: str, suggestion: Optional[str] = None):
+        super().__init__(message)
+        self.code, self.message, self.suggestion = code, message, suggestion
+
+
+class _State:
+    def __init__(self, bundle, session, params: ParamMap):
+        self.bundle = bundle
+        self.session = session
+        self.params = params
+        self.bodies = BodyMap()
+        self.sketches: Dict[int, Optional[str]] = {}
+        self.sketch_names: Set[str] = set()
+
+    def context(self, index: int, feature: dict) -> FeatureContext:
+        return FeatureContext(bundle=self.bundle, index=index, feature=feature, bodies=self.bodies, params=self.params,
+                              session=self.session, sketches=self.sketches)
+
+
+def convert(bundle, session, report: Report, progress: Progress) -> None:
+    """Build the bundle's design in the session, one timeline item at a time, then compare it with export.step.
+
+    Each item goes into `report`. `progress(index, total, label)` is called once per timeline item.
+    Raises ConversionError when the SolidCraft server stops or hangs, or a fallback cannot import Fusion's bodies.
+    """
+    try:
+        params = write_parameters(bundle, session)
+    except Exception as err:
+        raise ConversionError(None, None, f"the user parameters could not be written: {err}") from err
+    state = _State(bundle, session, params)
+    total = len(bundle.timeline)
+    for item in bundle.timeline:
+        try:
+            status, losses = _convert_item(state, item)
+        except (McpError, FallbackError) as err:
+            raise ConversionError(item.index, item.name, err) from err
+        except Exception as err:
+            raise ConversionError(item.index, item.name, f"{type(err).__name__}: {err}") from err
+        report.item(item.index, item.name, status, losses)
+        progress(item.index, total, f"{item.name}: {status}")
+    try:
+        report.final_check = _final_compare(bundle, session)
+    except (McpServerExited, McpTimeout) as err:
+        raise ConversionError(None, None, f"the final compare with export.step stopped: {err}") from err
+
+
+def _convert_item(state: _State, item):
+    if type_key(item.type) == "Sketch":
+        if item.suppressed:
+            state.sketches[item.index] = None
+            return SKETCH, [Loss(FEATURE_NOT_SUPPORTED, item.index, "the sketch is suppressed in Fusion", None)]
+        return SKETCH, _sketch(state, item)
+    if item.suppressed:
+        loss = Loss(FEATURE_NOT_SUPPORTED, item.index, "the item is suppressed in Fusion, so it changes nothing", None)
+        return FALLBACK, [loss]
+    return _feature(state, item)
+
+
+def _sketch(state: _State, item) -> List[Loss]:
+    sketch = copy.deepcopy(state.bundle.sketch(item.index))
+    ctx = state.context(item.index, {})
+    for curve in sketch["curves"]:
+        source = curve.get("projected_from")
+        if isinstance(source, dict) and source.get("kind") == "edge" and not _source_resolves(ctx, source):
+            curve["projected_from"] = None
+            curve["reference"] = True
+    name, n = sketch["name"], 2
+    while name in state.sketch_names:
+        name, n = f"{sketch['name']} ({n})", n + 1
+    sketch["name"] = name
+    try:
+        steps, losses = sketch_steps(item.index, sketch, state.params)
+    except Exception as err:
+        return _sketch_failed(state, item, [], name, f"{type(err).__name__}: {err}")
+    steps.append({"command": "sketch.solve", "params": {"sketch": name}})
+    for attempt in (1, 2):
+        try:
+            results = state.session.batch(steps)
+            break
+        except StepFailed as err:
+            step = steps[err.step] if 0 <= err.step < len(steps) else None
+            command = step["command"] if step else "?"
+            if attempt == 1 and (command.startswith("sketch.constraint.") or command == "sketch.dimension"):
+                losses.append(Loss(SKETCH_CONSTRAINT_DROPPED, item.index,
+                                   f"SolidCraft refused {command} {step['params']}: {err.message}",
+                                   "Add the constraint in SolidCraft if the sketch must stay constrained."))
+                steps = steps[: err.step] + steps[err.step + 1:]
+                continue
+            return _sketch_failed(state, item, losses, name, f"step {command}: {err.message}")
+        except (McpServerExited, McpTimeout):
+            raise
+        except McpError as err:
+            return _sketch_failed(state, item, losses, name, str(err))
+    state.sketches[item.index] = name
+    state.sketch_names.add(name)
+    solved = results[-1] if results and isinstance(results[-1], dict) else {}
+    dof = solved.get("dof")
+    if isinstance(dof, (int, float)) and dof > 0:
+        losses.append(Loss(SKETCH_CONSTRAINT_DROPPED, item.index,
+                           f"the sketch {name} has {dof:g} degrees of freedom left in SolidCraft",
+                           "Add constraints or dimensions in SolidCraft if the sketch must be fully constrained."))
+    return losses
+
+
+def _sketch_failed(state: _State, item, losses: List[Loss], name: str, why: str) -> List[Loss]:
+    state.sketches[item.index] = None
+    losses.append(Loss(FEATURE_NOT_SUPPORTED, item.index, f"the sketch {name} could not be built: {why}",
+                       "The features that use this sketch fall back."))
+    return losses
+
+
+def _source_resolves(ctx: FeatureContext, source: dict) -> bool:
+    token = source.get("body")
+    point = source.get("point")
+    if not token or not ctx.bodies.has(token) or not isinstance(point, list) or len(point) != 3:
+        return False
+    return edge_at(ctx, ctx.bodies.sc_name(token), point_mm(point))
+
+
+def _feature(state: _State, item):
+    session = state.session
+    try:
+        feature = state.bundle.feature(item.index)
+    except KeyError:
+        feature = {"index": item.index, "name": item.name, "type": item.type, "properties": {}, "picks": []}
+    ctx = state.context(item.index, feature)
+    checkpoint = f"item-{item.index}"
+    session.checkpoint(checkpoint)
+    state.bodies.checkpoint(checkpoint)
+    try:
+        mapper = mapper_for(item.type)
+        if mapper is None:
+            raise _Failed(FEATURE_NOT_SUPPORTED, f"the timeline type {item.type} has no mapping")
+        try:
+            steps = mapper(ctx)
+        except NotMapped as err:
+            raise _Failed(FEATURE_NOT_SUPPORTED, err.reason, err.suggestion)
+        except Unresolved as err:
+            raise _Failed(SELECTION_UNRESOLVED, err.reason, "Pick the face, edge or body again in SolidCraft.")
+        before = set(session.body_names())
+        try:
+            results = session.batch(steps) if steps else []
+        except StepFailed as err:
+            raise _Failed(FEATURE_NOT_SUPPORTED, f"SolidCraft refused step {err.step}: {err.message}",
+                          _suggestion(steps))
+        except (McpServerExited, McpTimeout):
+            raise
+        except McpError as err:
+            raise _Failed(FEATURE_NOT_SUPPORTED, f"SolidCraft refused the steps: {err}", _suggestion(steps))
+        expected = state.bundle.result(item.index)
+        if expected is not None:
+            outcome = _check(ctx, before, results, expected)
+            if not outcome.ok:
+                raise _Failed(FEATURE_GEOMETRY_DIFFERS, "; ".join(outcome.reasons), _suggestion(steps))
+    except _Failed as failed:
+        apply_fallback(ctx, checkpoint, Loss(failed.code, item.index, failed.message, failed.suggestion))
+        return FALLBACK, ctx.losses
+    except (McpServerExited, McpTimeout):
+        raise
+    except Exception as err:
+        # A mapper or check that breaks on unexpected data: this feature falls back, the conversion goes on.
+        message = f"the converter failed on this feature: {type(err).__name__}: {err}"
+        apply_fallback(ctx, checkpoint, Loss(FEATURE_NOT_SUPPORTED, item.index, message, None))
+        return FALLBACK, ctx.losses
+    session.forget(checkpoint)
+    return CONVERTED, ctx.losses
+
+
+def _suggestion(steps) -> Optional[str]:
+    """The SolidCraft commands that the mapper tried: the nearest commands to build the feature by hand."""
+    commands = sorted({s["command"] for s in steps})
+    return ", ".join(commands) if commands else None
+
+
+def _check(ctx: FeatureContext, before: Set[str], results: list, expected: dict) -> CheckOutcome:
+    """Check the bodies that the feature touched: the SolidCraft bodies of the Fusion tokens in the result, the new
+    bodies and the bodies that the batch reports as changed. On a pass, point each token at its partner."""
+    mapped = {b["token"]: ctx.bodies.sc_name(b["token"]) for b in expected["bodies"] if ctx.bodies.has(b["token"])}
+    touched = set(mapped.values())
+    for result in results:
+        if isinstance(result, dict):
+            touched.update(result.get("created_bodies") or [])
+            touched.update(result.get("changed_bodies") or [])
+    names = set(ctx.session.body_names())
+    touched = (touched | (names - before)) & names
+    measured = ctx.session.measure(sorted(touched))["bodies"] if touched else []
+    subset = [dict(b, edges=b["edges"] - _seams(ctx.session, b)) for b in measured]
+    outcome = check_result({"bodies": subset}, expected, mapped)
+    if outcome.ok:
+        fusion = {b["token"]: b for b in expected["bodies"]}
+        for token, sc_name in outcome.pairs.items():
+            if not ctx.bodies.has(token) or ctx.bodies.sc_name(token) != sc_name:
+                ctx.bodies.assign(token, sc_name, fusion[token]["name"], fusion[token].get("component"))
+        for token, sc_name in ctx.bodies.items():
+            if sc_name not in names:
+                ctx.bodies.drop(token)
+    return outcome
+
+
+def _seams(session, body: dict) -> int:
+    """SolidCraft's seam edges of the body. Only a closed curved face has one, so a body of planes needs no topology."""
+    types = body.get("face_types")
+    if isinstance(types, dict) and set(types) <= {"plane"}:
+        return 0
+    return sum(1 for e in session.topology(body["name"]).get("edges", []) if is_seam(e))
+
+
+def _final_compare(bundle, session) -> dict:
+    """Compare every body of the design with the bodies of export.step, with the tolerances of the feature check."""
+    current = session.measure()["bodies"]
+    names = [f"{FINAL_PREFIX}{i}" for i in range(len(current))]
+    session.checkpoint("final-compare")
+    try:
+        outcome = _compare_with_export(bundle, session, current, names)
+    except BaseException:
+        try:
+            session.restore("final-compare")
+        except Exception:
+            pass  # the first error says more than a failed restore after it
+        raise
+    session.restore("final-compare")
+    return outcome
+
+
+def _compare_with_export(bundle, session, current: List[dict], names: List[str]) -> dict:
+    try:
+        session.import_step(bundle.export_step(), names)
+    except ValueError as err:
+        return {"ok": False, "reasons": [f"body count differs from export.step: {err}"]}
+    except (McpServerExited, McpTimeout):
+        raise
+    except McpError as err:
+        return {"ok": False, "reasons": [f"export.step could not be imported: {err}"]}
+    imported = session.measure(names)["bodies"]
+    outcome = compare([sc_body(b) for b in current], [sc_body(b) for b in imported])
+    return {"ok": outcome.ok, "reasons": outcome.reasons}
