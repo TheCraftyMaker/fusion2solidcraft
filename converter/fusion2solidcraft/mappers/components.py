@@ -5,8 +5,8 @@ An Occurrence item writes no properties. The item name ends with the occurrence 
 Occurrence item of a component makes the component (component.create, which activates it, so the next sketches and
 features go into it). Each later one is another placement of it (occurrence.copy), moved to its transform. A new
 component stays at the origin until the next Occurrence item of the same component moves it, so the sketches and features
-that build it run in its own frame. With no later item, it moves at once and a loss is recorded, because the features
-that follow are then built in the world frame. Nested occurrences have no mapping.
+that build it run in its own frame, as Fusion's results are. A new component that must move and has no later item has no
+mapping, because its features would be built in the world frame. Nested occurrences have no mapping.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from __future__ import annotations
 from typing import List, Optional
 
 from ..context import FeatureContext, NotMapped
-from ..report import FEATURE_NOT_SUPPORTED, Loss
 from ..units import cm_to_mm
 
 SUGGESTION = "component.create, occurrence.copy, occurrence.move"
@@ -74,12 +73,24 @@ def map_occurrence(ctx: FeatureContext) -> List[dict]:
         return steps + [{"command": "occurrence.copy", "params": {"component": component}}, move]
     steps = [{"command": "component.create", "params": {"name": component, "grounded": False}}]
     if not _is_identity(matrix) and not later:
-        steps.append(move)
-        ctx.losses.append(Loss(
-            FEATURE_NOT_SUPPORTED, ctx.index,
-            f"the component {component} moves at once, so the sketches and features in it are built in the world frame",
-            "Check the features of this component in SolidCraft."))
+        raise NotMapped(f"the component {component} would move at once, and its features would be built in the world "
+                        "frame, while Fusion's results are in the component frame", SUGGESTION)
     return steps
+
+
+def moved_placement(bundle, index: int, component_name: str) -> Optional[List[float]]:
+    """The transform (16 numbers, cm) of the first placement of the component, when it has moved before the timeline
+    item `index`: its second Occurrence item ran and the transform is not the identity. Otherwise None."""
+    ids = {c["id"] for c in bundle.components()["components"] if c["name"] == component_name}
+    found = []
+    for item in bundle.timeline:
+        if item.type == "Occurrence" and item.index < index:
+            occurrence = _occurrence_of(bundle, item.index)
+            if occurrence is not None and occurrence["component"] in ids:
+                found.append(occurrence)
+    if len(found) < 2 or _is_identity(found[0]["transform"]):
+        return None
+    return found[0]["transform"]
 
 
 def register(mappers: dict) -> None:

@@ -120,6 +120,12 @@ class FeatureContext:
         return list(result["bodies"]) if result else []
 
 
+def sc_component(session, fusion_component: Optional[str]):
+    """The SolidCraft component for a Fusion component name: the component of that name when the converter made it for an
+    Occurrence, else the root (0)."""
+    return fusion_component if fusion_component and fusion_component in session.component_names() else 0
+
+
 def type_key(fusion_type: str) -> str:
     """The MAPPERS key of a Fusion timeline type: `adsk::fusion::ExtrudeFeature`, `ExtrudeFeature` and `Extrude`
     all give `Extrude`."""

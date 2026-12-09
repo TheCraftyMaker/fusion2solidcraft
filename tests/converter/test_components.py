@@ -52,12 +52,12 @@ def test_occurrence_places_component(bundle):
     ]
 
 
-def test_last_new_component_moves_at_once_with_a_loss(bundle):
+def test_last_new_component_that_moves_does_not_map(bundle):
+    """With no later Occurrence the component would move at once, and its features would be built in the world frame
+    while Fusion's results are in the component frame."""
     bundle.timeline = [i for i in bundle.timeline if i.index != 3]
-    ctx = context(bundle, 0)
-    commands = [s["command"] for s in MAPPERS["Occurrence"](ctx)]
-    assert commands == ["component.create", "occurrence.move"]
-    assert [loss.code for loss in ctx.losses] == ["fusion/feature.not-supported"]
+    with pytest.raises(NotMapped, match="world frame"):
+        MAPPERS["Occurrence"](context(bundle, 0))
 
 
 def test_new_component_at_the_origin_is_not_moved(bundle):
@@ -69,6 +69,58 @@ def test_new_component_at_the_origin_is_not_moved(bundle):
     assert [s["command"] for s in MAPPERS["Occurrence"](ctx)] == ["component.create"]
     assert ctx.losses == []
 
+
+def state(bundle, names=("Support",)):
+    from fusion2solidcraft.convert import _State
+    session = FakeSession()
+    session.components = list(names)
+    return _State(bundle, session, ParamMap([]))
+
+
+def test_items_run_in_the_component_of_their_result_body(bundle):
+    """The sketch takes the component of the extrude that uses it. Occurrence items change nothing."""
+    from fusion2solidcraft.convert import _target_component
+    st = state(bundle)
+    assert [_target_component(st, i) for i in (0, 1, 2, 3)] == [None, "Support", "Support", None]
+
+
+def test_entering_a_component_activates_it_or_the_root(bundle):
+    from fusion2solidcraft.convert import _enter_component
+    st = state(bundle)
+    _enter_component(st, bundle.timeline[1])
+    st.session.components = []
+    _enter_component(st, bundle.timeline[2])
+    assert st.session.calls("activate") == [("activate", "Support"), ("activate", 0)]
+
+
+def test_expected_box_of_a_moved_component_is_in_world_space(bundle):
+    """Fusion's result box is in the component frame. After the second Occurrence, Support:1 stands at x = 30 mm."""
+    from fusion2solidcraft.convert import _expected_in_world
+    expected = {"bodies": [{"token": "t", "component": "Support", "bbox_cm": [0, 0, 0, 2, 1, 1]},
+                           {"token": "r", "component": "Other", "bbox_cm": [0, 0, 0, 2, 1, 1]}]}
+    assert _expected_in_world(bundle, 4, expected)["bodies"][0]["bbox_cm"] == pytest.approx([3, 0, 0, 5, 1, 1])
+    assert _expected_in_world(bundle, 4, expected)["bodies"][1]["bbox_cm"] == [0, 0, 0, 2, 1, 1]
+    assert _expected_in_world(bundle, 3, expected) == expected  # the component has not moved yet
+
+
+def test_fallback_imports_into_the_component_of_the_body(bundle):
+    from fusion2solidcraft.fallback import apply_fallback
+    from fusion2solidcraft.report import Loss
+    st = state(bundle)
+    ctx = st.context(2, bundle.feature(2))
+    st.session.checkpoint("cp")
+    st.bodies.checkpoint("cp")
+    st.session.step_bodies[bundle.result_step(2)] = [{"volume_mm3": 1.0}]
+    apply_fallback(ctx, "cp", Loss("fusion/feature.not-supported", 2, "x"))
+    assert st.session.calls("import_step") == [("import_step", bundle.result_step(2), ["Body1"], "Support")]
+    # With no such component in SolidCraft the root takes the body.
+    st2 = state(bundle, names=())
+    ctx2 = st2.context(2, bundle.feature(2))
+    st2.session.checkpoint("cp")
+    st2.bodies.checkpoint("cp")
+    st2.session.step_bodies[bundle.result_step(2)] = [{"volume_mm3": 1.0}]
+    apply_fallback(ctx2, "cp", Loss("fusion/feature.not-supported", 2, "x"))
+    assert st2.session.calls("import_step")[0][3:] == ()
 
 def test_nested_occurrence_does_not_map(bundle):
     components = bundle.components()
@@ -90,9 +142,8 @@ def test_occurrence_that_components_json_does_not_list_does_not_map(bundle):
 def test_live_components_fixture(solidcraft_cli):
     """Both Occurrence items convert. Support:1 stays at the origin while Extrude1 builds it, so Extrude1 passes its
     check, and the second Occurrence moves Support:1 to x = 30 mm and places the turned copy. The bodies are where the
-    placements of export.step put them (x 30 to 50, and x -10 to 0 with y 40 to 60). The final compare with
-    export.step fails, because SolidCraft 0.58 imports that assembly STEP with every body 30 mm too far in x; so the
-    test checks the bodies against the STEP's own placements instead."""
+    placements of export.step put them (x 30 to 50, and x -10 to 0 with y 40 to 60), and the final compare with
+    export.step passes: it imports into the root component, so the placements are not applied twice."""
     session = open_session(cli=solidcraft_cli)
     try:
         report = Report()
@@ -100,6 +151,7 @@ def test_live_components_fixture(solidcraft_cli):
         statuses = {i["index"]: i["status"] for i in report.items}
         assert statuses[0] == "converted" and statuses[3] == "converted", report.items
         assert statuses[2] == "converted" and report.items[0]["losses"] == []
+        assert report.final_check["ok"], report.final_check
         boxes = {b["name"]: b["bbox"] for b in session.measure()["bodies"]}
         assert boxes["Body1"]["min"][:2] == pytest.approx([30.0, 0.0]) and boxes["Body1"]["max"][:2] == pytest.approx([50.0, 10.0])
         turned = boxes["Body1 (Support:2)"]

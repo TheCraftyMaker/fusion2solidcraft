@@ -15,6 +15,8 @@ CMD_RENAME = "body.rename"
 CMD_SAVE = "file.save"
 CMD_MEASURE = "inspect.measure"
 CMD_SKETCH_INSPECT = "sketch.inspect"
+CMD_ACTIVATE = "component.activate"
+CMD_COMPONENTS = "component.list"
 
 CONNECT_ENV = "SOLIDCRAFT_CONNECT"
 TOKEN_ENV = "SOLIDCRAFT_TOKEN"
@@ -76,8 +78,19 @@ class SolidCraftSession:
         """The regions of a sketch: index, area_mm2 and centroid_sketch (mm, sketch space) of each."""
         return self._command(CMD_SKETCH_INSPECT, {"sketch": sketch}).get("profiles", [])
 
-    def import_step(self, data, names):
-        """Import STEP bytes as bodies and rename them, in order, to `names`. Returns the final names.
+    def component_names(self):
+        """The names of the components of the design, without the root."""
+        listed = self._command(CMD_COMPONENTS, {"compact": True}).get("components", [])
+        return [c["name"] for c in listed if c.get("id") != 0]
+
+    def activate(self, component=0):
+        """Make a component the active one, by name. 0 is the root. New bodies, sketches and imports go into it."""
+        self._command(CMD_ACTIVATE, {"component": component})
+
+    def import_step(self, data, names, component=0):
+        """Import STEP bytes as bodies into a component (the root by default) and rename them, in order, to `names`.
+        Returns the final names. The import goes into the active component and takes its placement, so the component
+        is activated first.
 
         On any failure the design goes back to its state before the call.
         """
@@ -91,6 +104,7 @@ class SolidCraftSession:
         self._command(CMD_CHECKPOINT, {})
         guard = self._last_checkpoint_id
         try:
+            self.activate(component)
             created = self._command(CMD_IMPORT_STEP, {"path": path, "flatten": True}).get("created_bodies", [])
             if len(created) != len(names):
                 raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")

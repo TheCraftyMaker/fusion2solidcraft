@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from .context import type_key
+from .context import NotMapped, sc_component, type_key
 from .report import Loss
 
 
@@ -62,12 +62,31 @@ def apply_fallback(ctx, checkpoint: str, loss: Loss) -> None:
         ctx.session.remove_bodies(remove)
 
     if not result_bodies:
+        if type_key(ctx.feature.get("type", "")) == "Derive":
+            _derive_fallback(ctx)
         return
     data = ctx.bundle.result_step(ctx.index)
     if data is None:
         raise FallbackError(f"the bundle has no results/{ctx.index}.step to import Fusion's bodies from")
     names = [ctx.bodies.bind(b["token"], b["name"], b.get("component")) for b in result_bodies]
     try:
-        ctx.session.import_step(data, names)
+        # results/<index>.step holds the bodies in the frame of their component, so they go into that component.
+        ctx.session.import_step(data, names, sc_component(ctx.session, result_bodies[0].get("component")))
     except ValueError as err:
         raise FallbackError(f"Fusion's bodies could not be imported: {err}") from err
+
+
+def _derive_fallback(ctx) -> None:
+    """A Derive has no results/<index>.step. Its source's final geometry goes in at the Fusion transform. When the
+    source cannot give the recorded bodies, the loss stays and nothing is imported."""
+    from .mappers.derive import import_derived
+
+    try:
+        steps = import_derived(ctx)
+    except NotMapped:
+        return
+    if steps:
+        try:
+            ctx.session.batch(steps)
+        except Exception as err:
+            raise FallbackError(f"the derived bodies could not be moved to the Fusion transform: {err}") from err

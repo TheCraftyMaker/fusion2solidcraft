@@ -3,7 +3,7 @@
 DeriveFeature.bodies is empty in the API, so the record lists the derived bodies by component and name. The bodies are
 imported in that order and take those names. The API gives no transform, so a null transform means the identity; a
 recorded transform moves the bodies with solid.move. The import runs in the mapper, because the STEP file must be in
-the session's folder. A Derive item has no results/<index>.json, so it has no feature check.
+the session's folder. The fallback of a Derive uses import_derived too. A Derive item has no results/<index>.json, so it has no feature check.
 """
 
 from __future__ import annotations
@@ -18,15 +18,14 @@ SUGGESTION = "file.insert_step"
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 
-def map_derive(ctx: FeatureContext) -> List[dict]:
+def import_derived(ctx: FeatureContext) -> List[dict]:
+    """Import the source's final geometry into the root component under the recorded names, bind the tokens and record
+    the base-body loss. Returns the steps that move the bodies to the Fusion transform (none for the identity)."""
     props = ctx.feature.get("properties", {})
     bodies = props.get("bodies") or []
     source = props.get("source") or {}
     if not bodies:
         raise NotMapped("the record lists no derived bodies", SUGGESTION)
-    if props.get("is_place_objects_at_origin"):
-        raise NotMapped("Fusion placed the derived objects at the origin, and the bundle records no offset for that",
-                        SUGGESTION)
     try:
         data = ctx.bundle.derived_step(source["design_id"])
     except KeyError as err:
@@ -35,6 +34,8 @@ def map_derive(ctx: FeatureContext) -> List[dict]:
     try:
         ctx.session.import_step(data, names)
     except ValueError as err:
+        for b in bodies:
+            ctx.bodies.drop(b["token"])
         raise NotMapped(f"the derive source could not be imported as the recorded bodies: {err}", SUGGESTION)
     label = source.get("name") or source["design_id"]
     ctx.losses.append(Loss(DERIVE_BASE_BODY, ctx.index,
@@ -47,6 +48,13 @@ def map_derive(ctx: FeatureContext) -> List[dict]:
     for i in (3, 7, 11):
         matrix[i] = cm_to_mm(matrix[i])
     return [{"command": "solid.move", "params": {"bodies": names, "matrix": matrix, "name": ctx.feature["name"]}}]
+
+
+def map_derive(ctx: FeatureContext) -> List[dict]:
+    if ctx.feature.get("properties", {}).get("is_place_objects_at_origin"):
+        raise NotMapped("Fusion placed the derived objects at the origin, and the bundle records no offset for that",
+                        SUGGESTION)
+    return import_derived(ctx)
 
 
 def register(mappers: dict) -> None:

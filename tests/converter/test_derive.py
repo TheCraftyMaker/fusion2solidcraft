@@ -111,3 +111,57 @@ def test_live_derive_imports_the_source(solidcraft_cli, tmp_path, transform, x0)
         assert bodies["Chassis"]["volume_mm3"] == pytest.approx(1000.0)
     finally:
         session.close()
+
+
+def fallback_context(bundle, session):
+    ctx = context(bundle, session)
+    session.checkpoint("cp")
+    ctx.bodies.checkpoint("cp")
+    return ctx
+
+
+def test_derive_that_does_not_map_imports_the_source_at_the_transform(tmp_path):
+    """The fallback of a Derive has no results/<index>.step. It imports derived/<id>/final.step into the root component
+    at the Fusion transform and binds the bodies, with the base-body loss after the not-supported one."""
+    from fusion2solidcraft.fallback import apply_fallback
+    from fusion2solidcraft.report import Loss
+
+    session = FakeSession()
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 20, 10, 10)]
+    bundle = derive_bundle(tmp_path, feature=derive_feature(transform=TRANSLATE, at_origin=True))
+    ctx = fallback_context(bundle, session)
+    apply_fallback(ctx, "cp", Loss("fusion/feature.not-supported", 0, "placed at the origin"))
+    assert session.calls("import_step") == [("import_step", b"STEP-CHASSIS", ["Chassis"])]
+    assert session.calls("batch")[0][1][0]["command"] == "solid.move"
+    assert [loss.code for loss in ctx.losses] == ["fusion/feature.not-supported", "fusion/derive.base-body"]
+    assert ctx.bodies.sc_name("tk") == "Chassis"
+
+
+def test_derive_fallback_with_a_wrong_body_count_records_the_loss_and_goes_on(tmp_path):
+    from fusion2solidcraft.fallback import apply_fallback
+    from fusion2solidcraft.report import Loss
+
+    session = FakeSession()
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 1, 1, 1), box_mm(0, 0, 0, 1, 1, 1)]
+    ctx = fallback_context(derive_bundle(tmp_path), session)
+    apply_fallback(ctx, "cp", Loss("fusion/feature.not-supported", 0, "x"))
+    assert [loss.code for loss in ctx.losses] == ["fusion/feature.not-supported"]
+    assert not ctx.bodies.has("tk")
+
+
+@pytest.mark.solidcraft
+def test_live_derive_placed_at_the_origin_falls_back_to_the_import(solidcraft_cli, tmp_path):
+    """The mapper refuses a Derive with is_place_objects_at_origin. The conversion goes on: the fallback imports the
+    source into the root component, with both losses."""
+    step = live_step(solidcraft_cli, tmp_path, [[20, 10, 5, [0, 0, 0]]])
+    bundle = derive_bundle(tmp_path, step=step, feature=derive_feature(at_origin=True), export=step)
+    session = open_session(cli=solidcraft_cli)
+    try:
+        report = Report()
+        convert(bundle, session, report, lambda *a: None)
+        assert report.items[0]["status"] == "fallback"
+        assert [loss.code for loss in report.items[0]["losses"]] == ["fusion/feature.not-supported",
+                                                                     "fusion/derive.base-body"]
+        assert session.body_names() == ["Chassis"] and report.final_check["ok"], report.final_check
+    finally:
+        session.close()
