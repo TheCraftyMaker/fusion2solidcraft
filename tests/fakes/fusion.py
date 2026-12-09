@@ -83,6 +83,7 @@ class FakeDesign:
         self.rootComponent = Obj("Component", allOccurrences=Coll(occurrences))
         self.parentDocument = Obj("Document", name=name, dataFile=None)
         self.changes = []
+        self.exportManager = FakeExportManager()
 
     def snapshot(self):
         return (self.timeline.markerPosition, list(self.changes))
@@ -147,6 +148,88 @@ class MarkerTimeline(Coll):
     def markerPosition(self, value):
         self.moves.append(value)
         self._marker = value
+
+
+class OpenItem(MarkerItem):
+    """A timeline item whose entity reads at every marker position, as Fusion does for the item at the marker."""
+
+    @property
+    def entity(self):
+        return self._entity
+
+
+class RolledFeature(Obj):
+    """A feature whose gated attributes raise like Fusion unless the marker is just before the item (gate 'before') or
+    just after it (gate 'after'). Set .item to the OpenItem that holds the feature."""
+
+    def __init__(self, object_type, gates=None, **attrs):
+        super().__init__(object_type, **attrs)
+        self._gates = gates or {}
+        self.item = None
+
+    def __getattribute__(self, name):
+        gates = object.__getattribute__(self, "__dict__").get("_gates", {})
+        if name in gates:
+            item = object.__getattribute__(self, "item")
+            pos = item.timeline.markerPosition
+            if pos != (item.index if gates[name] == "before" else item.index + 1):
+                raise RuntimeError("2 : InternalValidationError : marker at %d" % pos)
+        return object.__getattribute__(self, name)
+
+
+def open_design(entities, marker=None):
+    """A design whose timeline holds OpenItems for the (name, entity) pairs. The marker starts at `marker`."""
+    items = [OpenItem(name, ent, rolled_state=0) for name, ent in entities]
+    for (_, ent), item in zip(entities, items):
+        if isinstance(ent, RolledFeature):
+            ent.item = item
+    design = FakeDesign([])
+    design.timeline = MarkerTimeline(items, len(items) if marker is None else marker)
+    return design
+
+
+def body(name="Body1", component="Body", faces=6, edges=12, volume=1.0, area=6.0, box=((0, 0, 0), (1, 1, 1)), **kw):
+    return Obj("BRepBody", name=name, parentComponent=Obj("Component", name=component), faces=Coll([None] * faces),
+               edges=Coll([None] * edges), volume=volume, area=area,
+               boundingBox=Obj("BoundingBox3D", minPoint=P(*box[0]), maxPoint=P(*box[1])), **kw)
+
+
+def face(owner, point=(0, 0, 0), area=2.0, surface="Plane"):
+    return Obj("BRepFace", body=owner, pointOnFace=P(*point), area=area, geometry=Obj(surface))
+
+
+def edge(owner, start=0.0, end=2.0, length=2.0, curve="Line3D"):
+    evaluator = Obj("CurveEvaluator3D", getParameterExtents=lambda: (True, start, end),
+                    getPointAtParameter=lambda t: (True, P(t, 0.0, 0.0)))
+    return Obj("BRepEdge", body=owner, length=length, geometry=Obj(curve), evaluator=evaluator)
+
+
+class FakeStepExporter:
+    """Stands in for the scratch-document STEP export. Its bytes name the bodies that it got."""
+
+    def __init__(self):
+        self.closed = False
+        self.calls = []
+
+    def export(self, bodies):
+        self.calls.append([b.name for b in bodies])
+        return ("STEP:" + ",".join(b.name for b in bodies)).encode()
+
+    def close(self):
+        self.closed = True
+
+
+class FakeExportManager:
+    def __init__(self, data=b"SOURCE-STEP"):
+        self._data = data
+
+    def createSTEPExportOptions(self, path, component):
+        return Obj("STEPExportOptions", filename=path)
+
+    def execute(self, options):
+        with open(options.filename, "wb") as fh:
+            fh.write(self._data)
+        return True
 
 
 def nurbs(degree, control_points, knots, weights=None, periodic=False, closed=False):

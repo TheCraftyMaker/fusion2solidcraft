@@ -4,6 +4,7 @@ import os
 import traceback
 
 from .export import UnhealthyDesign, export_file
+from .zipwriter import BundleLimitError
 
 COMMAND_ID = "FusionBundleExportCommand"
 _handlers = []
@@ -69,6 +70,9 @@ def _run_export(app, ui):
         complete = export_file(design, path, progress, app.version)
     except UnhealthyDesign as err:
         ui.messageBox(str(err))
+        return
+    except BundleLimitError as err:
+        ui.messageBox("The bundle is too large for the converter, so no file was written: " + str(err))
         return
     finally:
         if shown:

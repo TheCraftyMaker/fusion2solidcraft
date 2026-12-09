@@ -152,12 +152,7 @@ def test_complete_bundle_loads_back(tmp_path):
     design.allParameters = fx.Coll([fx.Param("p", "1 mm", 0.1, "mm", user=True)])
     path = str(tmp_path / "ok.fusion-bundle")
 
-    class Writer(BundleWriter):
-        def finish(self, complete, fields):
-            self.add_bytes("export.step", b"STEP")
-            return super().finish(complete, fields)
-
-    writer = Writer(path)
+    writer = BundleWriter(path)
     assert export_design(design, writer, lambda *a: True, "2707") is True
     bundle = load_bundle(path)
     assert [t.name for t in bundle.timeline] == ["Sketch1", "Extrude1", "Fillet1"]
@@ -212,7 +207,8 @@ def test_whole_read_phase_runs_with_marker_at_end():
     export_design(design, w, lambda *a: True)
     assert member("sketches/0.json") in w.members
     assert w.members[member("parameters.json")]["parameters"][0]["owner"] == 1
-    assert design.timeline.moves == [2, 0]
+    assert design.timeline.moves[:2] == [2, 0]
+    assert design.timeline.markerPosition == 0
 
 
 def test_projected_from_follows_the_contract():
@@ -305,12 +301,7 @@ def test_sketch_round_trip_through_the_converter(tmp_path):
     design = fx.FakeDesign([fx.timeline_item("Sketch1", sk)])
     path = str(tmp_path / "r.fusion-bundle")
 
-    class Writer(BundleWriter):
-        def finish(self, complete, fields):
-            self.add_bytes("export.step", b"STEP")
-            return super().finish(complete, fields)
-
-    export_design(design, Writer(path), lambda *a: True)
+    export_design(design, BundleWriter(path), lambda *a: True)
     bundle = load_bundle(path)
     steps, losses = sketch_steps(0, bundle.sketch(0), ParamMap(bundle.parameters()))
     assert losses == []
