@@ -86,6 +86,7 @@ class FakeSession:
         self.profiles = {}
         self.restore_error = None
         self.import_error = None
+        self.components = []
         self._snapshots = {}
         self._batches = 0
 
@@ -161,8 +162,14 @@ class FakeSession:
                                                       "mid": [0, 0, 0.5], "length": 1.0}
                                                      for i in range(self.bodies.get(body, {}).get("edges", 0))]}
 
-    def import_step(self, data, names):
-        self.log.append(("import_step", data, list(names)))
+    def component_names(self):
+        return list(self.components)
+
+    def activate(self, component):
+        self.log.append(("activate", component))
+
+    def import_step(self, data, names, component=0):
+        self.log.append(("import_step", data, list(names)) + (() if component == 0 else (component,)))
         if self.import_error is not None:
             raise self.import_error
         made = self.step_bodies[data]

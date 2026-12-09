@@ -6,9 +6,10 @@ import copy
 from typing import Callable, Dict, List, Optional, Set
 
 from .check import CheckOutcome, check_result, compare, sc_body
-from .context import BodyMap, FeatureContext, NotMapped, type_key
+from .context import BodyMap, FeatureContext, NotMapped, sc_component, type_key
 from .fallback import FallbackError, apply_fallback
 from .mappers import mapper_for
+from .mappers.components import moved_placement
 from .mcp_client import McpError, McpServerExited, McpTimeout
 from .params import ParamMap, write_parameters
 from .picks import Unresolved, edge_at, is_seam
@@ -56,10 +57,70 @@ class _State:
         self.bodies = BodyMap()
         self.sketches: Dict[int, Optional[str]] = {}
         self.sketch_names: Set[str] = set()
+        self.has_components = bool(bundle.components()["occurrences"])
+        self.sketch_components = _sketch_components(bundle) if self.has_components else {}
 
     def context(self, index: int, feature: dict) -> FeatureContext:
         return FeatureContext(bundle=self.bundle, index=index, feature=feature, bodies=self.bodies, params=self.params,
                               session=self.session, sketches=self.sketches)
+
+
+def _result_component(bundle, index: int) -> Optional[str]:
+    result = bundle.result(index)
+    bodies = result["bodies"] if result else []
+    return bodies[0].get("component") if bodies else None
+
+
+def _sketch_components(bundle) -> Dict[int, str]:
+    """The Fusion component of each sketch: the component of the first feature with a result that uses the sketch."""
+    found: Dict[int, str] = {}
+    for item in bundle.timeline:
+        if type_key(item.type) == "Sketch":
+            continue
+        try:
+            picks = bundle.feature(item.index).get("picks", [])
+        except KeyError:
+            continue
+        component = _result_component(bundle, item.index)
+        for pick in picks:
+            if component and pick.get("kind") == "profile" and pick.get("sketch_index") not in found:
+                found[pick["sketch_index"]] = component
+    return found
+
+
+def _target_component(state: "_State", index: int) -> Optional[str]:
+    """The Fusion component that the timeline item works in, or None when the item does not say (it then runs where it
+    is): a sketch works in the component of the feature that uses it, a feature in the component of its result body."""
+    item = next(i for i in state.bundle.timeline if i.index == index)
+    kind = type_key(item.type)
+    if kind in ("Occurrence", "ConstructionPlane", "Derive"):
+        return None
+    if kind == "Sketch":
+        return state.sketch_components.get(index)
+    return _result_component(state.bundle, index)
+
+
+def _enter_component(state: "_State", item) -> None:
+    """Activate the component that the item belongs to (the root for a root feature), so that it does not run in the
+    component that the last Occurrence left active."""
+    component = _target_component(state, item.index)
+    if component is not None:
+        state.session.activate(sc_component(state.session, component))
+
+
+def _expected_in_world(bundle, index: int, expected: dict) -> dict:
+    """Fusion's result boxes are in the frame of the body's component. SolidCraft measures in the world, so the box of a
+    body in a component that has moved goes through the placement of that component."""
+    bodies = []
+    for body in expected["bodies"]:
+        matrix = moved_placement(bundle, index, body.get("component"))
+        if matrix is not None:
+            lo, hi = body["bbox_cm"][:3], body["bbox_cm"][3:]
+            corners = [[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
+            moved = [[sum(matrix[4 * r + c] * p[c] for c in range(3)) + matrix[4 * r + 3] for r in range(3)] for p in corners]
+            body = dict(body, bbox_cm=[min(m[a] for m in moved) for a in range(3)] + [max(m[a] for m in moved) for a in range(3)])
+        bodies.append(body)
+    return dict(expected, bodies=bodies)
 
 
 def convert(bundle, session, report: Report, progress: Progress) -> None:
@@ -90,6 +151,8 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
 
 
 def _convert_item(state: _State, item):
+    if state.has_components and not item.suppressed:
+        _enter_component(state, item)
     if type_key(item.type) == "Sketch":
         if item.suppressed:
             state.sketches[item.index] = None
@@ -194,6 +257,7 @@ def _feature(state: _State, item):
             raise _Failed(FEATURE_NOT_SUPPORTED, f"SolidCraft refused the steps: {err}", _suggestion(steps))
         expected = state.bundle.result(item.index)
         if expected is not None:
+            expected = _expected_in_world(state.bundle, item.index, expected)
             outcome = _check(ctx, before, results, expected)
             if not outcome.ok:
                 raise _Failed(FEATURE_GEOMETRY_DIFFERS, "; ".join(outcome.reasons), _suggestion(steps))
