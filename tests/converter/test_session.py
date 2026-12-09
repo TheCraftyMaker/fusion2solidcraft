@@ -1,0 +1,131 @@
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from fusion2solidcraft import session as sc
+from fusion2solidcraft.mcp_client import McpClient
+from fusion2solidcraft.session import SolidCraftSession, StepFailed, open_session
+
+FAKE = str(Path(__file__).resolve().parent.parent / "fakes" / "mcp_server.py")
+
+
+@pytest.fixture
+def fake_session():
+    client = McpClient([sys.executable, FAKE])
+    client.start()
+    session = SolidCraftSession(client, tempfile.mkdtemp(prefix="f2s-test-"))
+    yield session
+    session.close()
+
+
+def fake_log(session):
+    return session._client.call("log", {})["calls"]
+
+
+def test_batch_returns_results(fake_session):
+    steps = [{"command": "a", "params": {}}, {"command": "b", "params": {}}]
+    assert fake_session.batch(steps) == steps
+
+
+def test_batch_failure_names_step(fake_session):
+    steps = [{"command": "a", "params": {}}, {"command": "b", "params": {}}, {"command": "fail", "params": {}}]
+    with pytest.raises(StepFailed) as caught:
+        fake_session.batch(steps)
+    assert caught.value.step == 2
+    assert "boom" in caught.value.message
+
+
+def test_checkpoint_and_restore_use_the_server_ids(fake_session):
+    fake_session.checkpoint("a")
+    fake_session.checkpoint("b")
+    fake_session.restore("a")
+    calls = [c for c in fake_log(fake_session) if c[0].startswith("edit.")]
+    assert calls[-1] == [sc.CMD_RESTORE, {"checkpoint": 1}]
+    with pytest.raises(KeyError):
+        fake_session.restore("b")
+
+
+def test_import_step_renames_created_bodies(fake_session):
+    assert fake_session.import_step(b"ISO-10303-21;", ["Wall", "Roof"]) == ["Wall", "Roof"]
+    calls = fake_log(fake_session)
+    insert = next(c for c in calls if c[0] == sc.CMD_IMPORT_STEP)
+    assert insert[1]["path"].endswith(".step")
+    assert fake_session.body_names() == ["B", "C", "Wall", "Roof"]
+
+
+def test_import_step_name_count_mismatch_leaves_design_unchanged(fake_session):
+    with pytest.raises(ValueError):
+        fake_session.import_step(b"x", ["only-one"])
+    assert fake_session.body_names() == ["B", "C"]
+
+
+def test_import_step_swap_uses_temporary_names(fake_session):
+    assert fake_session.import_step(b"x", ["X2", "X1"]) == ["X2", "X1"]
+    assert fake_session.body_names() == ["B", "C", "X2", "X1"]
+    renames = [s["params"] for c in fake_log(fake_session) if c[0] == "batch" for s in c[1]["commands"]]
+    assert all(r["name"].startswith("__f2s_tmp_") or r["body"].startswith("__f2s_tmp_") for r in renames)
+
+
+def test_import_step_name_in_use_restores_design(fake_session):
+    with pytest.raises(ValueError):
+        fake_session.import_step(b"x", ["B", "C"])
+    assert fake_session.body_names() == ["B", "C"]
+
+
+def test_remove_bodies_and_body_names(fake_session):
+    fake_session.remove_bodies(["B"])
+    assert fake_session.body_names() == ["B", "C"]
+
+
+def test_save_overwrites_the_given_path(fake_session, tmp_path):
+    fake_session.save(str(tmp_path / "out.sc"))
+    save = next(c for c in fake_log(fake_session) if c[0] == sc.CMD_SAVE)
+    assert save[1]["path"].endswith("out.sc") and save[1]["overwrite"] is True
+
+
+@pytest.mark.solidcraft
+def test_live_box_roundtrip(solidcraft_cli, tmp_path):
+    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+    try:
+        session.batch([{"command": "solid.box", "params": {"length": 10, "width": 20, "height": 30, "body_name": "B"}}])
+        box_volume = session.measure()["bodies"][0]["volume_mm3"]
+        assert box_volume == pytest.approx(6000.0)
+        session.checkpoint("box")
+        session.batch([{"command": "solid.box", "params": {
+            "length": 5, "width": 5, "height": 40, "corner": [2, 2, -5], "operation": "cut", "targets": ["B"]}}])
+        assert session.measure()["bodies"][0]["volume_mm3"] < box_volume
+        session.restore("box")
+        assert session.measure()["bodies"][0]["volume_mm3"] == pytest.approx(box_volume)
+        assert session.topology("B")["body"] == "B"
+        target = tmp_path / "box.sc"
+        session.save(str(target))
+        assert target.stat().st_size > 0
+    finally:
+        session.close()
+
+
+@pytest.mark.solidcraft
+def test_live_import_step(solidcraft_cli, tmp_path):
+    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+    try:
+        session.batch([
+            {"command": "solid.box", "params": {"length": 10, "width": 20, "height": 30, "body_name": "A1"}},
+            {"command": "solid.box", "params": {"length": 5, "width": 5, "height": 5, "corner": [50, 0, 0], "body_name": "A2"}},
+        ])
+        step = tmp_path / "a.step"
+        session._command("file.export_step", {"path": str(step)})
+        session.close()
+
+        session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+        data = step.read_bytes()
+        with pytest.raises(ValueError):
+            session.import_step(data, ["only-one"])
+        assert session.body_names() == []
+        assert session.import_step(data, ["Wall", "Roof"]) == ["Wall", "Roof"]
+        assert sorted(session.body_names()) == ["Roof", "Wall"]
+        volumes = {b["name"]: b["volume_mm3"] for b in session.measure()["bodies"]}
+        assert volumes["Wall"] == pytest.approx(6000.0) and volumes["Roof"] == pytest.approx(125.0)
+    finally:
+        session.close()
