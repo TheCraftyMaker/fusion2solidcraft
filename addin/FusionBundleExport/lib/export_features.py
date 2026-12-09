@@ -15,7 +15,7 @@ _FILLET_TYPE = {0: "Rule", 1: "Constant", 2: "Chord", 3: "Variable", 4: "FullRou
 
 # (attribute, role) pairs of the entities that a feature type picks.
 PICK_FIELDS = {
-    "Extrude": [("profile", "profile")],
+    "Extrude": [("profile", "profile"), ("participantBodies", "participant")],
     "SplitBody": [("splitBodies", "bodies"), ("splittingTool", "tool")],
     "Remove": [("itemToRemove", "item")],
     "Combine": [("targetBody", "target"), ("toolBodies", "tools")],
@@ -74,12 +74,15 @@ def _start_extent(definition):
 
 def _extrude(r, f):
     two = bool(r.get(f, "hasTwoExtents"))
+    extent_type = r.get(f, "extentType", _enum(_EXTENT_TYPE))
+    # A TwoSides extent definition has no distance: the two sides are extentOne and extentTwo.
+    two_sides = extent_type == "TwoSides"
     props = {
         "operation": r.get(f, "operation", _enum(_OPERATION)),
-        "extent_type": r.get(f, "extentType", _enum(_EXTENT_TYPE)),
+        "extent_type": extent_type,
         "has_two_extents": two,
-        "extent_one": r.get(f, "extentDefinition", _extent),
-        "extent_two": r.get(f, "extentTwo", _extent) if two else None,
+        "extent_one": r.get(f, "extentOne" if two_sides else "extentDefinition", _extent),
+        "extent_two": r.get(f, "extentTwo", _extent) if two or two_sides else None,
         "taper_angle_one": r.get(f, "taperAngleOne", _expr) if two else r.get(f, "taperAngle", _expr),
         "taper_angle_two": r.get(f, "taperAngleTwo", _expr) if two else None,
         "start_extent": r.get(f, "startExtent", _start_extent),
@@ -144,11 +147,15 @@ def read_feature(index, name, kind, entity):
     reader = _Reader()
     props = _PROPERTIES[kind](reader, entity) if kind in _PROPERTIES else {}
     picks, unreadable = [], []
-    if kind in PICK_FIELDS:
+    for field in PICK_FIELDS.get(kind, []):
+        # Each field on its own, so a field that does not read keeps the picks of the others.
         try:
-            picks, unreadable = read_picks(entity, PICK_FIELDS[kind])
+            field_picks, field_unreadable = read_picks(entity, [field])
         except Exception as exc:
-            reader.errors.append("picks: %s" % type(exc).__name__)
+            reader.errors.append("picks %s: %s" % (field[1], type(exc).__name__))
+            continue
+        picks.extend(field_picks)
+        unreadable.extend(field_unreadable)
     if unreadable:
         props["unreadable_picks"] = unreadable
     if reader.errors:

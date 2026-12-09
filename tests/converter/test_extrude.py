@@ -78,12 +78,52 @@ def test_extrude_one_sided_join(make_bundle):
     }
 
 
+def participant(token, name, component="Body"):
+    return {"kind": "body", "role": "participant", "token": token, "name": name, "component": component}
+
+
+@pytest.mark.parametrize("operation, op", [("Join", "join"), ("Cut", "cut"), ("Intersect", "intersect")])
+def test_participants_are_the_targets(make_bundle, operation, op):
+    bodies = BodyMap()
+    bodies.bind("t1", "Plate")
+    bodies.bind("t2", "Lid")
+    bodies.bind("t3", "Other")
+    feature = extrude_feature(1, "Extrude1", operation, picks=[participant("t2", "Lid"), participant("t1", "Plate")])
+    p = mapped(context(make_bundle, feature, [], bodies))
+    assert p["operation"] == op and p["targets"] == ["Lid", "Plate"]
+
+
+def test_participant_not_in_solidcraft_is_unresolved(make_bundle):
+    bodies = BodyMap()
+    bodies.bind("t1", "Plate")
+    feature = extrude_feature(1, "Extrude1", "Cut", picks=[participant("t1", "Plate"), participant("gone", "Ghost")])
+    with pytest.raises(Unresolved):
+        MAPPERS["Extrude"](context(make_bundle, feature, [], bodies))
+
+
+def test_new_body_ignores_participants(make_bundle):
+    bodies = BodyMap()
+    bodies.bind("t1", "Plate")
+    feature = extrude_feature(1, "Extrude1", picks=[participant("t1", "Plate")])
+    p = mapped(context(make_bundle, feature, [box_cm("t9", "Body2", 0, 0, 0, 1, 1, 1)], bodies))
+    assert "targets" not in p
+
+
 def test_extrude_two_sided_cut(make_bundle):
     feature = extrude_feature(1, "Slot", "Cut", extent="TwoSides", one=("2 mm", 0.2), two=("3 mm", 0.3))
     p = mapped(context(make_bundle, feature, []))
     assert p["operation"] == "cut"
     assert p["distance"] == "2 mm" and p["distance2"] == "3 mm"
     assert "direction" not in p and "targets" not in p
+
+
+def test_extrude_two_sided_record_from_the_add_in(make_bundle):
+    """The add-in's record of a TwoSides join: both extents carry a distance, the second taper is set."""
+    feature = extrude_feature(1, "Rib", "Join", "TwoSides", one=("-detail_depth", -0.1), two=("2 mm", 0.2))
+    assert validate(feature, _load_schema("feature")) == []
+    assert feature["properties"]["extent_one"]["distance"] and feature["properties"]["extent_two"]["distance"]
+    p = mapped(context(make_bundle, feature, [], params=PARAMS[:1]))
+    assert (p["operation"], p["distance"], p["distance2"]) == ("join", "-detail_depth", "2 mm")
 
 
 def test_extrude_symmetric(make_bundle):
@@ -268,6 +308,39 @@ def test_live_extrude_fixture(make_bundle, solidcraft_cli, tmp_path):
         assert report.final_check == {"ok": True, "reasons": []}
         session.batch([{"command": "parameters.change", "params": {"name": "detail_depth", "expression": "2 mm"}}])
         assert session.measure()["bodies"][0]["volume_mm3"] == pytest.approx(1075.0)
+    finally:
+        session.close()
+
+
+@pytest.mark.solidcraft
+def test_live_cut_only_cuts_its_participant(make_bundle, solidcraft_cli, tmp_path):
+    """Two 20 x 10 x 5 mm plates 10 mm apart. A 2 mm deep slot sketched across both cuts only Body1 in Fusion."""
+    slot = rect_sketch(4, "Sketch3", 2.0, 0.2)
+    slot["transform"] = [1, 0, 0, 1.5, 0, 1, 0, 0.4, 0, 0, 1, 0, 0, 0, 0, 1]
+    second = rect_sketch(2, "Sketch2")
+    second["transform"] = [1, 0, 0, 3.0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
+                timeline_item(2, "Sketch2", "Sketch"), timeline_item(3, "Extrude2", "Extrude"),
+                timeline_item(4, "Sketch3", "Sketch"), timeline_item(5, "Extrude3", "Extrude")]
+    features = {
+        1: extrude_feature(1, "Extrude1"),
+        3: extrude_feature(3, "Extrude2", sketch=2, point=(4.0, 0.5, 0.0)),
+        5: extrude_feature(5, "Extrude3", "Cut", one=("2 mm", 0.2), sketch=4, point=(2.5, 0.5, 0.0), area=0.4,
+                           picks=[participant("t1", "Body1")]),
+    }
+    plate1, plate2 = box_cm("t1", "Body1", 0, 0, 0, 20, 10, 5), box_cm("t2", "Body2", 30, 0, 0, 50, 10, 5)
+    notched = box_cm("t1", "Body1", 0, 0, 0, 20, 10, 5)
+    notched.update(faces=10, edges=24, volume_cm3=0.98, area_cm2=7.2)
+    export = live_step(solidcraft_cli, tmp_path, [PLATE_BOX, [20, 10, 5, [30, 0, 0]]])
+    path = make_bundle(timeline, features=features, sketches={0: rect_sketch(0), 2: second, 4: slot},
+                       results={1: [plate1], 3: [plate2], 5: [notched]}, export=export)
+    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+    try:
+        report = Report()
+        convert(load_bundle(path), session, report, lambda *a: None)
+        assert [i["status"] for i in report.items] == ["sketch", "converted"] * 3, report.items
+        volumes = {b["name"]: b["volume_mm3"] for b in session.measure()["bodies"]}
+        assert volumes == {"Body1": pytest.approx(980.0), "Body2": pytest.approx(1000.0)}
     finally:
         session.close()
 

@@ -1,9 +1,10 @@
 """Extrude to solid.extrude.
 
 The record is the add-in's Extrude record, pinned by `extrude_properties` in schema/feature.schema.json. The profiles
-are the picks of kind `profile` (a sketch region) or `face` (a planar body face). A property that is null, because
-Fusion did not give it, makes the feature fall back. Distances come from the model parameters with the roles
-`AlongDistance` and `AgainstDistance` when the bundle has them.
+are the picks of kind `profile` (a sketch region) or `face` (a planar body face). The body picks with the role
+`participant` are the targets of a join, cut or intersect; with none, SolidCraft picks the bodies itself. A property
+that is null, because Fusion did not give it, makes the feature fall back. Distances come from the model parameters
+with the roles `AlongDistance` and `AgainstDistance` when the bundle has them.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ from __future__ import annotations
 from typing import Dict, List
 
 from ..context import FeatureContext, NotMapped
-from ..picks import resolve_face, resolve_profile
+from ..picks import resolve_body, resolve_face, resolve_profile
 
 SUGGESTION = "solid.extrude"
 
@@ -98,6 +99,10 @@ def map_extrude(ctx: FeatureContext) -> List[dict]:
     if start == "OffsetStartDefinition":
         params["start_offset"] = ctx.length(None, props["start_extent"].get("offset"))
 
+    targets = [resolve_body(ctx, p) for p in ctx.feature.get("picks", [])
+               if p.get("kind") == "body" and p.get("role") == "participant"]
+    if targets and op != "new":
+        params["targets"] = targets
     if op == "new":
         names = [ctx.bodies.bind(b["token"], b["name"], b.get("component"))
                  for b in ctx.result_bodies() if not ctx.bodies.has(b["token"])]

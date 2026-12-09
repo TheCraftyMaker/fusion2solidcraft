@@ -24,8 +24,9 @@ def param(expr, value):
 def test_feature_json_extrude():
     owner = fx.body()
     prof = fx.face(owner, point=(1, 2, 3), area=4.0)
-    ext = fx.Obj("ExtrudeFeature", operation=1, extentType=1, hasTwoExtents=True,
-                 extentDefinition=fx.Obj("DistanceExtentDefinition", distance=param("-detail_depth", -0.1)),
+    ext = fx.extrude(operation=1, extentType=1, hasTwoExtents=True,
+                 extentDefinition=fx.Obj("TwoSidesExtentDefinition"),
+                 extentOne=fx.Obj("DistanceExtentDefinition", distance=param("-detail_depth", -0.1)),
                  extentTwo=fx.Obj("DistanceExtentDefinition", distance=param("2 mm", 0.2)),
                  taperAngleOne=param("0 deg", 0.0), taperAngleTwo=param("0 deg", 0.0),
                  startExtent=fx.Obj("ProfilePlaneStartDefinition"), isSolid=True, isThinExtrude=False, profile=prof)
@@ -34,14 +35,36 @@ def test_feature_json_extrude():
     p = rec["properties"]
     assert (p["operation"], p["extent_type"], p["has_two_extents"]) == ("Cut", "TwoSides", True)
     assert p["extent_one"] == {"type": "DistanceExtentDefinition", "distance": {"expression": "-detail_depth", "value": -0.1}}
-    assert p["extent_two"]["distance"]["expression"] == "2 mm"
+    assert p["extent_two"] == {"type": "DistanceExtentDefinition", "distance": {"expression": "2 mm", "value": 0.2}}
     assert "read_errors" not in p
     assert rec["picks"] == [{"kind": "face", "token": prof.entityToken, "body_token": owner.entityToken,
                              "point_cm": [1, 2, 3], "surface": "Plane", "area_cm2": 4.0, "role": "profile"}]
 
 
+def test_extrude_records_its_participant_bodies():
+    plate, lid = fx.body("Plate", "Base"), fx.body("Lid", "Top")
+    ext = _full_extrude(operation=1, isThinExtrude=False, participantBodies=fx.Coll([plate, lid]))
+    rec = read_feature(3, "Extrude1", "Extrude", ext)
+    check_schema(rec)
+    assert "read_errors" not in rec["properties"]
+    assert [p["kind"] for p in rec["picks"]] == ["profile", "body", "body"]
+    assert rec["picks"][1:] == [
+        {"kind": "body", "token": plate.entityToken, "name": "Plate", "component": "Base", "role": "participant"},
+        {"kind": "body", "token": lid.entityToken, "name": "Lid", "component": "Top", "role": "participant"},
+    ]
+
+
+def test_unreadable_participants_keep_the_profile_pick():
+    ext = _full_extrude()
+    del ext.participantBodies
+    rec = read_feature(3, "Extrude1", "Extrude", ext)
+    assert [p["kind"] for p in rec["picks"]] == ["profile"]
+    assert any("participant" in e for e in rec["properties"]["read_errors"])
+    check_schema(rec)
+
+
 def test_extrude_one_sided_reads_taper_angle_and_no_second_extent():
-    ext = fx.Obj("ExtrudeFeature", operation=3, extentType=0, hasTwoExtents=False,
+    ext = fx.extrude(operation=3, extentType=0, hasTwoExtents=False,
                  extentDefinition=fx.Obj("DistanceExtentDefinition", distance=param("5 mm", 0.5)),
                  taperAngle=param("0 deg", 0.0), startExtent=fx.Obj("ProfilePlaneStartDefinition"), isSolid=True,
                  isThinExtrude=False, profile=fx.Coll([]))
@@ -152,7 +175,7 @@ def _full_extrude(**over):
                  isSolid=True, isThinExtrude=True, thinExtrudeWallThicknessOne=param("0.5 mm", 0.05),
                  profile=fx.Coll([_profile()]))
     attrs.update(over)
-    return fx.Obj("ExtrudeFeature", **attrs)
+    return fx.extrude(**attrs)
 
 
 def test_a_full_extrude_record_validates_and_has_the_offset():
