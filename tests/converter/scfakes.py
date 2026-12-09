@@ -83,6 +83,7 @@ class FakeSession:
         self.exit_on_batch = None
         self.step_bodies = {}
         self.dof = 0
+        self.profiles = {}
         self.restore_error = None
         self.import_error = None
         self._snapshots = {}
@@ -101,6 +102,7 @@ class FakeSession:
             if outcome:
                 raise StepFailed(i, "refused by the fake")
         before = copy.deepcopy(self.bodies)
+        self._note_sketch_lines(steps)
         results = []
         try:
             for step in steps:
@@ -113,6 +115,24 @@ class FakeSession:
             self.bodies = before
             raise
         return results
+
+    def _note_sketch_lines(self, steps):
+        """A fake sketch has one profile: the box around its lines, in sketch mm."""
+        name = None
+        for step in steps:
+            if step["command"] == "sketch.create":
+                name = step["params"]["name"]
+            elif step["command"] == "sketch.line" and name is not None and name not in self.profiles:
+                self.profiles.setdefault("_pts_" + name, []).extend(step["params"]["points"])
+        pts = self.profiles.pop("_pts_" + name, None) if name else None
+        if pts:
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            self.profiles[name] = [{"index": 0, "area_mm2": (max(xs) - min(xs)) * (max(ys) - min(ys)),
+                                    "centroid_sketch": [(max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2]}]
+
+    def sketch_profiles(self, sketch):
+        self.log.append(("sketch_profiles", sketch))
+        return self.profiles.get(sketch, [])
 
     def checkpoint(self, name):
         self.log.append(("checkpoint", name))
@@ -188,19 +208,28 @@ def rect_sketch(index, name="Sketch1", w=2.0, h=1.0):
             "curves": curves, "points": [], "constraints": [], "dimensions": []}
 
 
-def extrude_feature(index, name, operation="NewBodyFeatureOperation", extent="OneSideFeatureExtentType",
-                    one=("5 mm", 0.5), two=None, sketch=0, point=(0.5, 0.5), picks=(), **extra):
+def extrude_feature(index, name, operation="NewBody", extent="OneSide", one=("5 mm", 0.5), two=None, sketch=0,
+                    point=(1.0, 0.5, 0.0), area=2.0, picks=(), **extra):
+    """An Extrude record as the add-in writes it (schema/feature.schema.json). The default profile is the whole
+    rect_sketch(0): its area centroid in world cm and its area in cm2."""
     props = {
         "operation": operation,
-        "extentType": extent,
-        "extentOne": {"type": "DistanceExtentDefinition", "distance": {"expression": one[0], "value": one[1]}},
-        "profiles": [{"kind": "profile", "sketch": sketch, "point_cm": list(point)}],
-        "taperAngle": {"expression": "0 deg", "value": 0.0},
+        "extent_type": extent,
+        "has_two_extents": two is not None,
+        "extent_one": {"type": "DistanceExtentDefinition", "distance": {"expression": one[0], "value": one[1]}},
+        "extent_two": None,
+        "taper_angle_one": {"expression": "0 deg", "value": 0.0},
+        "taper_angle_two": None,
+        "start_extent": {"type": "ProfilePlaneStartDefinition"},
+        "is_solid": True,
+        "is_thin_extrude": False,
     }
     if two is not None:
-        props["extentTwo"] = {"type": "DistanceExtentDefinition", "distance": {"expression": two[0], "value": two[1]}}
+        props["extent_two"] = {"type": "DistanceExtentDefinition", "distance": {"expression": two[0], "value": two[1]}}
+        props["taper_angle_two"] = {"expression": "0 deg", "value": 0.0}
     props.update(extra)
-    return {"index": index, "name": name, "type": "Extrude", "properties": props, "picks": list(picks)}
+    profile = {"kind": "profile", "sketch_index": sketch, "point_cm": list(point), "area_cm2": area, "role": "profile"}
+    return {"index": index, "name": name, "type": "Extrude", "properties": props, "picks": [profile] + list(picks)}
 
 
 @pytest.fixture

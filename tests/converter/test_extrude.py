@@ -5,34 +5,55 @@ import time
 
 import pytest
 
-from fusion2solidcraft.bundle import load_bundle
+from fusion2solidcraft.bundle import _load_schema, load_bundle, validate
 from fusion2solidcraft.context import BodyMap, FeatureContext, NotMapped
+from fusion2solidcraft.convert import convert
 from fusion2solidcraft.mappers import MAPPERS
 from fusion2solidcraft.params import ParamMap
-from fusion2solidcraft.session import open_session
-from fusion2solidcraft.convert import convert
+from fusion2solidcraft.picks import Unresolved
 from fusion2solidcraft.report import Report
-from scfakes import FakeSession, box_cm, extrude_feature, live_step, rect_sketch, timeline_item
+from fusion2solidcraft.session import open_session
+from scfakes import FakeSession, box_cm, box_mm, box_topology, extrude_feature, live_step, rect_sketch, timeline_item
 
 PARAMS = [
     {"name": "detail_depth", "kind": "user", "expression": "1 mm", "value": 0.1, "unit": "mm", "owner": None, "role": None},
     {"name": "d1", "kind": "model", "expression": "detail_depth * 2", "value": 0.2, "unit": "mm", "owner": 1,
      "role": "AlongDistance"},
 ]
+WHOLE = [{"index": 0, "area_mm2": 200.0, "centroid_sketch": [10.0, 5.0]}]
 
 
-def context(make_bundle, feature, result=None, bodies=None, params=()):
-    path = make_bundle([timeline_item(1, feature["name"], "Extrude")], features={1: feature},
+def context(make_bundle, feature, result=None, bodies=None, params=(), profiles=None, sketch=None):
+    path = make_bundle([timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, feature["name"], "Extrude")],
+                       features={1: feature}, sketches={0: sketch or rect_sketch(0)},
                        results={1: result} if result is not None else None)
     bundle = load_bundle(path)
+    session = FakeSession()
+    session.profiles["Sketch1"] = WHOLE if profiles is None else profiles
     return FeatureContext(bundle=bundle, index=1, feature=bundle.feature(1), bodies=bodies or BodyMap(),
-                          params=ParamMap(list(params)), session=FakeSession(), sketches={0: "Sketch1"})
+                          params=ParamMap(list(params)), session=session, sketches={0: "Sketch1"})
 
 
 def mapped(ctx):
     steps = MAPPERS["Extrude"](ctx)
     assert [s["command"] for s in steps] == ["solid.extrude"]
     return steps[0]["params"]
+
+
+def test_extrude_fixtures_match_the_schema():
+    """Each shape of extrude_feature matches the schema. load_bundle also checks every record a test bundles."""
+    schema = _load_schema("feature")
+    records = [
+        extrude_feature(1, "A"),
+        extrude_feature(1, "B", "Cut", "TwoSides", one=("2 mm", 0.2), two=("3 mm", 0.3)),
+        extrude_feature(1, "C", extent="Symmetric", extent_one={"type": "DistanceExtentDefinition", "isFullLength": True,
+                                                                 "distance": {"expression": "4 mm", "value": 0.4}}),
+        extrude_feature(1, "D", start_extent={"type": "OffsetStartDefinition",
+                                              "offset": {"expression": "1 mm", "value": 0.1}}),
+    ]
+    for record in records:
+        assert validate(record, schema) == []
+    assert validate(extrude_feature(1, "E", operation="Glue"), schema) != []
 
 
 def test_extrude_is_registered_by_its_timeline_type():
@@ -45,25 +66,20 @@ def test_extrude_is_registered_by_its_timeline_type():
 
 
 def test_extrude_one_sided_join(make_bundle):
-    bodies = BodyMap()
-    bodies.bind("t1", "Plate")
-    picks = [{"kind": "body", "role": "participant", "token": "t1", "name": "Plate", "component": "Body"}]
-    feature = extrude_feature(1, "Boss", "JoinFeatureOperation", one=("3 mm", 0.3), picks=picks)
-    p = mapped(context(make_bundle, feature, [box_cm("t1", "Plate", 0, 0, 0, 20, 10, 8)], bodies))
+    feature = extrude_feature(1, "Boss", "Join", one=("3 mm", 0.3))
+    p = mapped(context(make_bundle, feature, [box_cm("t1", "Plate", 0, 0, 0, 20, 10, 8)]))
     assert p == {
         "name": "Boss",
         "sketch": "Sketch1",
-        "profiles": [{"point": [5.0, 5.0]}],
+        "profiles": [0],
         "exact_regions": True,
         "operation": "join",
         "distance": "3 mm",
-        "targets": ["Plate"],
     }
 
 
 def test_extrude_two_sided_cut(make_bundle):
-    feature = extrude_feature(1, "Slot", "CutFeatureOperation", extent="TwoSidesFeatureExtentType",
-                              one=("2 mm", 0.2), two=("3 mm", 0.3))
+    feature = extrude_feature(1, "Slot", "Cut", extent="TwoSides", one=("2 mm", 0.2), two=("3 mm", 0.3))
     p = mapped(context(make_bundle, feature, []))
     assert p["operation"] == "cut"
     assert p["distance"] == "2 mm" and p["distance2"] == "3 mm"
@@ -71,17 +87,18 @@ def test_extrude_two_sided_cut(make_bundle):
 
 
 def test_extrude_symmetric(make_bundle):
-    feature = extrude_feature(1, "Rib", extent="SymmetricFeatureExtentType", one=("4 mm", 0.4), isFullLength=True)
+    one = {"type": "DistanceExtentDefinition", "distance": {"expression": "4 mm", "value": 0.4}, "isFullLength": True}
+    feature = extrude_feature(1, "Rib", extent="Symmetric", extent_one=one)
     p = mapped(context(make_bundle, feature, [box_cm("t9", "Body2", 0, 0, -2, 1, 1, 2)]))
     assert p["direction"] == "symmetric" and p["convention"] == "total_distance" and p["distance"] == "4 mm"
-    feature["properties"]["isFullLength"] = False
+    one["isFullLength"] = False
     p = mapped(context(make_bundle, feature, [box_cm("t9", "Body2", 0, 0, -2, 1, 1, 2)]))
     assert p["convention"] == "legacy_per_side"
 
 
 def test_extrude_through_all_and_negative_direction(make_bundle):
-    feature = extrude_feature(1, "Hole", "CutFeatureOperation")
-    feature["properties"]["extentOne"] = {"type": "AllExtentDefinition", "isPositiveDirection": False}
+    feature = extrude_feature(1, "Hole", "Cut", extent_one={"type": "ThroughAllExtentDefinition",
+                                                            "isPositiveDirection": False})
     p = mapped(context(make_bundle, feature, []))
     assert p["through_all"] is True and p["direction"] == "negative" and "distance" not in p
 
@@ -89,8 +106,7 @@ def test_extrude_through_all_and_negative_direction(make_bundle):
 def test_extrude_new_body_binds_token(make_bundle):
     bodies = BodyMap()
     bodies.bind("old", "Body1", "Supports")
-    feature = extrude_feature(1, "Extrude1")
-    ctx = context(make_bundle, feature, [box_cm("t-new", "Body1", 0, 0, 0, 20, 10, 5)], bodies)
+    ctx = context(make_bundle, extrude_feature(1, "Extrude1"), [box_cm("t-new", "Body1", 0, 0, 0, 20, 10, 5)], bodies)
     p = mapped(ctx)
     assert p["operation"] == "new"
     assert p["body_name"] == bodies.sc_name("t-new")
@@ -98,8 +114,8 @@ def test_extrude_new_body_binds_token(make_bundle):
 
 
 def test_extrude_new_body_several_bodies(make_bundle):
-    feature = extrude_feature(1, "Pegs")
-    ctx = context(make_bundle, feature, [box_cm("a", "Peg1", 0, 0, 0, 1, 1, 1), box_cm("b", "Peg2", 5, 0, 0, 6, 1, 1)])
+    ctx = context(make_bundle, extrude_feature(1, "Pegs"),
+                  [box_cm("a", "Peg1", 0, 0, 0, 1, 1, 1), box_cm("b", "Peg2", 5, 0, 0, 6, 1, 1)])
     p = mapped(ctx)
     assert p["body_names"] == ["Peg1", "Peg2"] and "body_name" not in p
 
@@ -116,12 +132,26 @@ def test_extrude_formula_without_unit_uses_the_value(make_bundle):
     assert p["distance"] == "6.0 mm"
 
 
+def test_extrude_start_offset(make_bundle):
+    feature = extrude_feature(1, "Extrude1", start_extent={"type": "OffsetStartDefinition",
+                                                           "offset": {"expression": "1 mm", "value": 0.1}})
+    p = mapped(context(make_bundle, feature, [box_cm("t1", "Body1", 0, 0, 0, 1, 1, 1)]))
+    assert p["start_offset"] == "1 mm"
+
+
 @pytest.mark.parametrize("change, reason", [
-    ({"operation": "NewComponentFeatureOperation"}, "operation"),
-    ({"taperAngle": {"expression": "5 deg", "value": 0.087}}, "taper"),
-    ({"extentOne": {"type": "ToEntityExtentDefinition"}}, "ToEntityExtentDefinition"),
-    ({"startExtent": {"type": "FromEntityStartDefinition"}}, "start"),
-    ({"profiles": []}, "profile"),
+    ({"operation": "NewComponent"}, "operation"),
+    ({"operation": None}, "operation"),
+    ({"extent_type": None}, "extent type"),
+    ({"extent_one": None}, "extent"),
+    ({"taper_angle_one": {"expression": "5 deg", "value": 0.087}}, "taper"),
+    ({"taper_angle_one": None}, "taper"),
+    ({"extent_one": {"type": "ToEntityExtentDefinition"}}, "ToEntityExtentDefinition"),
+    ({"start_extent": {"type": "FromEntityStartDefinition"}}, "start"),
+    ({"start_extent": None}, "start"),
+    ({"is_thin_extrude": True}, "thin"),
+    ({"is_thin_extrude": None}, "thin"),
+    ({"is_solid": False}, "surface"),
 ])
 def test_extrude_options_that_do_not_map(make_bundle, change, reason):
     feature = extrude_feature(1, "Extrude1", **change)
@@ -129,6 +159,14 @@ def test_extrude_options_that_do_not_map(make_bundle, change, reason):
         MAPPERS["Extrude"](context(make_bundle, feature, []))
     assert reason in err.value.reason
     assert err.value.suggestion
+
+
+def test_extrude_without_profile_does_not_map(make_bundle):
+    feature = extrude_feature(1, "Extrude1")
+    feature["picks"] = []
+    with pytest.raises(NotMapped) as err:
+        MAPPERS["Extrude"](context(make_bundle, feature, []))
+    assert "profile" in err.value.reason
 
 
 def test_extrude_on_a_sketch_that_failed(make_bundle):
@@ -139,11 +177,59 @@ def test_extrude_on_a_sketch_that_failed(make_bundle):
     assert "sketch" in err.value.reason
 
 
-def test_extrude_start_offset(make_bundle):
-    feature = extrude_feature(1, "Extrude1", startExtent={"type": "OffsetStartDefinition",
-                                                          "offset": {"expression": "1 mm", "value": 0.1}})
-    p = mapped(context(make_bundle, feature, [box_cm("t1", "Body1", 0, 0, 0, 1, 1, 1)]))
-    assert p["start_offset"] == "1 mm"
+def test_profile_point_goes_through_the_sketch_transform(make_bundle):
+    """A sketch on a plane at z = 3 cm whose x axis is world +Y and y axis world -X, moved to world (1, 2, 3) cm."""
+    sketch = rect_sketch(0)
+    sketch["transform"] = [0, -1, 0, 1, 1, 0, 0, 2, 0, 0, 1, 3, 0, 0, 0, 1]
+    profiles = [{"index": 0, "area_mm2": 200.0, "centroid_sketch": [10.0, 5.0]},
+                {"index": 1, "area_mm2": 200.0, "centroid_sketch": [40.0, 5.0]}]
+    # Sketch (4, 0.5) cm lies at world (1 - 0.5, 2 + 4, 3) cm.
+    feature = extrude_feature(1, "Extrude1", point=(0.5, 6.0, 3.0))
+    p = mapped(context(make_bundle, feature, [], profiles=profiles, sketch=sketch))
+    assert p["profiles"] == [1]
+
+
+def test_profile_concave_region_chosen_by_area(make_bundle):
+    """The centroid of an L region lies outside it: with no centroid match, the one region of that area is taken."""
+    profiles = [{"index": 0, "area_mm2": 75.0, "centroid_sketch": [3.0, 3.0]},
+                {"index": 1, "area_mm2": 125.0, "centroid_sketch": [12.0, 6.0]}]
+    feature = extrude_feature(1, "Extrude1", point=(0.9, 0.2, 0.0), area=1.25)
+    assert mapped(context(make_bundle, feature, [], profiles=profiles))["profiles"] == [1]
+
+
+def test_profile_ambiguous_area_is_unresolved(make_bundle):
+    profiles = [{"index": 0, "area_mm2": 100.0, "centroid_sketch": [5.0, 5.0]},
+                {"index": 1, "area_mm2": 100.0, "centroid_sketch": [15.0, 5.0]}]
+    feature = extrude_feature(1, "Extrude1", point=(1.0, 0.9, 0.0), area=1.0)
+    with pytest.raises(Unresolved):
+        MAPPERS["Extrude"](context(make_bundle, feature, [], profiles=profiles))
+
+
+def test_profile_area_mismatch_is_unresolved(make_bundle):
+    feature = extrude_feature(1, "Extrude1", area=2.1)
+    with pytest.raises(Unresolved) as err:
+        MAPPERS["Extrude"](context(make_bundle, feature, []))
+    assert "area" in err.value.reason
+
+
+def test_several_profiles_of_one_sketch(make_bundle):
+    profiles = [{"index": 0, "area_mm2": 100.0, "centroid_sketch": [5.0, 5.0]},
+                {"index": 1, "area_mm2": 100.0, "centroid_sketch": [15.0, 5.0]}]
+    feature = extrude_feature(1, "Extrude1", point=(0.5, 0.5, 0.0), area=1.0)
+    feature["picks"].append(dict(feature["picks"][0], point_cm=[1.5, 0.5, 0.0]))
+    assert mapped(context(make_bundle, feature, [], profiles=profiles))["profiles"] == [0, 1]
+
+
+def test_body_face_as_profile(make_bundle):
+    bodies = BodyMap()
+    bodies.bind("t1", "Plate")
+    feature = extrude_feature(1, "Extrude1", "Join")
+    feature["picks"] = [{"kind": "face", "role": "profile", "body_token": "t1", "point_cm": [1.0, 0.5, 0.5],
+                         "surface": "Plane", "area_cm2": 2.0}]
+    ctx = context(make_bundle, feature, [], bodies)
+    ctx.session.topo["Plate"] = box_topology("Plate", 0, 0, 0, 20, 10, 5)
+    p = mapped(ctx)
+    assert p["faces"] == [[10.0, 5.0, 5.0]] and "sketch" not in p
 
 
 PLATE_BOX = [20, 10, 5, [0, 0, 0]]
@@ -158,12 +244,10 @@ def test_live_extrude_fixture(make_bundle, solidcraft_cli, tmp_path):
     boss["transform"] = [1, 0, 0, 0.5, 0, 1, 0, 0.25, 0, 0, 1, 0.5, 0, 0, 0, 1]
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
                 timeline_item(2, "Sketch2", "Sketch"), timeline_item(3, "Extrude2", "Extrude")]
-    picks = [{"kind": "body", "role": "participant", "token": "t1", "name": "Body1", "component": "Body"}]
     features = {
         1: extrude_feature(1, "Extrude1", one=("5 mm", 0.5)),
-        3: extrude_feature(3, "Extrude2", "JoinFeatureOperation", extent="TwoSidesFeatureExtentType",
-                           one=("3 mm", 0.3), two=("detail_depth * 2", 0.2), sketch=2, point=(0.25, 0.25),
-                           picks=picks),
+        3: extrude_feature(3, "Extrude2", "Join", extent="TwoSides", one=("3 mm", 0.3), two=("detail_depth * 2", 0.2),
+                           sketch=2, point=(0.75, 0.5, 0.5), area=0.25),
     }
     plate = box_cm("t1", "Body1", 0, 0, 0, 20, 10, 5)
     joined = box_cm("t1", "Body1", 0, 0, 0, 20, 10, 8)
@@ -242,18 +326,17 @@ def test_live_long_conversion(make_bundle, solidcraft_cli, tmp_path):
     spots = [(3 + 6 * (k % 10), 5 + 10 * (k // 10)) for k in range(n)]
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
     sketches = {0: rect_sketch(0, "Sketch1", 6.0, 3.0)}
-    features = {1: extrude_feature(1, "Extrude1")}
+    features = {1: extrude_feature(1, "Extrude1", point=(3.0, 1.5, 0.0), area=18.0)}
     plate = box_cm("t1", "Body1", 0, 0, 0, 60, 30, 5)
     results = {1: [plate]}
-    picks = [{"kind": "body", "role": "participant", "token": "t1", "name": "Body1", "component": "Body"}]
     for k, (x, y) in enumerate(spots, 1):
         s, e = 2 * k, 2 * k + 1
         sketch = rect_sketch(s, "Sketch%d" % (k + 1), 0.2, 0.2)
         sketch["transform"] = [1, 0, 0, x / 10, 0, 1, 0, y / 10, 0, 0, 1, 0.5, 0, 0, 0, 1]
         sketches[s] = sketch
         timeline += [timeline_item(s, sketch["name"], "Sketch"), timeline_item(e, "Extrude%d" % (k + 1), "Extrude")]
-        features[e] = extrude_feature(e, "Extrude%d" % (k + 1), "JoinFeatureOperation", one=("1 mm", 0.1), sketch=s,
-                                      point=(0.1, 0.1), picks=picks)
+        features[e] = extrude_feature(e, "Extrude%d" % (k + 1), "Join", one=("1 mm", 0.1), sketch=s,
+                                      point=(x / 10 + 0.1, y / 10 + 0.1, 0.5), area=0.04)
         body = box_cm("t1", "Body1", 0, 0, 0, 60, 30, 6)
         body.update(faces=6 + 5 * k, edges=12 + 12 * k, volume_cm3=(9000 + 4 * k) / 1000.0,
                     area_cm2=(2 * (1800 + 300 + 150) + 8 * k) / 100.0)

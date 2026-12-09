@@ -14,6 +14,7 @@ CMD_REMOVE_BODY = "solid.remove"
 CMD_RENAME = "body.rename"
 CMD_SAVE = "file.save"
 CMD_MEASURE = "inspect.measure"
+CMD_SKETCH_INSPECT = "sketch.inspect"
 
 CONNECT_ENV = "SOLIDCRAFT_CONNECT"
 TOKEN_ENV = "SOLIDCRAFT_TOKEN"
@@ -70,6 +71,10 @@ class SolidCraftSession:
 
     def topology(self, body):
         return self._client.call("body_topology", {"body": body}, self._timeout_s)
+
+    def sketch_profiles(self, sketch):
+        """The regions of a sketch: index, area_mm2 and centroid_sketch (mm, sketch space) of each."""
+        return self._command(CMD_SKETCH_INSPECT, {"sketch": sketch}).get("profiles", [])
 
     def import_step(self, data, names):
         """Import STEP bytes as bodies and rename them, in order, to `names`. Returns the final names.

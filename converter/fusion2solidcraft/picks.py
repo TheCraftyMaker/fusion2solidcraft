@@ -211,3 +211,37 @@ def resolve_body(ctx, pick: dict) -> str:
         if found is not None:
             return ctx.bodies.sc_name(found)
     raise Unresolved(f"the body {name or token!r} is not in SolidCraft")
+
+
+def sketch_point_mm(transform: Sequence[float], world_cm: Sequence[float]) -> List[float]:
+    """A world point (cm) in the space of a sketch (mm), from the sketch record's 16-number row-major transform."""
+    x_axis, y_axis = [transform[0], transform[4], transform[8]], [transform[1], transform[5], transform[9]]
+    v = _sub(world_cm, [transform[3], transform[7], transform[11]])
+    return [cm_to_mm(_dot(v, x_axis) / _dot(x_axis, x_axis)), cm_to_mm(_dot(v, y_axis) / _dot(y_axis, y_axis))]
+
+
+def resolve_profile(ctx, pick: dict) -> int:
+    """The SolidCraft region index of a profile pick.
+
+    Fusion records the region's area centroid and area, and SolidCraft's sketch.inspect gives the same two values for
+    each region. The region with that area whose centroid is at the point is taken. The centroid of a concave region
+    can lie outside it, so with no centroid at the point the region is taken by its area alone, when only one region of
+    the sketch has that area.
+    """
+    index = pick.get("sketch_index")
+    name = ctx.sketches.get(index)
+    point = pick.get("point_cm")
+    if name is None or not isinstance(point, list) or len(point) != 3 or pick.get("area_cm2") is None:
+        raise Unresolved(f"the profile pick of sketch {index} is incomplete or its sketch is not in SolidCraft")
+    local = sketch_point_mm(ctx.bundle.sketch(index)["transform"], point)
+    want = pick["area_cm2"] * 100.0
+    same_area = [p for p in ctx.session.sketch_profiles(name) if _close(p["area_mm2"], want)]
+    if not same_area:
+        raise Unresolved(f"no region of sketch {name} has the area {want:.6g} mm2")
+    tol = max(POINT_TOL_MM, 1e-3 * math.sqrt(want))
+    at_point = [p for p in same_area if _norm(_sub(p["centroid_sketch"], local)) <= tol]
+    if len(at_point) == 1:
+        return at_point[0]["index"]
+    if not at_point and len(same_area) == 1:
+        return same_area[0]["index"]
+    raise Unresolved(f"{len(at_point) or len(same_area)} regions of sketch {name} match the profile at {local}")

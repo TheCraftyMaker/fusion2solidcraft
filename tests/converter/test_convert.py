@@ -22,7 +22,7 @@ def plate_bundle(make_bundle, second=None, **kwargs):
     steps = {1: b"STEP-1"}
     if second:
         timeline.append(timeline_item(2, "Extrude2", second))
-        features[2] = extrude_feature(2, "Extrude2", "JoinFeatureOperation", one=("3 mm", 0.3))
+        features[2] = extrude_feature(2, "Extrude2", "Join", one=("3 mm", 0.3))
         features[2]["type"] = second
         results[2] = [box_cm("t1", "Body1", *TALLER)]
         steps[2] = b"STEP-2"
@@ -215,7 +215,7 @@ def test_mapper_crash_falls_back_and_names_the_exception(make_bundle, monkeypatc
 def test_extrude_with_null_taper_falls_back(make_bundle):
     session = fake()
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
-    feature = extrude_feature(1, "Extrude1", taperAngle={"expression": "", "value": None})
+    feature = extrude_feature(1, "Extrude1", taper_angle_one=None)
     path = make_bundle(timeline, features={1: feature}, sketches={0: rect_sketch(0)},
                        results={1: [box_cm("t1", "Body1", *PLATE)]}, steps={1: b"STEP-1"})
     report, _ = run(path, session)
