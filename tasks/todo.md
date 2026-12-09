@@ -200,7 +200,8 @@ worktree. Report: the gate verdict first, then the numbers.
 ### Task 2: Bundle schema, writer and reader
 
 **Files:**
-- Create: `converter/fusion2solidcraft/schema/manifest.schema.json`, `timeline`, `feature`, `sketch`, `parameters`, `components`, `result` schemas,
+- Create: `converter/fusion2solidcraft/schema/manifest.schema.json`,
+  `timeline`, `feature`, `sketch`, `parameters`, `components`, `result` schemas,
   `addin/FusionBundleExport/lib/zipwriter.py`, `addin/FusionBundleExport/lib/health.py`,
   `converter/fusion2solidcraft/bundle.py`, `tests/golden/broken_message.txt`,
   `tests/addin/test_zipwriter.py`, `tests/addin/test_health.py`, `tests/converter/test_bundle.py`
