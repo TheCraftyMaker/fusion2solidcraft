@@ -95,8 +95,10 @@ Sketch content in the same design:
 - **Dimensions:** 48 offset-curve dimensions, 41 offset dimensions, 6 linear and 2 diameter.
 - **Not fully constrained:** 36 of the 48 sketches.
 - **Parameters:** 2 user parameters (`body_wall_thickness`, `detail_depth`) and 444 parameters in total.
-- **Unhealthy feature:** Extrude42 (timeline index 187). The API cannot read its operation or extent.
-  The user repairs it in Fusion before the acceptance export (see "Decisions").
+- **Linked feature:** Extrude42 (timeline index 187) in the component "Body" is the view of Extrude16 in the component
+  "Window". It reports health state 4 with the marker at the end, and the API cannot read its operation or picks.
+  The add-in reads its health, properties, picks and result bodies from the linked feature (`linkedFeatures`) and
+  writes `linked_from` in its feature record.
 - **Unread profiles:** 15 extrudes gave `InternalValidationError` on `profile` without a rollback (research report, M5).
 
 The Gas Station folder holds a second "Body" design (version 58). Its inventory can widen the scope
@@ -306,7 +308,9 @@ The converter records named losses in its report, with this prefix:
 
 - A command in the Fusion UI: **Export Fusion bundle**. It asks for a file path. The default is the design
   name with `.fusion-bundle`, in the last folder that was used.
-- Before it exports, it reads the health of each timeline item. If an item has an error or a warning,
+- Before it exports, it reads the health of each timeline item. An item that reports state 4 (rolled back) with the
+  marker at the end takes its health from its linked features. Without linked features its state is "unknown".
+  If an item has an error, a warning or an unknown state,
   it stops and shows a message to the user. The message lists each of those items with its timeline
   index, its name and the Fusion error or warning text, and tells the user to repair them in Fusion.
   The add-in writes no bundle, and it does not change the design.

@@ -21,6 +21,21 @@
     "properties": {
       "type": "object"
     },
+    "linked_from": {
+      "$comment": "Present when the item is the Body-side view of a linked feature. properties and picks were read from that feature in its own component: one {name, component} object, or a list of them when several features are linked.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/linked_feature"
+        },
+        {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/definitions/linked_feature"
+          }
+        }
+      ]
+    },
     "picks": {
       "type": "array",
       "items": {
@@ -89,6 +104,21 @@
     }
   },
   "definitions": {
+    "linked_feature": {
+      "type": "object",
+      "required": [
+        "name",
+        "component"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "component": {
+          "type": "string"
+        }
+      }
+    },
     "expression": {
       "type": "object",
       "required": [

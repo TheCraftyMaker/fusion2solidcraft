@@ -5,6 +5,7 @@ from .common import iterate, matrix, member, short_type
 from .export_derived import DerivedExporter
 from .export_picks import read_picks
 from .export_timeline import marker_at_end, read_timeline
+from .linked import describe, linked_objects, marker_index
 from .rollback import RollbackGuard
 
 # Fusion enum values by name. A value that is not in a table is written as the number.
@@ -171,12 +172,25 @@ def read_feature(index, name, kind, entity):
     return {"index": index, "name": name, "type": kind, "properties": props, "picks": picks}
 
 
+def read_linked_feature(guard, index, name, kind, linked):
+    """The record of a linked item, read from the linked features. The marker goes just before the first of them.
+
+    With several linked features the record holds the properties of the first one and lists all of them in
+    `linked_from`, so the converter can refuse it."""
+    guard.roll_before(marker_index(linked[0], index))
+    record = read_feature(index, name, kind, linked[0])
+    described = [describe(f) for f in linked]
+    record["linked_from"] = described[0] if len(described) == 1 else described
+    return record
+
+
 def export_features(design, writer, progress):
     """Writes features/<index>.json for each item that is not a sketch. Returns False when the user stopped."""
     timeline = design.timeline
     with marker_at_end(timeline):
         items = read_timeline(design)
         held = [timeline.item(i).entity for i in range(timeline.count)]
+        links = linked_objects(items, held)
     derived = DerivedExporter(design, writer)
     with RollbackGuard(timeline) as guard:
         for item in items:
@@ -187,7 +201,10 @@ def export_features(design, writer, progress):
                 return False
             guard.roll_before(i)
             entity = timeline.item(i).entity or held[i]
-            record = read_feature(i, item["name"], kind, entity)
+            if i in links:
+                record = read_linked_feature(guard, i, item["name"], kind, links[i])
+            else:
+                record = read_feature(i, item["name"], kind, entity)
             if kind == "Derive":
                 record["properties"].update(derived.export(guard, i, entity))
             writer.add_json(member("features/%d.json" % i), record)

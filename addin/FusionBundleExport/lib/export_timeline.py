@@ -2,10 +2,46 @@
 from contextlib import contextmanager
 
 from .common import short_type
+from .linked import describe, linked_features
 
-# FeatureHealthStates: 0 healthy, 1 warning, 3 suppressed. Every other state (2 error, 4 rolled back,
-# 5 unknown) blocks the export, because Fusion shows a broken feature such as Extrude42 as state 4.
-_HEALTH = {0: "ok", 1: "warning", 3: "ok"}
+# FeatureHealthStates: 0 healthy, 1 warning, 2 error, 3 suppressed, 4 rolled back, 5 unknown.
+_HEALTH = {0: "ok", 1: "warning", 2: "error", 3: "ok"}
+_STATE_NAMES = {4: "RolledBack", 5: "Unknown"}
+_SEVERITY = {"ok": 0, "warning": 1, "unknown": 2, "error": 3}
+
+
+def _linked_health(features):
+    """The worst health of the linked features, with their messages."""
+    worst, lines = "ok", []
+    for feature in features:
+        state = int(feature.healthState)
+        health = _HEALTH.get(state, "unknown")
+        if _SEVERITY[health] > _SEVERITY[worst]:
+            worst = health
+        if health != "ok":
+            text = feature.errorOrWarningMessage or "state %d" % state
+            lines.append("linked feature %s (%s): %s" % (feature.name, feature.parentComponent.name, text))
+    return worst, "; ".join(lines)
+
+
+def _unknown(item, state):
+    return "unknown state: %s reports health state %d (%s)" % (item.name, state, _STATE_NAMES[state])
+
+
+def item_health(item):
+    """(health, message, linked features) of a timeline item, read with the marker at the end.
+
+    State 4 with the marker past the item belongs to a linked feature: its health is the health of the linked
+    features. Without linked features the state has no known meaning, so it is reported as unknown."""
+    state = int(item.healthState)
+    if state not in _STATE_NAMES:
+        return _HEALTH.get(state, "unknown"), item.errorOrWarningMessage or "", []
+    rolled = getattr(item, "isRolledBack", False) is True
+    linked = linked_features(item.entity) if state == 4 and not rolled else []
+    if not linked:
+        return "unknown", _unknown(item, state), []
+    health, message = _linked_health(linked)
+    return health, message, [describe(f) for f in linked]
 
 
 def item_type(item):
@@ -42,13 +78,17 @@ def _read_items(timeline):
     for i in range(timeline.count):
         item = timeline.item(i)
         group = item.parentGroup
-        items.append({
+        health, message, linked = item_health(item)
+        record = {
             "index": i,
             "name": item.name,
             "type": item_type(item),
-            "health": _HEALTH.get(int(item.healthState), "error"),
-            "health_message": item.errorOrWarningMessage or "",
+            "health": health,
+            "health_message": message,
             "suppressed": bool(item.isSuppressed),
             "group": group.name if group else None,
-        })
+        }
+        if linked:
+            record["linked_features"] = linked
+        items.append(record)
     return items

@@ -33,7 +33,7 @@ def broken_message(items):
 
 
 def _broken_items(timeline):
-    return [BrokenItem(t.index, t.name, t.health, t.health_message) for t in timeline if t.health in ("error", "warning")]
+    return [BrokenItem(t.index, t.name, t.health, t.health_message) for t in timeline if t.health in ("error", "warning", "unknown")]
 
 
 _TYPES = {

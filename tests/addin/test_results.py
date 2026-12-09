@@ -133,3 +133,28 @@ def test_export_step_is_written_with_the_marker_at_the_end(step):
     assert export_results.export_final(design, writer, lambda *a: True) is True
     assert writer.members["export.step"] == b"SOURCE-STEP"
     assert design.timeline.moves == [1, 0]
+
+
+def test_linked_feature_result_holds_the_bodies_of_the_linked_feature(step):
+    window = fx.body("Window", "Window", box=((0, 0, 0), (2, 3, 4)))
+    linked = fx.linked_feature(bodies=fx.Coll([window]))
+    design = fx.open_design([("Extrude42", fx.linked_item("Extrude42", [linked]))])
+    writer = fx.FakeWriter()
+    assert run_results(design, writer, lambda *a: True) is True
+    rec = writer.members["designs/root/results/0.json"]
+    assert validate(rec, json.loads(SCHEMA.read_text(encoding="utf-8"))) == []
+    assert [(b["name"], b["component"], b["bbox_cm"]) for b in rec["bodies"]] == [("Window", "Window", [0, 0, 0, 2, 3, 4])]
+    assert writer.members["designs/root/results/0.step"] == b"STEP:Window"
+    assert design.timeline.markerPosition == 1
+
+
+def test_linked_feature_result_is_read_with_the_marker_after_the_linked_feature(step):
+    window = fx.body("Window", "Window")
+    linked = fx.RolledFeature("ExtrudeFeature", gates={"bodies": "after"}, bodies=fx.Coll([window]), name="Extrude16",
+                              parentComponent=fx.Obj("Component", name="Window"), healthState=0,
+                              errorOrWarningMessage="", timelineObject=fx.Obj("TimelineObject", index=0))
+    design = fx.open_design([("Extrude16", linked), ("Extrude42", fx.linked_item("Extrude42", [linked]))])
+    writer = fx.FakeWriter()
+    run_results(design, writer, lambda *a: True)
+    assert "designs/root/results/1.json" in writer.members
+    assert [b["name"] for b in writer.members["designs/root/results/1.json"]["bodies"]] == ["Window"]

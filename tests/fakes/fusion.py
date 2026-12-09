@@ -213,7 +213,7 @@ class RolledFeature(Obj):
 
 def open_design(entities, marker=None):
     """A design whose timeline holds OpenItems for the (name, entity) pairs. The marker starts at `marker`."""
-    items = [OpenItem(name, ent, rolled_state=0) for name, ent in entities]
+    items = [ent if isinstance(ent, OpenItem) else OpenItem(name, ent, rolled_state=0) for name, ent in entities]
     for (_, ent), item in zip(entities, items):
         if isinstance(ent, RolledFeature):
             ent.item = item
@@ -232,6 +232,23 @@ def extrude(**attrs):
     """An ExtrudeFeature. Like Fusion's, it has participantBodies (empty unless given)."""
     attrs.setdefault("participantBodies", Coll([]))
     return Obj("ExtrudeFeature", **attrs)
+
+
+def linked_feature(name="Extrude16", component="Window", state=0, message="", timeline_index=None, **attrs):
+    """A feature in another component, as Fusion lists it in linkedFeatures of the Body-side item."""
+    feature = extrude(name=name, parentComponent=Obj("Component", name=component), healthState=state,
+                      errorOrWarningMessage=message, **attrs)
+    if timeline_index is not None:
+        feature.timelineObject = Obj("TimelineObject", index=timeline_index)
+    return feature
+
+
+def linked_item(name, linked, state=4):
+    """The Body-side item of a linked feature. Fusion reports state 4 for it at every marker position, and its
+    operation, participantBodies and bodies do not read."""
+    entity = extrude(linkedFeatures=Coll(linked), operation=Raises("InternalValidationError : dmExtrude || dcExtrude"),
+                     participantBodies=Raises("Didn't roll editing feature back"), bodies=Raises("not readable"))
+    return OpenItem(name, entity, state=state, rolled_state=state)
 
 
 def face(owner, point=(0, 0, 0), area=2.0, surface="Plane"):
