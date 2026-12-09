@@ -5,15 +5,11 @@ from __future__ import annotations
 import re
 from typing import Dict, List, Optional, Set, Tuple
 
-from .units import _IDENT, _after_digit, is_number, unit_for_parameter
+from .units import _IDENT, _after_digit, identifiers, is_formula, is_number, unit_for_parameter, with_unit
 
 CMD_ADD_PARAMETER = "parameters.add"
 
-_BAD_CHARS = re.compile(r"[^A-Za-z0-9_]")
-
-
-def _identifiers(expr: str) -> List[str]:
-    return [m.group(0) for m in _IDENT.finditer(expr) if not _after_digit(expr, m.start())]
+_BAD_CHARS = re.compile(r"[^\w]")
 
 
 class ParamMap:
@@ -59,7 +55,7 @@ class ParamMap:
         def visit(p: dict, path: Set[str]) -> None:
             if p["name"] in done or p["name"] in path:
                 return
-            for ident in _identifiers(p["expression"]):
+            for ident in identifiers(p["expression"]):
                 if ident in by_name:
                     visit(by_name[ident], path | {p["name"]})
             done.add(p["name"])
@@ -81,8 +77,8 @@ class ParamMap:
 
     def _convert(self, expr: str, unit: str, seen: frozenset) -> str:
         text = expr.strip()
-        if is_number(text):
-            return text if unit == "" else f"{text} {unit}"
+        if is_formula(text):
+            return with_unit(text, unit)
 
         def swap(m: "re.Match[str]") -> str:
             name = m.group(0)
@@ -107,7 +103,9 @@ def write_parameters(bundle, session) -> ParamMap:
             "command": CMD_ADD_PARAMETER,
             "params": {
                 "name": pmap.sc_name(p["name"]),
-                "expression": pmap.convert(p["expression"]),
+                "expression": pmap.convert(p["expression"], unit_for_parameter(p.get("unit")))
+                if is_formula(p["expression"]) and not is_number(p["expression"])
+                else pmap.convert(p["expression"]),
                 "unit": unit_for_parameter(p.get("unit")),
             },
         }

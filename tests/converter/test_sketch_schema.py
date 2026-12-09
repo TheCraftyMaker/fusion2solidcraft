@@ -90,6 +90,21 @@ def test_schema_refuses_malformed_geometry_and_transform():
     bad = task3_sketch()
     bad["curves"][7]["projected_from"]["kind"] = "solid"
     cases.append(bad)
+    bad = task3_sketch()
+    del bad["curves"][1]["geometry"]["start_angle"]
+    cases.append(bad)
+    bad = task3_sketch()
+    bad["curves"][2]["type"] = "SketchLine"
+    cases.append(bad)
+    bad = task3_sketch()
+    del bad["curves"][4]["geometry"]["end_angle"]
+    cases.append(bad)
+    bad = task3_sketch()
+    bad["curves"][0]["type"] = "SketchFixedSpline"
+    cases.append(bad)
+    bad = task3_sketch()
+    bad["curves"][5]["type"] = "SketchLine"
+    cases.append(bad)
     for record in cases:
         assert validate(copy.deepcopy(record), SCHEMA)
 

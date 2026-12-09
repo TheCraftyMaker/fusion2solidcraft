@@ -28,3 +28,9 @@ def test_expression_renames_parameters_but_not_units():
     names = {"wall": "wall_2", "in": "never"}
     assert expression("wall * 2 + 1e3", "mm", names) == "wall_2 * 2 + 1e3"
     assert expression("0.5in", "mm", names) == "0.5in"
+
+
+def test_expression_numeric_formula_takes_the_unit():
+    assert expression("5+5", "cm") == "(5+5) cm"
+    assert expression("1/2", "") == "1/2"
+    assert expression("2 * wall", "cm") == "2 * wall"

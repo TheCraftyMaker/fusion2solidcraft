@@ -209,6 +209,90 @@ def test_projected_curve_fixed_when_source_unresolved():
     assert steps[4]["params"] == {"entities": ["c1"], "fixed": True}
 
 
+def loop_offset_sketch(after):
+    names = ["a", "b", "c", "d"]
+    pts = [[0, 0, 0], [4, 0, 0], [4, 2, 0], [0, 2, 0]]
+    curves = [curve(n, "SketchLine", {"start": pts[i], "end": pts[(i + 1) % 4]}) for i, n in enumerate(names)]
+    inner = [[0.3, 0.3, 0], [3.7, 0.3, 0], [3.7, 1.7, 0], [0.3, 1.7, 0]]
+    curves += [curve("o" + n, "SketchLine", {"start": inner[i], "end": inner[(i + 1) % 4]}) for i, n in enumerate(names)]
+    curves += after
+    constraints = [
+        {"type": "Offset", "entities": names + ["o" + n for n in names]},
+        {"type": "Horizontal", "entities": ["oa"]},
+    ]
+    dimensions = [{"type": "OffsetCurves", "entities": ["a", "oa"], "expression": "3 mm", "value": 0.3}]
+    return sketch(curves, constraints=constraints, dimensions=dimensions, name="Loop")
+
+
+def test_multi_curve_offset_does_not_register_child_ids():
+    """SolidCraft may return other curves than the Fusion children, so a later reference to a child is dropped."""
+    after = [
+        curve("q", "SketchLine", {"start": [0, 5, 0], "end": [1, 5, 0]}, reference=True,
+              projected_from={"kind": "edge", "point": [0.5, 5, 0], "body": None}),
+        curve("g", "SketchCircle", {"center": [8, 5, 0], "radius": 0.5}),
+    ]
+    record = loop_offset_sketch(after)
+    record["constraints"] += [
+        {"type": "Horizontal", "entities": ["q"]},
+        {"type": "Concentric", "entities": ["g", "g.center"]},
+    ]
+    steps, losses = sketch_steps(2, record, PMAP)
+    assert commands(steps).count("sketch.offset") == 1
+    assert commands(steps).count("sketch.constraint.horizontal") == 0
+    assert "sketch.constraint.concentric" in commands(steps)
+    assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"] * 2
+    assert "oa" in losses[0].message and "q" in losses[1].message
+
+
+def test_single_curve_offset_registers_child_id():
+    steps, losses = sketch_steps(2, offset_sketch(), PMAP)
+    assert losses == [] and steps[4]["params"] == {"line": "l1"}
+
+
+def test_only_edge_sources_are_projected_once():
+    def line(cid, source):
+        return curve(cid, "SketchLine", {"start": [0, 0, 0], "end": [1, 0, 0]}, reference=True, projected_from=source)
+
+    edge = {"kind": "edge", "point": [0.5, 0, 0], "body": None}
+    curves = [
+        line("a", edge),
+        line("b", dict(edge)),
+        line("c", {"kind": "face", "point": [0.5, 0, 0], "body": None}),
+        line("d", {"kind": "vertex", "point": [0, 0, 0], "body": None}),
+    ]
+    steps, losses = sketch_steps(2, sketch(curves), PMAP)
+    assert losses == []
+    assert commands(steps)[1:] == [
+        "sketch.project",
+        "sketch.line", "sketch.constraint.fix",
+        "sketch.line", "sketch.constraint.fix",
+        "sketch.line", "sketch.constraint.fix",
+        "sketch.finish",
+    ]
+
+
+def test_numeric_expression_without_names_uses_the_value():
+    dims = [{"type": "Linear", "entities": ["l1"], "expression": "5+5", "value": 1.0}]
+    steps, _ = sketch_steps(2, sketch(two_lines(), dimensions=dims), PMAP)
+    assert steps[-2]["params"]["value"] == "10.0 mm"
+
+
+@pytest.mark.solidcraft
+def test_live_loop_offset_and_later_steps(solidcraft_cli):
+    after = [curve("g", "SketchCircle", {"center": [8, 5, 0], "radius": 0.5}),
+             curve("h", "SketchCircle", {"center": [8, 5, 0], "radius": 0.2})]
+    record = loop_offset_sketch(after)
+    record["constraints"] += [{"type": "Concentric", "entities": ["g", "h"]}]
+    steps, losses = sketch_steps(2, record, PMAP)
+    session = open_session(cli=solidcraft_cli)
+    try:
+        results = session.batch(steps + [{"command": "sketch.solve", "params": {"sketch": "Loop"}}])
+    finally:
+        session.close()
+    assert results[-1].get("solved", True)
+    assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]
+
+
 @pytest.mark.solidcraft
 def test_live_curve_types_and_offset_ids(solidcraft_cli):
     """Every curve type draws, and the ids that the converter predicts for later steps exist in SolidCraft."""

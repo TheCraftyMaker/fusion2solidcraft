@@ -42,16 +42,37 @@ def expression(expr: str, unit: str, names: Optional[Dict[str, str]] = None) -> 
     Parameter names are kept, or renamed through `names`. Unit words (mm, in, deg) stay as they are.
     """
     text = expr.strip()
-    if is_number(text):
-        return text if unit in _UNITLESS else f"{text} {unit}"
+    if is_formula(text):
+        return with_unit(text, unit)
     if not names:
         return text
     return _IDENT.sub(lambda m: names.get(m.group(0), m.group(0)) if not _after_digit(text, m.start()) else m.group(0), text)
 
 
-_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# Unicode word characters, because SolidCraft accepts names such as "épaisseur".
+_IDENT = re.compile(r"[^\W\d]\w*")
 
 
 def _after_digit(text: str, pos: int) -> bool:
     """True when an identifier-like run is the tail of a number such as the `e3` in `1e3`."""
     return pos > 0 and (text[pos - 1].isdigit() or text[pos - 1] == ".")
+
+
+_LITERAL = re.compile(r"(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
+
+
+def identifiers(expr: str) -> List[str]:
+    return [m.group(0) for m in _IDENT.finditer(expr) if not _after_digit(expr, m.start())]
+
+
+def is_formula(expr: str) -> bool:
+    """True for an expression of numbers and operators only, with no parameter name and no unit word."""
+    stripped = _LITERAL.sub("", expr)
+    return bool(expr.strip()) and not re.search(r"[^\W\d_]", stripped)
+
+
+def with_unit(text: str, unit: str) -> str:
+    """Give a numbers-only expression the unit of its parameter, as Fusion reads it."""
+    if unit in _UNITLESS:
+        return text
+    return f"{text} {unit}" if is_number(text) else f"({text}) {unit}"

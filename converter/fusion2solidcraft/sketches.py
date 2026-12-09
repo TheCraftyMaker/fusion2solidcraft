@@ -12,7 +12,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from .params import ParamMap
 from .report import FEATURE_NOT_SUPPORTED, SKETCH_CONSTRAINT_DROPPED, Loss
-from .units import cm_to_mm, is_number, point_mm, rad_to_deg
+from .units import cm_to_mm, is_formula, point_mm, rad_to_deg
 
 Step = Dict[str, object]
 
@@ -101,6 +101,8 @@ class _Builder:
         self.ids: Dict[str, str] = {}
         self.point_ids: Set[str] = set()
         self.counters = {"l": 0, "c": 0, "a": 0, "e": 0, "s": 0}
+        self.unsure: Set[str] = set()
+        self.projected: Set[Tuple[str, Tuple[float, ...]]] = set()
         self.curves = {c["id"]: c for c in sketch["curves"]}
         self.used_dimensions: Set[int] = set()
         self.offsets = self._find_offsets()
@@ -141,7 +143,10 @@ class _Builder:
                 self._dimension(dim)
         self.steps.append({"command": "sketch.finish", "params": {}})
 
-    def _next_id(self, kind: str) -> str:
+    def _next_id(self, kind: str) -> Optional[str]:
+        """The id that SolidCraft gives the next curve of this kind, or None when earlier steps made that count unknown."""
+        if kind in self.unsure:
+            return None
         self.counters[kind] += 1
         return f"{kind}{self.counters[kind]}"
 
@@ -164,21 +169,27 @@ class _Builder:
         construction = bool(curve.get("construction"))
         source = curve.get("projected_from")
         ref = _project_ref(source)
-        if ref is not None:
+        key = ("edge", tuple(ref["edge"])) if ref is not None else None
+        if ref is not None and key not in self.projected:
+            self.projected.add(key)
             params: Dict[str, object] = {"ref": ref}
             if construction:
                 params["construction"] = True
             self.steps.append({"command": "sketch.project", "params": params})
-            self.ids[curve["id"]] = self._next_id(kind)
+            self._register(curve["id"], self._next_id(kind))
             return
         sid = self._draw(curve, kind, construction)
-        self.ids[curve["id"]] = sid
-        if curve.get("reference") or source is not None:
+        self._register(curve["id"], sid)
+        if sid is not None and (curve.get("reference") or source is not None):
             self.steps.append(
                 {"command": "sketch.constraint.fix", "params": {"entities": [sid], "fixed": True}}
             )
 
-    def _draw(self, curve: dict, kind: str, construction: bool) -> str:
+    def _register(self, fusion_id: str, sc_id: Optional[str]) -> None:
+        if sc_id is not None:
+            self.ids[fusion_id] = sc_id
+
+    def _draw(self, curve: dict, kind: str, construction: bool) -> Optional[str]:
         g = curve["geometry"]
         params: Dict[str, object] = {}
         if kind == "l":
@@ -246,8 +257,12 @@ class _Builder:
                 },
             }
         )
-        for child, kind in zip(off.children, kinds):
-            self.ids[child] = self._next_id(kind)
+        if len(off.parents) == 1 and len(off.children) == 1:
+            self._register(off.children[0], self._next_id(kinds[0]))
+        else:
+            # A chain or loop can give SolidCraft other curves than Fusion's children, so the child ids stay unknown
+            # and so does every later id of the kinds that the offset may have made.
+            self.unsure |= {"l", "a"} | set(kinds)
         self.used_dimensions.add(off.distance_index)
         return True
 
@@ -326,7 +341,7 @@ class _Builder:
     def _dimension_value(self, dim: dict) -> Optional[object]:
         expr = dim["expression"].strip()
         norm = _norm(dim["type"])
-        if is_number(expr):
+        if is_formula(expr):
             if "value" not in dim:
                 return None
             if norm in ("angular", "angle"):
@@ -372,8 +387,9 @@ def _cmd(command: str, params: dict) -> Step:
 
 
 def _project_ref(source) -> Optional[dict]:
-    """The sketch.project reference for a source pick. The body token is not a SolidCraft body name, so the point alone picks."""
-    if not isinstance(source, dict) or source.get("kind") not in ("edge", "face", "vertex"):
+    """The sketch.project reference for an edge source, whose projection is one curve. A face or vertex source gives several
+    curves or a point, so those curves are drawn and fixed. The body token is not a SolidCraft body name: the point picks."""
+    if not isinstance(source, dict) or source.get("kind") != "edge":
         return None
     point = source.get("point")
     if not isinstance(point, (list, tuple)) or len(point) != 3:

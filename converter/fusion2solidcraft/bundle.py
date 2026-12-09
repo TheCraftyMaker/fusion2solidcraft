@@ -49,7 +49,7 @@ _TYPES = {
 
 def validate(value, schema, path="$", root=None):
     """Check value against the schema subset in schema/: type, enum, required, properties, items, minItems, maxItems,
-    anyOf and local $ref ("#/definitions/name").
+    anyOf, not and local $ref ("#/definitions/name").
 
     Returns a list of error strings, empty when the value is valid."""
     root = schema if root is None else root
@@ -62,6 +62,8 @@ def validate(value, schema, path="$", root=None):
         failures = [validate(value, sub, path, root) for sub in schema["anyOf"]]
         if all(failures):
             return ["%s: matches none of the %d allowed shapes (%s)" % (path, len(failures), "; ".join(f[0] for f in failures))]
+    if "not" in schema and not validate(value, schema["not"], path, root):
+        return ["%s: %r is not allowed here" % (path, value)]
     errors = []
     wanted = schema.get("type")
     if wanted is not None:

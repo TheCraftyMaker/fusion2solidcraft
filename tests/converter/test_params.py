@@ -36,6 +36,7 @@ def evaluate(text, names):
         number, word = m.group(1), m.group(2)
         return f"({number}*{FACTORS[word]})" if word in FACTORS else f"({number})"
 
+    text = re.sub(r"\)\s*(mm|cm|in|deg)\b", lambda m: f")*{FACTORS.get(m.group(1), 1.0)}", text)
     return eval(re.sub(r"(\d+\.?\d*)\s*(mm|cm|in|deg)\b", unit, text), {}, dict(names))
 
 
@@ -135,3 +136,22 @@ def test_live_expression_table(solidcraft_cli):
         session.close()
     values = [r["value"] for r in results]
     assert values == pytest.approx([-3.0, 20.0, 22.7, 25.0, 17.0, 4.0, 30.0])
+
+
+def test_unicode_parameter_names_are_kept_and_referenced():
+    params = [
+        param("\u00e9paisseur", "user", "2 mm", 0.2, "mm"),
+        param("paisseur", "user", "1 mm", 0.1, "mm"),
+        param("d1", "model", "\u00e9paisseur * 2 + paisseur", 0.5, "mm", owner=1, role="Distance"),
+    ]
+    pmap = ParamMap(params)
+    assert pmap.sc_name("\u00e9paisseur") == "\u00e9paisseur"
+    assert pmap.expr_for(1, "Distance") == "\u00e9paisseur * 2 + paisseur"
+
+
+def test_numeric_expression_without_names_takes_the_unit():
+    pmap = ParamMap([param("d1", "model", "5+5", 1.0, "cm", owner=1, role="Distance"),
+                     param("d2", "model", "1/2", 0.5, "deg", owner=2, role="Angle")])
+    assert pmap.expr_for(1, "Distance") == "(5+5) cm"
+    assert pmap.expr_for(2, "Angle") == "(1/2) deg"
+    assert evaluate(pmap.expr_for(1, "Distance"), {}) == 100.0
