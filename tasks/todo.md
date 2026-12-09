@@ -36,7 +36,8 @@ Executors read the spec and this plan in full.
   No line over 140 characters in docs.
 - SolidCraft: before the first SolidCraft command, run `solidcraft-cli skill solidcraft-modeling` and read its
   `SKILL.md` and `reference.md` in full.
-- Tests: `python -m pytest` from the worktree root. Tests that need Fusion or SolidCraft carry the markers `fusion` or
+- Tests: `python -m pytest` from the worktree root. `pyproject.toml` sets the pytest `pythonpath` to `converter` and
+  `addin/FusionBundleExport`, so tests import the worktree's own code. Never run `pip install -e .`. Tests that need Fusion or SolidCraft carry the markers `fusion` or
   `solidcraft` and are skipped when the tool is not available.
 
 ## Review Focus
@@ -58,11 +59,11 @@ Executors read the spec and this plan in full.
 
 | Task | Model | Depends on | Status |
 |---|---|---|---|
-| 0 Repository and scaffold | sonnet | design approval | Not Started |
+| 0 Repository and scaffold | sonnet | design approval | Completed |
 | 1 Fusion spike (gate) | sonnet | 0, user OK given | Not Started |
 | 2 Bundle schema, writer and reader | sonnet | 1 | Not Started |
 | 3 Add-in: health, timeline, sketches, parameters, components, UI | sonnet | 2 | Not Started |
-| 4 Add-in: rollback, picks, results, derived | sonnet | 2 | Not Started |
+| 4 Add-in: rollback, picks, results, derived | sonnet | 2, 3 | Not Started |
 | 5 Converter: MCP client and SolidCraft session | sonnet | 0 | Not Started |
 | 6 Converter: units, parameters, sketches | sonnet | 2, 5 | Not Started |
 | 7 Converter: loop, picks, check, fallback, report, CLI, extrude | opus | 6 | Not Started |
@@ -77,7 +78,8 @@ Executors read the spec and this plan in full.
 - After Task 0: Task 1 and Task 5 run in parallel. Task 5 needs no Fusion data.
 - Task 1 is a gate. If the rollback and capture of all 96 picked items takes more than 30 minutes, or entity tokens
   change when the marker moves, stop and re-plan with the user. The bundle layout depends on these numbers.
-- After Task 2: Task 3, Task 4 and Task 6 run in parallel (Task 6 also needs Task 5). They touch separate folders.
+- After Task 2: Task 3 and Task 6 run in parallel (Task 6 also needs Task 5). They touch separate folders.
+  Task 4 runs after Task 3, because it fills in Task 3's `lib/hooks.py` and uses its fake Fusion objects.
 - Task 7 blocks Tasks 9 to 11, because they plug mappers into its loop and use its pick and check functions.
 - After Task 7 and Task 8: Tasks 9, 10 and 11 run in parallel. Each owns its own mapper file and test file.
 - Task 12 is blocked until the user repairs Extrude42 in Fusion and saves a new version.
@@ -214,14 +216,16 @@ worktree. Report: the gate verdict first, then the numbers.
   `parameters() -> list[dict]`, `components() -> dict`, `result(index: int) -> dict | None`,
   `result_step(index: int) -> bytes | None`, `export_step() -> bytes`, `derived_step(design_id: str) -> bytes`.
   `TimelineItem(index, name, type, health, health_message, suppressed, group)`. The converter has its own
-  `broken_message` with the same text.
+  `BrokenItem` and `broken_message` in `bundle.py`, with the same fields and the same text.
 
 - [ ] **Step 1:** Write the schemas from the spec layout and the spike results. Write `tests/golden/broken_message.txt`:
 
   ```text
   The design has timeline items with errors or warnings. Repair them in Fusion, then export the design again.
-    187  Extrude42  error  <Fusion error text>
+    187  Extrude42  error  Profile sketch is missing
   ```
+
+  The tests build the item `BrokenItem(187, "Extrude42", "error", "Profile sketch is missing")`.
 
 - [ ] **Step 2:** Write the failing tests:
   - `test_finish_writes_temp_then_renames`: no file at the final path before `finish`, the file is there after.
@@ -259,6 +263,7 @@ Report: the files changed, the pytest output and any schema choice the spike for
 
 **Files:**
 - Create: `addin/FusionBundleExport/FusionBundleExport.py`, `FusionBundleExport.manifest`, `lib/ui.py`,
+  `lib/export.py`, `lib/hooks.py`,
   `lib/export_timeline.py`, `lib/export_sketches.py`, `lib/export_params.py`, `lib/export_components.py`,
   `tests/fakes/fusion.py`, `tests/addin/test_export_*.py`
 
@@ -402,7 +407,7 @@ Report: files changed, pytest output, and the SolidCraft command ids you chose.
 - Produces: `cm_to_mm(v: float) -> float`, `point_mm(p_cm: list[float]) -> list[float]`, `rad_to_deg(v: float) ->
   float`, `expression(expr: str, unit: str) -> str`. `ParamMap` with `sc_name(fusion_name: str) -> str` and
   `expr_for(owner_index: int, role: str) -> str | None`. `write_parameters(bundle, session) -> ParamMap`.
-  `sketch_steps(sketch: dict, params: ParamMap, frames) -> tuple[list[dict], list[Loss]]`, where
+  `sketch_steps(index: int, sketch: dict, params: ParamMap) -> tuple[list[dict], list[Loss]]`, where
   `Loss(code: str, index: int, message: str, suggestion: str | None)` lives in `report.py` (this task creates it).
 
 - [ ] **Step 1:** Write the failing tests:
@@ -446,7 +451,9 @@ reference.md in full. Use TDD. Report: files changed, pytest output, and every c
 - Consumes: Tasks 2, 5 and 6.
 - Produces:
   - `MAPPERS: dict[str, Callable[[FeatureContext], list[dict]]]` in `mappers/__init__.py`, keyed by the Fusion
-    timeline type. A mapper returns batch steps or raises `NotMapped(reason: str, suggestion: str | None)`.
+    timeline type. Task 7 also creates `mappers/body_ops.py`, `face_ops.py`, `emboss.py`, `derive.py`,
+    `components.py` and `plane.py`, each with an empty `register(mappers: dict) -> None`, and `mappers/__init__.py`
+    calls each `register`. Tasks 9 to 11 then edit only their own mapper files. A mapper returns batch steps or raises `NotMapped(reason: str, suggestion: str | None)`.
   - `FeatureContext` with `bundle`, `index: int`, `feature: dict`, `bodies: BodyMap`, `params: ParamMap`,
     `session: SolidCraftSession`.
   - `BodyMap` with `sc_name(token: str) -> str`, `bind(token: str, fusion_name: str) -> str` (returns a SolidCraft
@@ -515,6 +522,7 @@ Use TDD. Report: files changed, pytest output, and any interface you had to chan
 - Consumes: the add-in (Tasks 3 and 4).
 - Produces: one bundle per feature type, named `<type>.fusion-bundle`, and `broken.fusion-bundle` made with the
   health gate turned off by a test-only flag `F2S_ALLOW_BROKEN=1` that the add-in reads only in fixture runs.
+  Task 8 adds the flag check to `addin/FusionBundleExport/lib/export.py`.
   Each script makes a new design and closes it without saving.
 
 - [ ] **Step 1:** Write `test_fixtures_load`: each bundle in `tests/fixtures/bundles` except `broken` loads, and
