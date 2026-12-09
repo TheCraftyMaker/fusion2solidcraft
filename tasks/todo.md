@@ -61,11 +61,11 @@ Executors read the spec and this plan in full.
 | Task | Model | Depends on | Status |
 |---|---|---|---|
 | 0 Repository and scaffold | sonnet | design approval | Completed |
-| 1 Fusion spike (gate) | sonnet | 0, user OK given | Not Started |
+| 1 Fusion spike (gate) | sonnet | 0, user OK given | Completed |
 | 2 Bundle schema, writer and reader | sonnet | 1 | Not Started |
 | 3 Add-in: health, timeline, sketches, parameters, components, UI | sonnet | 2 | Not Started |
 | 4 Add-in: rollback, picks, results, derived | sonnet | 2, 3 | Not Started |
-| 5 Converter: MCP client and SolidCraft session | sonnet | 0 | Not Started |
+| 5 Converter: MCP client and SolidCraft session | sonnet | 0 | Completed |
 | 6 Converter: units, parameters, sketches | sonnet | 2, 5 | Not Started |
 | 7 Converter: loop, picks, check, fallback, report, CLI, extrude | opus | 6 | Not Started |
 | 8 Test fixtures from scripts | sonnet | 3, 4 | Not Started |

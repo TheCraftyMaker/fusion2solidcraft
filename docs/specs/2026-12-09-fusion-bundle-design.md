@@ -155,7 +155,7 @@ These are the author's calls, and the user can change them:
 - **A Fusion spike comes first.** Before the bundle schema is fixed, a script on the police station design measures:
   the rollback time per feature, whether entity tokens stay the same when the marker moves, the time and size of a
   STEP export of the bodies after a feature, and whether the 15 unread profiles read after a rollback.
-  The results set the snapshot plan.
+  The results are in `docs/spike.md` and set the snapshot plan (see "Spike results").
 - **Dutchman upstream:** no issue or pull request. Drafts of issues for the Dutchman blockers are a follow-up, and
   nothing is posted without the user's approval.
 
@@ -199,8 +199,12 @@ Delete Face, Offset Faces, Fillet and Combine. Of all the parts of this design, 
   and the owner body. All points are in world coordinates. SolidCraft takes a pick as a world point that snaps to the
   nearest face or edge. The converter sends the point in millimeters, then reads `body_topology` to make sure that
   the snapped entity has the same type and area or length. If not, the pick is unresolved.
-- **Body picks.** The add-in records the entity token and the name of each body. The converter keeps a map from each
-  Fusion body token to the SolidCraft body name. A body that a feature makes gets a new entry in the map.
+- **Face and edge tokens are not used.** Fusion gives a face or an edge a new token when the timeline marker moves
+  over some later features (`docs/spike.md`). The add-in records a face or edge token only for diagnostics.
+- **Body picks.** The add-in records the native entity token (`nativeObject.entityToken` for a body in an
+  occurrence) and the name and component of each body. The converter keeps a map from each Fusion body token to the
+  SolidCraft body name. A body that a feature makes gets a new entry in the map. The token of a picked body is the
+  same as the token in the result of the last feature that changed that body (163 of 164 picks, `docs/spike.md`).
 - If the converter cannot resolve a pick, the feature becomes a loss (`fusion/selection.unresolved`) and the
   fallback applies.
 - After the export, the add-in moves the timeline marker back to its first position. The add-in does not save the
@@ -228,6 +232,7 @@ The first item of the police station "Body" design is "Derived from Chassis v26"
 
 - The add-in exports the source design's final geometry as STEP under `derived/`. It does not export the
   source design's history.
+- `DeriveFeature.bodies` is empty in the API, so the add-in identifies a derived body by its component and name.
 - The converter imports each derived body at the transform that Fusion gives, and records `fusion/derive.base-body`.
 
 Copy/Paste Body maps to `solid.move` with a copy of the source body.
@@ -237,6 +242,18 @@ Copy/Paste Body maps to `solid.move` with a copy of the source body.
 The police station design has 2 occurrences. The add-in records components and occurrences with their transforms.
 The converter makes a SolidCraft component for each component and places each occurrence. The Fusion spike checks if
 bodies of the "Body" design are in sub-components.
+
+## Spike results
+
+These results from `docs/spike.md` bind the add-in:
+
+- The rollback and capture of all 96 picked items takes less than 6 seconds.
+- The 15 extrude profiles that do not read at the end of the timeline read after a rollback.
+- Fusion exports STEP only for a component. The add-in exports the bodies after a feature through a scratch
+  document, and closes that document without saving.
+- The police station design has bodies in sub-components ("Supports" and "Window").
+- A move of the timeline marker sets `isModified` on the design. The add-in tells the user to close the design and
+  not save it.
 
 ## Check
 
