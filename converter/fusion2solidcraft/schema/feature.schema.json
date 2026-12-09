@@ -514,6 +514,169 @@
           }
         }
       }
+    },
+    "split_body_properties": {
+      "$comment": "The properties of a SplitBody feature, as export_features.py writes them. is_splitting_tool_extended is always written (null when the read failed). The picks have the roles bodies (bodies) and tool (a body, a face or a sketch curve). A construction plane as the tool is not recorded: it is listed in unreadable_picks.",
+      "type": "object",
+      "properties": {
+        "is_splitting_tool_extended": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "read_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unreadable_picks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "is_splitting_tool_extended"
+      ]
+    },
+    "combine_properties": {
+      "$comment": "The properties of a Combine feature, as export_features.py writes them. All three are always written (null when the read failed). The picks have the roles target (one body) and tools.",
+      "type": "object",
+      "properties": {
+        "operation": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "Join",
+                "Cut",
+                "Intersect",
+                "NewBody",
+                "NewComponent"
+              ]
+            }
+          ]
+        },
+        "is_keep_tool_bodies": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "is_new_component": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "read_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unreadable_picks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "operation",
+        "is_keep_tool_bodies",
+        "is_new_component"
+      ]
+    },
+    "move_properties": {
+      "$comment": "The properties of a Move feature, as export_features.py writes them. transform is always written: the 16 numbers of the 4 x 4 matrix, row major, translation in elements 3, 7 and 11 (cm), or null when the read failed. The picks have the role inputs.",
+      "type": "object",
+      "properties": {
+        "transform": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 16,
+              "maxItems": 16
+            }
+          ]
+        },
+        "read_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unreadable_picks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "transform"
+      ]
+    },
+    "remove_properties": {
+      "$comment": "The properties of a Remove feature. The add-in writes none; the pick with the role item is the body.",
+      "type": "object",
+      "properties": {
+        "read_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unreadable_picks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "copy_paste_body_properties": {
+      "$comment": "The properties of a CopyPasteBody feature. The add-in writes none; the pick with the role source is the body.",
+      "type": "object",
+      "properties": {
+        "read_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unreadable_picks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "anyOf": [
@@ -585,6 +748,66 @@
         },
         "properties": {
           "$ref": "#/definitions/delete_face_properties"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "SplitBody"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/split_body_properties"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "Combine"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/combine_properties"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "Move"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/move_properties"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "Remove"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/remove_properties"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "CopyPasteBody"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/copy_paste_body_properties"
         }
       }
     }
