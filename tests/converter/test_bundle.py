@@ -29,7 +29,8 @@ def good_members(items=None):
     items = items if items is not None else [timeline_item(0)]
     return {
         "designs/d1/timeline.json": {"items": items},
-        "designs/d1/features/1.json": {"index": 1, "name": "Extrude1", "type": "Extrude", "properties": {},
+        "designs/d1/features/1.json": {"index": 1, "name": "Extrude1", "type": "Extrude",
+                                         "properties": {"operation": "NewBody", "extent_type": "OneSide", "extent_one": None},
                                        "picks": [{"kind": "body", "token": "t1", "name": "Body1", "component": "Body"}]},
         "designs/d1/sketches/0.json": {"index": 0, "name": "Sketch1", "plane": {"type": "ConstructionPlane", "name": "XY"},
                                        "transform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], "curves": [],

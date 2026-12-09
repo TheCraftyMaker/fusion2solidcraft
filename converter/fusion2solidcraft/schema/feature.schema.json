@@ -125,7 +125,7 @@
       }
     },
     "extrude_properties": {
-      "$comment": "The properties of an Extrude feature, as export_features.py writes them. null where a read failed (see read_errors). No key is required, so a record without these keys still loads; a key that is present must match.",
+      "$comment": "The properties of an Extrude feature, as export_features.py writes them. null where a read failed (see read_errors). operation, extent_type and extent_one are always written (null when the read failed).",
       "type": "object",
       "properties": {
         "operation": {
@@ -276,7 +276,12 @@
             "type": "string"
           }
         }
-      }
+      },
+      "required": [
+        "operation",
+        "extent_type",
+        "extent_one"
+      ]
     }
   },
   "anyOf": [

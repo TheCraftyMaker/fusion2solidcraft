@@ -181,3 +181,11 @@ def test_an_extrude_that_failed_to_read_still_validates():
     rec = read_feature(187, "Extrude42", "Extrude", fx.Obj("ExtrudeFeature", hasTwoExtents=False))
     assert rec["properties"]["read_errors"]
     check_schema(rec)
+
+
+@pytest.mark.parametrize("key", ["operation", "extent_type", "extent_one"])
+def test_an_extrude_record_missing_a_pinned_key_is_refused(key):
+    rec = read_feature(3, "Extrude1", "Extrude", _full_extrude())
+    del rec["properties"][key]
+    errors = validate(rec, json.loads(SCHEMA.read_text(encoding="utf-8")))
+    assert errors and key in " ".join(errors)
