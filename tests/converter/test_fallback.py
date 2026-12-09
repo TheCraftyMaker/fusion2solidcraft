@@ -80,7 +80,8 @@ def test_fallback_without_step_data_is_an_error(make_bundle):
 
 def test_fallback_keeps_bodies_that_the_result_does_not_list(make_bundle):
     """A split of A by a face of B (kept by Fusion) and a body tool C (kept too): only A is replaced."""
-    feature = {"index": 4, "name": "Split1", "type": "SplitBody", "properties": {}, "picks": [
+    feature = {"index": 4, "name": "Split1", "type": "SplitBody",
+               "properties": {"is_splitting_tool_extended": False}, "picks": [
         {"kind": "body", "role": "target", "token": "ta", "name": "A", "component": "Body"},
         {"kind": "face", "role": "tool", "body_token": "tb", "point_cm": [2.0, 0.5, 0.25], "surface": "Plane",
          "area_cm2": 0.5},
