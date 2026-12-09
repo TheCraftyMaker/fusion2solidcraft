@@ -1,0 +1,260 @@
+import pytest
+
+from fusion2solidcraft.params import ParamMap
+from fusion2solidcraft.session import open_session
+from fusion2solidcraft.sketches import sketch_steps
+
+IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+PMAP = ParamMap(
+    [{"name": "wall", "kind": "user", "expression": "2 mm", "value": 0.2, "unit": "mm", "owner": None, "role": None}]
+)
+
+
+def curve(cid, ctype, geometry, **extra):
+    base = {"id": cid, "type": ctype, "construction": False, "reference": False, "geometry": geometry, "projected_from": None}
+    base.update(extra)
+    return base
+
+
+def sketch(curves=(), points=(), constraints=(), dimensions=(), transform=None, name="Sketch1"):
+    return {
+        "index": 2,
+        "name": name,
+        "plane": {"name": "XY"},
+        "transform": transform or IDENTITY,
+        "curves": list(curves),
+        "points": list(points),
+        "constraints": list(constraints),
+        "dimensions": list(dimensions),
+    }
+
+
+def commands(steps):
+    return [s["command"] for s in steps]
+
+
+def test_sketch_curve_types():
+    curves = [
+        curve("a", "SketchLine", {"start": [0, 0, 0], "end": [1.5, 0, 0]}),
+        curve("b", "SketchArc", {"center": [0, 0, 0], "start": [1, 0, 0], "end": [0, 1, 0], "normal": [0, 0, 1]}),
+        curve("c", "SketchCircle", {"center": [2, 3, 0], "radius": 0.25}),
+        curve("d", "SketchEllipse", {"center": [1, 1, 0], "major_axis": [1, 0, 0], "major_radius": 0.5, "minor_radius": 0.2}),
+        curve("e", "SketchFittedSpline", {"fit_points": [[0, 1, 0], [0.5, 1.2, 0], [1, 1, 0]]}),
+        curve("f", "SketchControlPointSpline", {"control_points": [[0, 2, 0], [1, 2.5, 0], [2, 2, 0], [3, 1, 0]], "degree": 3}),
+    ]
+    steps, losses = sketch_steps(2, sketch(curves), PMAP)
+    assert losses == []
+    assert commands(steps) == [
+        "sketch.create",
+        "sketch.line",
+        "sketch.arc.center_point",
+        "sketch.circle.center",
+        "sketch.ellipse",
+        "sketch.spline.fit_point",
+        "sketch.spline.control_point",
+        "sketch.finish",
+    ]
+    create, line, arc, circle, ellipse, fit, ctrl, _ = steps
+    assert create["params"]["name"] == "Sketch1"
+    assert create["params"]["plane"] == {"origin": [0, 0, 0], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}
+    assert line["params"]["points"] == [[0.0, 0.0], [15.0, 0.0]]
+    assert arc["params"]["center"] == [0.0, 0.0] and arc["params"]["start"] == [10.0, 0.0] and arc["params"]["end"] == [0.0, 10.0]
+    assert "clockwise" not in arc["params"]
+    assert circle["params"] == {"center": [20.0, 30.0], "radius": 2.5}
+    assert ellipse["params"]["center"] == [10.0, 10.0]
+    assert ellipse["params"]["major"] == [15.0, 10.0]
+    assert ellipse["params"]["minor_radius"] == 2.0
+    assert fit["params"]["points"] == [[0.0, 10.0], [5.0, 12.0], [10.0, 10.0]]
+    assert ctrl["params"]["points"][3] == [30.0, 10.0]
+
+
+def test_sketch_plane_comes_from_the_transform():
+    moved = [0, 1, 0, 2.5, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 1]
+    steps, _ = sketch_steps(0, sketch(transform=moved), PMAP)
+    assert steps[0]["params"]["plane"] == {"origin": [25.0, 0.0, 10.0], "x_dir": [0, 0, 1], "y_dir": [1, 0, 0]}
+
+
+def test_construction_clockwise_and_unsupported_curves():
+    curves = [
+        curve("a", "SketchLine", {"start": [0, 0, 0], "end": [1, 0, 0]}, construction=True),
+        curve("b", "SketchArc", {"center": [0, 0, 0], "start": [1, 0, 0], "end": [0, 1, 0], "normal": [0, 0, -1]}),
+        curve("t", "SketchText", {"text": "x"}),
+        curve("u", "SketchEllipticalArc", {"center": [0, 0, 0]}),
+    ]
+    steps, losses = sketch_steps(7, sketch(curves), PMAP)
+    assert steps[1]["params"]["construction"] is True
+    assert steps[2]["params"]["clockwise"] is True
+    assert [(l.code, l.index) for l in losses] == [("fusion/feature.not-supported", 7)] * 2
+
+
+def two_lines():
+    return [
+        curve("l1", "SketchLine", {"start": [0, 0, 0], "end": [2, 0, 0]}),
+        curve("l2", "SketchLine", {"start": [0, 1, 0], "end": [2, 1, 0]}),
+    ]
+
+
+def test_mapped_constraints_and_dimensions():
+    constraints = [
+        {"type": "HorizontalConstraint", "entities": ["l1"]},
+        {"type": "CoincidentConstraint", "entities": ["l1.start", "origin"]},
+        {"type": "ParallelConstraint", "entities": ["l1", "l2"]},
+        {"type": "SymmetryConstraint", "entities": ["l1.start", "l1.end", "l2"]},
+    ]
+    dimensions = [
+        {"type": "SketchLinearDimension", "entities": ["l1"], "expression": "wall * 2", "value": 0.4},
+        {"type": "SketchOffsetDimension", "entities": ["l1", "l2"], "expression": "1", "value": 0.1},
+    ]
+    steps, losses = sketch_steps(2, sketch(two_lines(), constraints=constraints, dimensions=dimensions), PMAP)
+    assert losses == []
+    body = steps[3:-1]
+    assert body[0] == {"command": "sketch.constraint.horizontal", "params": {"line": "f_l1"}}
+    assert body[1]["params"] == {"a": "f_l1.start", "b": "origin"}
+    assert body[2]["command"] == "sketch.constraint.parallel"
+    assert body[3]["params"] == {"a": "f_l1.start", "b": "f_l1.end", "line": "f_l2"}
+    assert body[4]["params"] == {"entities": ["f_l1"], "value": "wall * 2"}
+    assert body[5]["params"] == {"entities": ["f_l1", "f_l2"], "value": "1.0 mm"}
+
+
+def offset_sketch(with_dimension=True):
+    curves = [
+        curve("p1", "SketchLine", {"start": [0, 0, 0], "end": [2, 0, 0]}),
+        curve("o1", "SketchLine", {"start": [0, 0.3, 0], "end": [2, 0.3, 0]}),
+        curve("l9", "SketchLine", {"start": [0, 5, 0], "end": [2, 5, 0]}),
+    ]
+    constraints = [
+        {"type": "OffsetConstraint", "entities": ["p1", "o1"]},
+        {"type": "HorizontalConstraint", "entities": ["o1"]},
+    ]
+    dimensions = (
+        [{"type": "SketchOffsetDimension", "entities": ["p1", "o1"], "expression": "wall", "value": 0.2}]
+        if with_dimension
+        else []
+    )
+    return sketch(curves, constraints=constraints, dimensions=dimensions)
+
+
+def test_offset_constraint_maps_to_sketch_offset():
+    steps, losses = sketch_steps(2, offset_sketch(), PMAP)
+    assert losses == []
+    assert commands(steps) == [
+        "sketch.create",
+        "sketch.line",
+        "sketch.offset",
+        "sketch.line",
+        "sketch.constraint.horizontal",
+        "sketch.finish",
+    ]
+    offset = steps[2]["params"]
+    assert offset["curves"] == ["f_p1"]
+    assert offset["distance"] == "wall"
+    assert offset["side"] == [10.0, 3.0]
+    # The offset curve takes the first free line id, so a later constraint on it uses that id.
+    assert steps[4]["params"] == {"line": "l1"}
+
+
+def test_offset_without_distance_draws_the_curve_and_drops_the_constraint():
+    steps, losses = sketch_steps(2, offset_sketch(with_dimension=False), PMAP)
+    assert "sketch.offset" not in commands(steps)
+    assert commands(steps).count("sketch.line") == 3
+    assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]
+
+
+def test_unmapped_constraint_is_loss():
+    constraints = [
+        {"type": "RectangularPatternConstraint", "entities": ["l1", "l2"]},
+        {"type": "ParallelConstraint", "entities": ["l1", "l2"]},
+        {"type": "PerpendicularConstraint", "entities": ["l1", "gone"]},
+    ]
+    dimensions = [{"type": "SketchMysteryDimension", "entities": ["l1"], "expression": "1", "value": 0.1}]
+    steps, losses = sketch_steps(4, sketch(two_lines(), constraints=constraints, dimensions=dimensions), PMAP)
+    assert commands(steps).count("sketch.line") == 2
+    assert commands(steps)[-2] == "sketch.constraint.parallel"
+    assert commands(steps)[-1] == "sketch.finish"
+    assert [(l.code, l.index) for l in losses] == [("fusion/sketch.constraint-dropped", 4)] * 3
+    assert "RectangularPatternConstraint" in losses[0].message
+
+
+def test_projected_curve_uses_sketch_project():
+    curves = [curve("p", "SketchLine", {"start": [0, 0, 0], "end": [1, 0, 0]}, reference=True,
+                    projected_from={"edge": [0.5, 0, 0.1], "body": "Body1"})]
+    steps, losses = sketch_steps(2, sketch(curves), PMAP)
+    assert losses == []
+    assert steps[1] == {"command": "sketch.project", "params": {"ref": {"edge": [5.0, 0.0, 1.0], "body": "Body1"}}}
+    assert "sketch.constraint.fix" not in commands(steps)
+
+
+def test_projected_curve_fixed_when_source_unresolved():
+    curves = [
+        curve("p", "SketchLine", {"start": [0, 0, 0], "end": [1, 0, 0]}, reference=True, projected_from=None),
+        curve("q", "SketchCircle", {"center": [1, 1, 0], "radius": 0.5}, projected_from={}),
+    ]
+    steps, losses = sketch_steps(2, sketch(curves), PMAP)
+    assert losses == []
+    assert commands(steps)[1:] == [
+        "sketch.line",
+        "sketch.constraint.fix",
+        "sketch.circle.center",
+        "sketch.constraint.fix",
+        "sketch.finish",
+    ]
+    assert steps[2]["params"] == {"entities": ["f_p"], "fixed": True}
+    assert steps[4]["params"] == {"entities": ["c1"], "fixed": True}
+
+
+@pytest.mark.solidcraft
+def test_live_curve_types_and_offset_ids(solidcraft_cli):
+    """Every curve type draws, and the ids that the converter predicts for later steps exist in SolidCraft."""
+    curves = [
+        curve("a", "SketchLine", {"start": [0, 0, 0], "end": [2, 0, 0]}),
+        curve("b", "SketchArc", {"center": [5, 0, 0], "start": [6, 0, 0], "end": [5, 1, 0], "normal": [0, 0, -1]}),
+        curve("c", "SketchCircle", {"center": [8, 0, 0], "radius": 0.5}),
+        curve("d", "SketchEllipse", {"center": [11, 0, 0], "major_axis": [1, 0, 0], "major_radius": 1, "minor_radius": 0.5}),
+        curve("e", "SketchFittedSpline", {"fit_points": [[0, 3, 0], [1, 3.5, 0], [2, 3, 0]]}),
+        curve("f", "SketchControlPointSpline", {"control_points": [[4, 3, 0], [5, 4, 0], [6, 3, 0], [7, 4, 0]], "degree": 3}),
+        curve("o", "SketchLine", {"start": [0, 0.3, 0], "end": [2, 0.3, 0]}),
+        curve("g", "SketchCircle", {"center": [8, 5, 0], "radius": 0.5}),
+    ]
+    constraints = [
+        {"type": "OffsetConstraint", "entities": ["a", "o"]},
+        {"type": "HorizontalConstraint", "entities": ["o"]},
+        {"type": "ConcentricConstraint", "entities": ["c", "g"]},
+    ]
+    dimensions = [{"type": "SketchOffsetDimension", "entities": ["a", "o"], "expression": "3", "value": 0.3}]
+    steps, losses = sketch_steps(2, sketch(curves, constraints=constraints, dimensions=dimensions, name="Kinds"), PMAP)
+    assert losses == []
+    session = open_session(cli=solidcraft_cli)
+    try:
+        results = session.batch(steps + [{"command": "sketch.solve", "params": {"sketch": "Kinds"}}])
+    finally:
+        session.close()
+    assert results[-1].get("status", "ok") != "failed"
+
+
+@pytest.mark.solidcraft
+def test_live_sketch_dof(solidcraft_cli):
+    """A rectangle with a corner on the origin, a width and a height solves to zero degrees of freedom."""
+    pts = [[0, 0, 0], [4, 0, 0], [4, 2, 0], [0, 2, 0]]
+    curves = [curve(f"l{i}", "SketchLine", {"start": pts[i], "end": pts[(i + 1) % 4]}) for i in range(4)]
+    constraints = [{"type": "CoincidentConstraint", "entities": [f"l{i}.end", f"l{(i + 1) % 4}.start"]} for i in range(4)]
+    constraints += [
+        {"type": "HorizontalConstraint", "entities": ["l0"]},
+        {"type": "HorizontalConstraint", "entities": ["l2"]},
+        {"type": "VerticalConstraint", "entities": ["l1"]},
+        {"type": "VerticalConstraint", "entities": ["l3"]},
+        {"type": "CoincidentConstraint", "entities": ["l0.start", "origin"]},
+    ]
+    dimensions = [
+        {"type": "SketchLinearDimension", "entities": ["l0"], "expression": "wall * 20", "value": 4.0},
+        {"type": "SketchLinearDimension", "entities": ["l1"], "expression": "2", "value": 2.0},
+    ]
+    steps, losses = sketch_steps(2, sketch(curves, constraints=constraints, dimensions=dimensions, name="Live"), PMAP)
+    assert losses == []
+    session = open_session(cli=solidcraft_cli)
+    try:
+        session.batch([{"command": "parameters.add", "params": {"name": "wall", "expression": "2 mm"}}])
+        results = session.batch(steps + [{"command": "sketch.solve", "params": {"sketch": "Live"}}])
+    finally:
+        session.close()
+    solved = results[-1]
+    assert solved.get("dof") == 0, solved
