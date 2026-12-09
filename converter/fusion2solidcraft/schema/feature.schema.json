@@ -286,6 +286,80 @@
         "extent_type",
         "extent_one"
       ]
+    },
+    "emboss_properties": {
+      "$comment": "The properties of an Emboss feature, as _emboss in export_features.py writes them. Every key is always written, null where the read failed (see read_errors). The record has no emboss or deboss flag.",
+      "type": "object",
+      "properties": {
+        "depth": {
+          "anyOf": [{"type": "null"}, {"$ref": "#/definitions/expression"}]
+        },
+        "horizontal_distance": {
+          "anyOf": [{"type": "null"}, {"$ref": "#/definitions/expression"}]
+        },
+        "vertical_distance": {
+          "anyOf": [{"type": "null"}, {"$ref": "#/definitions/expression"}]
+        },
+        "rotation_angle": {
+          "anyOf": [{"type": "null"}, {"$ref": "#/definitions/expression"}]
+        },
+        "is_tangent_chain": {
+          "anyOf": [{"type": "null"}, {"type": "boolean"}]
+        },
+        "read_errors": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "unreadable_picks": {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "required": ["depth", "horizontal_distance", "vertical_distance", "rotation_angle", "is_tangent_chain"]
+    },
+    "derive_properties": {
+      "$comment": "The properties of a Derive feature, as DerivedExporter.export in export_derived.py writes them. bodies holds the bodies that appear in the design after the feature (DeriveFeature.bodies is empty in the API). transform is null because the API gives none, and null means the identity.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "object",
+          "required": ["design_id", "name", "version", "step"],
+          "properties": {
+            "design_id": {"type": "string"},
+            "name": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+            "version": {"anyOf": [{"type": "null"}, {"type": "integer"}]},
+            "step": {"type": "string"}
+          }
+        },
+        "bodies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["token", "name", "component"],
+            "properties": {
+              "token": {"type": "string"},
+              "name": {"type": "string"},
+              "component": {"type": "string"}
+            }
+          }
+        },
+        "is_place_objects_at_origin": {"type": "boolean"},
+        "transform": {
+          "anyOf": [
+            {"type": "null"},
+            {"type": "array", "minItems": 16, "maxItems": 16, "items": {"type": "number"}}
+          ]
+        }
+      },
+      "required": ["source", "bodies", "is_place_objects_at_origin", "transform"]
+    },
+    "occurrence_properties": {
+      "$comment": "An Occurrence item writes no properties and no picks. The component and the transform are in components.json.",
+      "type": "object"
+    },
+    "construction_plane_properties": {
+      "$comment": "A Construction Plane item writes no properties and no picks. Its distances are model parameters with the roles AlongDistance and ExtraOffset.",
+      "type": "object"
     }
   },
   "anyOf": [
@@ -310,6 +384,30 @@
         "properties": {
           "$ref": "#/definitions/extrude_properties"
         }
+      }
+    },
+    {
+      "properties": {
+        "type": {"enum": ["Emboss"]},
+        "properties": {"$ref": "#/definitions/emboss_properties"}
+      }
+    },
+    {
+      "properties": {
+        "type": {"enum": ["Derive"]},
+        "properties": {"$ref": "#/definitions/derive_properties"}
+      }
+    },
+    {
+      "properties": {
+        "type": {"enum": ["Occurrence"]},
+        "properties": {"$ref": "#/definitions/occurrence_properties"}
+      }
+    },
+    {
+      "properties": {
+        "type": {"enum": ["ConstructionPlane"]},
+        "properties": {"$ref": "#/definitions/construction_plane_properties"}
       }
     }
   ]
