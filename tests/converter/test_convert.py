@@ -1,0 +1,197 @@
+import pytest
+
+from fusion2solidcraft.bundle import load_bundle
+from fusion2solidcraft.convert import ConversionError, convert
+from fusion2solidcraft.report import (
+    FEATURE_GEOMETRY_DIFFERS,
+    FEATURE_NOT_SUPPORTED,
+    SKETCH_CONSTRAINT_DROPPED,
+    Report,
+)
+from scfakes import FakeSession, box_cm, box_mm, extrude_feature, rect_sketch, timeline_item
+
+PLATE = (0, 0, 0, 20, 10, 5)
+TALLER = (0, 0, 0, 20, 10, 8)
+
+
+def plate_bundle(make_bundle, second=None, **kwargs):
+    """Sketch 0, then Extrude 1 (new body, 5 mm). `second` adds Extrude 2 (join, to 8 mm)."""
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
+    features = {1: extrude_feature(1, "Extrude1")}
+    results = {1: [box_cm("t1", "Body1", *PLATE)]}
+    steps = {1: b"STEP-1"}
+    if second:
+        timeline.append(timeline_item(2, "Extrude2", second))
+        features[2] = extrude_feature(2, "Extrude2", "JoinFeatureOperation", one=("3 mm", 0.3))
+        features[2]["type"] = second
+        results[2] = [box_cm("t1", "Body1", *TALLER)]
+        steps[2] = b"STEP-2"
+    return make_bundle(timeline, features=features, sketches={0: rect_sketch(0)}, results=results, steps=steps, **kwargs)
+
+
+def grow(session, params):
+    """solid.extrude in the fake: a new 5 mm plate, or a join that makes it 8 mm tall."""
+    if params["operation"] == "new":
+        session.bodies[params["body_name"]] = box_mm(*PLATE)
+        return {"created_bodies": [params["body_name"]], "changed_bodies": []}
+    name = next(iter(session.bodies))
+    session.bodies[name] = box_mm(*TALLER)
+    return {"created_bodies": [], "changed_bodies": [name]}
+
+
+def fake():
+    session = FakeSession()
+    session.effects["solid.extrude"] = grow
+    session.step_bodies = {b"STEP-1": [box_mm(*PLATE)], b"STEP-2": [box_mm(*TALLER)], b"STEP-ALL": [box_mm(*TALLER)]}
+    return session
+
+
+def run(path, session):
+    report = Report()
+    lines = []
+    convert(load_bundle(path), session, report, lambda index, total, label: lines.append((index, total, label)))
+    return report, lines
+
+
+def test_loop_checkpoint_per_item(make_bundle):
+    session = fake()
+    report, lines = run(plate_bundle(make_bundle, second="Extrude"), session)
+    assert [i["status"] for i in report.items] == ["sketch", "converted", "converted"]
+    kinds = [c[0] for c in session.log if c[0] in ("checkpoint", "batch")]
+    # The sketch has no checkpoint; each feature has one just before its batch.
+    assert kinds[:3] == ["batch", "checkpoint", "batch"]
+    assert kinds[3:5] == ["checkpoint", "batch"]
+    assert [line[0] for line in lines] == [0, 1, 2]
+    assert all(line[1] == 3 for line in lines)
+
+
+def test_not_mapped_goes_to_fallback(make_bundle):
+    session = fake()
+    report, _ = run(plate_bundle(make_bundle, second="Mystery"), session)
+    item = report.items[2]
+    assert item["status"] == "fallback"
+    assert [loss.code for loss in item["losses"]] == [FEATURE_NOT_SUPPORTED]
+    assert "Mystery" in item["losses"][0].message
+    assert session.calls("import_step")[0][1:] == (b"STEP-2", ["Body1"])
+    assert session.bodies["Body1"]["bbox"]["max"][2] == 8
+
+
+def test_check_failure_goes_to_fallback(make_bundle):
+    session = fake()
+
+    def off(session, params):
+        result = grow(session, params)
+        body = session.bodies[params.get("body_name") or "Body1"]
+        body["volume_mm3"] *= 1.001
+        return result
+
+    session.effects["solid.extrude"] = off
+    report, _ = run(plate_bundle(make_bundle), session)
+    item = report.items[1]
+    assert item["status"] == "fallback"
+    assert [loss.code for loss in item["losses"]] == [FEATURE_GEOMETRY_DIFFERS]
+    assert "volume" in item["losses"][0].message
+    assert ("restore", "item-1") in session.log
+    assert session.bodies["Body1"]["volume_mm3"] == pytest.approx(1000.0)
+
+
+def test_step_failure_goes_to_fallback(make_bundle):
+    session = fake()
+    session.fail["solid.extrude"] = lambda params: True
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "fallback"
+    assert report.items[1]["losses"][0].code == FEATURE_NOT_SUPPORTED
+    assert "refused by the fake" in report.items[1]["losses"][0].message
+
+
+def test_suppressed_item_is_not_rebuilt(make_bundle):
+    session = fake()
+    timeline = [timeline_item(0, "Mystery1", "Mystery", suppressed=True)]
+    report, _ = run(make_bundle(timeline, features={0: {"index": 0, "name": "Mystery1", "type": "Mystery",
+                                                         "properties": {}, "picks": []}}), session)
+    assert report.items[0]["status"] == "fallback"
+    assert session.calls("batch") == []
+    assert session.calls("checkpoint") == [("checkpoint", "final-compare")]
+
+
+def test_sketch_dof_is_reported(make_bundle):
+    session = fake()
+    session.dof = 2
+    report, _ = run(plate_bundle(make_bundle), session)
+    sketch = report.items[0]
+    assert sketch["status"] == "sketch"
+    assert [loss.code for loss in sketch["losses"]] == [SKETCH_CONSTRAINT_DROPPED]
+    assert "2 degrees of freedom" in sketch["losses"][0].message
+    solve = session.calls("batch")[0][1][-1]
+    assert solve == {"command": "sketch.solve", "params": {"sketch": "Sketch1"}}
+
+
+def test_sketch_constraint_failure_is_dropped_and_retried(make_bundle):
+    session = fake()
+    sketch = rect_sketch(0)
+    sketch["constraints"] = [{"type": "HorizontalConstraint", "entities": ["l0"]}]
+    session.fail["sketch.constraint.horizontal"] = lambda params: True
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
+    path = make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: sketch},
+                       results={1: [box_cm("t1", "Body1", *PLATE)]}, steps={1: b"STEP-1"})
+    report, _ = run(path, session)
+    assert [loss.code for loss in report.items[0]["losses"]] == [SKETCH_CONSTRAINT_DROPPED]
+    assert len(session.calls("batch")) == 3
+    assert report.items[1]["status"] == "converted"
+
+
+def test_sketch_that_cannot_build_makes_its_extrude_fall_back(make_bundle):
+    session = fake()
+    session.fail["sketch.line"] = lambda params: True
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[0]["status"] == "sketch"
+    assert report.items[0]["losses"][0].code == FEATURE_NOT_SUPPORTED
+    assert report.items[1]["status"] == "fallback"
+    assert "sketch (timeline index 0)" in report.items[1]["losses"][0].message
+
+
+def test_projected_curve_that_does_not_resolve_is_drawn_and_fixed(make_bundle):
+    session = fake()
+    sketch = rect_sketch(0)
+    sketch["curves"][0]["projected_from"] = {"kind": "edge", "point": [1, 0, 0], "body": "unknown-token"}
+    timeline = [timeline_item(0, "Sketch1", "Sketch")]
+    run(make_bundle(timeline, sketches={0: sketch}), session)
+    commands = [s["command"] for s in session.calls("batch")[0][1]]
+    assert "sketch.project" not in commands
+    assert "sketch.constraint.fix" in commands
+
+
+def test_server_exit_names_the_item(make_bundle):
+    session = fake()
+    session.exit_on_batch = 2
+    with pytest.raises(ConversionError) as err:
+        run(plate_bundle(make_bundle), session)
+    assert err.value.index == 1
+    assert "timeline item 1 (Extrude1)" in str(err.value)
+
+
+def test_final_compare_with_export_step(make_bundle):
+    session = fake()
+    report, _ = run(plate_bundle(make_bundle, second="Extrude"), session)
+    assert report.final_check == {"ok": True, "reasons": []}
+    imported = session.calls("import_step")[-1]
+    assert imported[1] == b"STEP-ALL" and imported[2] == ["__f2s_final_0"]
+    assert session.log[-1] == ("restore", "final-compare")
+    assert list(session.bodies) == ["Body1"]
+
+
+def test_final_compare_reports_a_difference(make_bundle):
+    session = fake()
+    session.step_bodies[b"STEP-ALL"] = [box_mm(0, 0, 0, 20, 10, 9)]
+    report, _ = run(plate_bundle(make_bundle, second="Extrude"), session)
+    assert report.final_check["ok"] is False
+    assert report.final_check["reasons"]
+
+
+def test_final_compare_body_count_mismatch(make_bundle):
+    session = fake()
+    session.step_bodies[b"STEP-ALL"] = [box_mm(*TALLER), box_mm(*PLATE)]
+    report, _ = run(plate_bundle(make_bundle, second="Extrude"), session)
+    assert report.final_check["ok"] is False
+    assert "body count" in report.final_check["reasons"][0]
+    assert list(session.bodies) == ["Body1"]

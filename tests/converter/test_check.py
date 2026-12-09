@@ -1,0 +1,64 @@
+import pytest
+
+from fusion2solidcraft.check import AREA_REL, BBOX_MM, VOLUME_REL, check_result
+from scfakes import box_cm, box_mm
+
+
+def measured(*bodies):
+    return {"bodies": [dict(b, name="Body%d" % i) for i, b in enumerate(bodies, 1)]}
+
+
+def test_exact_match_passes_and_pairs_the_token():
+    out = check_result(measured(box_mm(0, 0, 0, 20, 10, 5)), {"bodies": [box_cm("t1", "Body1", 0, 0, 0, 20, 10, 5)]})
+    assert out.ok and out.reasons == []
+    assert out.pairs == {"t1": "Body1"}
+
+
+def test_body_count_differs():
+    out = check_result(measured(box_mm(0, 0, 0, 1, 1, 1), box_mm(5, 5, 5, 6, 6, 6)),
+                       {"bodies": [box_cm("t1", "Body1", 0, 0, 0, 1, 1, 1)]})
+    assert not out.ok
+    assert "body count" in out.reasons[0]
+
+
+def test_face_and_edge_counts_must_agree():
+    out = check_result(measured(box_mm(0, 0, 0, 1, 1, 1, edges=13)), {"bodies": [box_cm("t1", "B", 0, 0, 0, 1, 1, 1)]})
+    assert not out.ok
+    assert "edges" in out.reasons[0]
+
+
+@pytest.mark.parametrize("factor, ok", [(0.9, True), (1.1, False)])
+def test_check_tolerances(factor, ok):
+    expected = {"bodies": [box_cm("t1", "B", 0, 0, 0, 20, 10, 5)]}
+    base = box_mm(0, 0, 0, 20, 10, 5)
+
+    vol = dict(base, volume_mm3=base["volume_mm3"] * (1 + VOLUME_REL * factor))
+    assert check_result(measured(vol), expected).ok is ok
+
+    area = dict(base, area_mm2=base["area_mm2"] * (1 - AREA_REL * factor))
+    assert check_result(measured(area), expected).ok is ok
+
+    bbox = dict(base, bbox={"min": [0, 0, 0], "max": [20, 10, 5 + BBOX_MM * factor]})
+    assert check_result(measured(bbox), expected).ok is ok
+
+
+def test_volume_off_by_1e_3_names_the_volume():
+    base = box_mm(0, 0, 0, 20, 10, 5)
+    out = check_result(measured(dict(base, volume_mm3=base["volume_mm3"] * 1.001)),
+                       {"bodies": [box_cm("t1", "B", 0, 0, 0, 20, 10, 5)]})
+    assert not out.ok
+    assert "volume" in out.reasons[0]
+
+
+def test_nested_bbox_form_is_read():
+    body = box_cm("t1", "B", 0, 0, 0, 2, 2, 2)
+    body["bbox_cm"] = [[0, 0, 0], [0.2, 0.2, 0.2]]
+    assert check_result(measured(box_mm(0, 0, 0, 2, 2, 2)), {"bodies": [body]}).ok
+
+
+def test_pairing_prefers_the_mapped_name():
+    a = box_mm(0, 0, 0, 1, 1, 1)
+    m = {"bodies": [dict(a, name="Other"), dict(a, name="Mine")]}
+    out = check_result(m, {"bodies": [box_cm("t1", "B", 0, 0, 0, 1, 1, 1)] * 1 + [box_cm("t2", "C", 0, 0, 0, 1, 1, 1)]},
+                       names={"t2": "Other", "t1": "Mine"})
+    assert out.ok and out.pairs == {"t1": "Mine", "t2": "Other"}
