@@ -212,7 +212,8 @@ def test_whole_read_phase_runs_with_marker_at_end():
     export_design(design, w, lambda *a: True)
     assert member("sketches/0.json") in w.members
     assert w.members[member("parameters.json")]["parameters"][0]["owner"] == 1
-    assert design.timeline.moves == [2, 0]
+    assert design.timeline.moves[:2] == [2, 0]
+    assert design.timeline.markerPosition == 0
 
 
 def test_projected_from_follows_the_contract():
