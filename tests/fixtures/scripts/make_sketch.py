@@ -1,14 +1,10 @@
 """A sketch with every curve type (line, arc, circle, ellipse, elliptical arc, fitted and control-point spline, text, point,
-construction line, projected edge, offset) and the common constraints and dimensions."""
+construction line, projected edge, offset) and the common constraints and dimensions. One sketch lies on a body face,
+and one text comes from createInput2."""
 import _support as s
 from _support import adsk
 
 NAME = "sketch"
-# Two content kinds that the add-in cannot export yet. Set a flag to True once the add-in handles the kind:
-# - an offset constraint raises AttributeError in _entities (a SketchCurveVector has no entityToken);
-# - an elliptical arc writes an empty NURBS record that the sketch schema refuses (EllipticalArc3D has no startPoint).
-WITH_OFFSET = False
-WITH_ELLIPTICAL_ARC = False
 core = adsk.core
 
 
@@ -62,8 +58,7 @@ def _curves_sketch(root, plane):
                               adsk.fusion.DimensionOrientations.HorizontalDimensionOrientation, s.pt(7.5, -0.7))
 
     ellipse = c.sketchEllipses.add(s.pt(12, 2), s.pt(13.5, 2), s.pt(12, 3))
-    if WITH_ELLIPTICAL_ARC:
-        c.sketchEllipticalArcs.addByAngle(s.pt(16, 2), core.Vector3D.create(1.5, 0, 0), core.Vector3D.create(0, 0.8, 0), 0.0, 3.0)
+    c.sketchEllipticalArcs.addByAngle(s.pt(16, 2), core.Vector3D.create(1.5, 0, 0), core.Vector3D.create(0, 0.8, 0), 0.0, 3.0)
     c.sketchFittedSplines.add(_points((0, 6), (1, 7), (2, 6), (3, 7)))
     c.sketchControlPointSplines.add([s.pt(6, 6), s.pt(7, 7.5), s.pt(8, 6), s.pt(9, 7.5)], 3)
     sk.sketchPoints.add(s.pt(11, 6))
@@ -82,8 +77,12 @@ def _curves_sketch(root, plane):
     gc.addCollinear(a, b)
     dims.addAngularDimension(left, a, s.pt(16, 6))
 
-    # createInput2 texts raise InternalValidationError on angle and position, so the add-in cannot read them.
     sk.sketchTexts.add(sk.sketchTexts.createInput("F2S", 0.8, s.pt(6, 9)))
+    # createInput2 text: Fusion raises on its angle and position.
+    new_text = sk.sketchTexts.createInput2("NEW", 0.8)
+    new_text.setAsMultiLine(s.pt(10, 9), s.pt(13, 10), adsk.core.HorizontalAlignments.LeftHorizontalAlignment,
+                            adsk.core.VerticalAlignments.TopVerticalAlignment, 0)
+    sk.sketchTexts.add(new_text)
     return sk, ellipse
 
 
@@ -94,8 +93,7 @@ def _projected_sketch(root, plane, body):
     sk.project(edge)
     base = sk.sketchCurves.sketchLines.addByTwoPoints(s.pt(0, 5), s.pt(3, 5))
     sk.geometricConstraints.addHorizontal(base)
-    if WITH_OFFSET:
-        sk.offset(_curve_collection(base), s.pt(1.5, 6), 0.5)
+    sk.offset(_curve_collection(base), s.pt(1.5, 6), 0.5)
     return sk
 
 
@@ -119,6 +117,13 @@ def build(design):
     block = s.extrude(root, block_sketch.profiles.item(0), adsk.fusion.FeatureOperations.NewBodyFeatureOperation, "one",
                       "5 mm").bodies.item(0)
     _projected_sketch(root, root.xZConstructionPlane, block)
+    on_face = root.sketches.add(_top_face(block))
+    on_face.name = "OnFace"
+    on_face.sketchCurves.sketchCircles.addByCenterRadius(on_face.modelToSketchSpace(s.pt(1.0, -5.5, 0.5)), 0.2)
+
+
+def _top_face(body):
+    return s.face_at(body, "z", "max")
 
 
 def run(_context):
