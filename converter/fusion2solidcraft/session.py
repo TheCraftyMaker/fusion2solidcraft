@@ -34,6 +34,7 @@ class SolidCraftSession:
         self._timeout_s = timeout_s
         self._checkpoints = {}
         self._import_count = 0
+        self._last_checkpoint_id = None
 
     def batch(self, steps):
         try:
@@ -46,8 +47,8 @@ class SolidCraftSession:
         return reply.get("results", [])
 
     def checkpoint(self, name):
-        reply = self._command(CMD_CHECKPOINT, {})
-        self._checkpoints[name] = reply["checkpoint"]
+        self._command(CMD_CHECKPOINT, {})
+        self._checkpoints[name] = self._last_checkpoint_id
 
     def restore(self, name):
         checkpoint = self._checkpoints[name]
@@ -62,19 +63,37 @@ class SolidCraftSession:
         return self._client.call("body_topology", {"body": body}, self._timeout_s)
 
     def import_step(self, data, names):
-        """Import STEP bytes as bodies and rename them, in order, to `names`. Returns the final names."""
+        """Import STEP bytes as bodies and rename them, in order, to `names`. Returns the final names.
+
+        On any failure the design goes back to its state before the call.
+        """
         self._import_count += 1
         path = os.path.join(self._workdir, f"import{self._import_count}.step")
         with open(path, "wb") as handle:
             handle.write(data)
-        created = self._command(CMD_IMPORT_STEP, {"path": path, "flatten": True}).get("created_bodies", [])
-        if len(created) != len(names):
-            raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")
-        renames = [
-            {"command": CMD_RENAME, "params": {"body": old, "name": new}} for old, new in zip(created, names) if old != new
-        ]
-        if renames:
-            self.batch(renames)
+        taken = sorted(set(names) & set(self.body_names()))
+        if taken or len(set(names)) != len(names):
+            raise ValueError(f"body names already in use or repeated: {taken or list(names)}")
+        self._command(CMD_CHECKPOINT, {})
+        guard = self._last_checkpoint_id
+        try:
+            created = self._command(CMD_IMPORT_STEP, {"path": path, "flatten": True}).get("created_bodies", [])
+            if len(created) != len(names):
+                raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")
+            # Two phases through unique temporary names, so a swap such as [A, B] -> [B, A] cannot collide.
+            temps = [f"__f2s_tmp_{self._import_count}_{i}" for i in range(len(created))]
+            self.batch(
+                [{"command": CMD_RENAME, "params": {"body": o, "name": t}} for o, t in zip(created, temps)]
+                + [{"command": CMD_RENAME, "params": {"body": t, "name": n}} for t, n in zip(temps, names)]
+            )
+            present = self.body_names()
+            missing = [n for n in names if n not in present]
+            if missing:
+                raise ValueError(f"the imported bodies could not take the names {missing}")
+        except Exception:
+            self._command(CMD_RESTORE, {"checkpoint": guard})
+            raise
+        self._command(CMD_RESTORE, {"checkpoint": guard, "forget": True})
         return list(names)
 
     def remove_bodies(self, names):
@@ -94,7 +113,10 @@ class SolidCraftSession:
         shutil.rmtree(self._workdir, ignore_errors=True)
 
     def _command(self, command_id, params):
-        return self._client.call("call_command", {"id": command_id, "params": params}, self._timeout_s)
+        reply = self._client.call("call_command", {"id": command_id, "params": params}, self._timeout_s)
+        if command_id == CMD_CHECKPOINT:
+            self._last_checkpoint_id = reply["checkpoint"]
+        return reply
 
 
 def open_session(connect=False, cli="solidcraft-cli", allow_paths=()):

@@ -4,7 +4,7 @@ import json
 import sys
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "normal"
-state = {"initialized": False, "client": None, "checkpoints": 0, "log": []}
+state = {"initialized": False, "client": None, "checkpoints": 0, "snapshots": {}, "bodies": ["B", "C"], "log": []}
 
 
 def reply(request_id, result=None, error=None):
@@ -33,20 +33,34 @@ def run_tool(name, args):
     if name == "measure":
         return text_result({"bodies": [], "body_count": 0})
     if name == "inspect_design":
-        return text_result({"bodies": ["B", "C"]})
+        return text_result({"bodies": list(state["bodies"])})
     if name == "batch":
         state["log"].append(["batch", args])
         for index, step in enumerate(args["commands"]):
             if step["command"] == "fail":
                 body = {"ok": False, "failed": {"command": "fail", "error": "boom", "index": index}, "rolled_back": True}
                 return text_result(body, is_error=True)
+        for step in args["commands"]:
+            if step["command"] == "body.rename":
+                p = step["params"]
+                new = p["name"] + " (2)" if p["name"] in state["bodies"] else p["name"]
+                state["bodies"] = [new if b == p["body"] else b for b in state["bodies"]]
         return text_result({"ok": True, "completed": len(args["commands"]), "results": args["commands"]})
     if name == "call_command":
         state["log"].append([args["id"], args["params"]])
         if args["id"] == "edit.checkpoint":
             state["checkpoints"] += 1
+            state["snapshots"][state["checkpoints"]] = list(state["bodies"])
             return text_result({"checkpoint": state["checkpoints"]})
+        if args["id"] == "edit.restore_checkpoint":
+            snapshot = state["snapshots"].get(args["params"]["checkpoint"])
+            if snapshot is None:
+                return text_result("no such checkpoint", is_error=True)
+            if not args["params"].get("forget"):
+                state["bodies"] = list(snapshot)
+            return text_result({})
         if args["id"] == "file.insert_step":
+            state["bodies"] += ["X1", "X2"]
             return text_result({"created_bodies": ["X1", "X2"]})
         return text_result({})
     return text_result("unknown tool", is_error=True)

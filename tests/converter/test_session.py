@@ -52,13 +52,26 @@ def test_import_step_renames_created_bodies(fake_session):
     calls = fake_log(fake_session)
     insert = next(c for c in calls if c[0] == sc.CMD_IMPORT_STEP)
     assert insert[1]["path"].endswith(".step")
-    renames = [s["params"] for c in calls if c[0] == "batch" for s in c[1]["commands"] if s["command"] == sc.CMD_RENAME]
-    assert renames == [{"body": "X1", "name": "Wall"}, {"body": "X2", "name": "Roof"}]
+    assert fake_session.body_names() == ["B", "C", "Wall", "Roof"]
 
 
-def test_import_step_rejects_name_count_mismatch(fake_session):
+def test_import_step_name_count_mismatch_leaves_design_unchanged(fake_session):
     with pytest.raises(ValueError):
         fake_session.import_step(b"x", ["only-one"])
+    assert fake_session.body_names() == ["B", "C"]
+
+
+def test_import_step_swap_uses_temporary_names(fake_session):
+    assert fake_session.import_step(b"x", ["X2", "X1"]) == ["X2", "X1"]
+    assert fake_session.body_names() == ["B", "C", "X2", "X1"]
+    renames = [s["params"] for c in fake_log(fake_session) if c[0] == "batch" for s in c[1]["commands"]]
+    assert all(r["name"].startswith("__f2s_tmp_") or r["body"].startswith("__f2s_tmp_") for r in renames)
+
+
+def test_import_step_name_in_use_restores_design(fake_session):
+    with pytest.raises(ValueError):
+        fake_session.import_step(b"x", ["B", "C"])
+    assert fake_session.body_names() == ["B", "C"]
 
 
 def test_remove_bodies_and_body_names(fake_session):
@@ -89,5 +102,30 @@ def test_live_box_roundtrip(solidcraft_cli, tmp_path):
         target = tmp_path / "box.sc"
         session.save(str(target))
         assert target.stat().st_size > 0
+    finally:
+        session.close()
+
+
+@pytest.mark.solidcraft
+def test_live_import_step(solidcraft_cli, tmp_path):
+    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+    try:
+        session.batch([
+            {"command": "solid.box", "params": {"length": 10, "width": 20, "height": 30, "body_name": "A1"}},
+            {"command": "solid.box", "params": {"length": 5, "width": 5, "height": 5, "corner": [50, 0, 0], "body_name": "A2"}},
+        ])
+        step = tmp_path / "a.step"
+        session._command("file.export_step", {"path": str(step)})
+        session.close()
+
+        session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+        data = step.read_bytes()
+        with pytest.raises(ValueError):
+            session.import_step(data, ["only-one"])
+        assert session.body_names() == []
+        assert session.import_step(data, ["Wall", "Roof"]) == ["Wall", "Roof"]
+        assert sorted(session.body_names()) == ["Roof", "Wall"]
+        volumes = {b["name"]: b["volume_mm3"] for b in session.measure()["bodies"]}
+        assert volumes["Wall"] == pytest.approx(6000.0) and volumes["Roof"] == pytest.approx(125.0)
     finally:
         session.close()
