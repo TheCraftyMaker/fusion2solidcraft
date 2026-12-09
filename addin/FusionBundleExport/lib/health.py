@@ -3,7 +3,7 @@ from collections import namedtuple
 
 BrokenItem = namedtuple("BrokenItem", ["index", "name", "health", "message"])
 
-_BROKEN_STATES = ("error", "warning")
+_BROKEN_STATES = ("error", "warning", "unknown")
 _HEADER = "The design has timeline items with errors or warnings. Repair them in Fusion, then export the design again."
 _NO_MESSAGE = "(no message from Fusion)"
 

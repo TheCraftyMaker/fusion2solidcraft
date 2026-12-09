@@ -40,11 +40,46 @@ def test_health_gate_writes_nothing(tmp_path):
     assert design.snapshot() == before
 
 
-def test_rolled_back_state_with_empty_message_is_error():
+def test_rolled_back_state_without_linked_features_is_unknown():
     design = fx.FakeDesign([fx.timeline_item("Extrude42", fx.Obj("ExtrudeFeature"), state=4)])
     with pytest.raises(UnhealthyDesign) as err:
         export_design(design, fx.FakeWriter(), lambda *a: True)
-    assert str(err.value).splitlines()[-1] == "  0  Extrude42  error  (no message from Fusion)"
+    assert str(err.value).splitlines()[-1] == (
+        "  0  Extrude42  unknown  unknown state: Extrude42 reports health state 4 (RolledBack)")
+
+
+def test_rolled_back_state_with_healthy_linked_feature_is_healthy():
+    design = fx.open_design([("Extrude42", fx.linked_item("Extrude42", [fx.linked_feature()]))])
+    writer = fx.FakeWriter()
+    assert export_design(design, writer, lambda *a: True) is True
+    item = writer.members[member("timeline.json")]["items"][0]
+    assert (item["health"], item["health_message"]) == ("ok", "")
+    assert item["linked_features"] == [{"name": "Extrude16", "component": "Window"}]
+
+
+def test_linked_health_takes_the_worst_state_and_the_messages():
+    linked = [fx.linked_feature("A", "W1", state=1, message="Rounded"), fx.linked_feature("B", "W2", state=2, message="Bad"),
+              fx.linked_feature("C", "W3")]
+    design = fx.open_design([("Extrude42", fx.linked_item("Extrude42", linked))])
+    with pytest.raises(UnhealthyDesign) as err:
+        export_design(design, fx.FakeWriter(), lambda *a: True)
+    assert str(err.value).splitlines()[-1] == (
+        "  0  Extrude42  error  linked feature A (W1): Rounded; linked feature B (W2): Bad")
+
+
+def test_linked_warning_is_a_warning():
+    design = fx.open_design([("Extrude42", fx.linked_item("Extrude42", [fx.linked_feature(state=1, message="Rounded")]))])
+    with pytest.raises(UnhealthyDesign) as err:
+        export_design(design, fx.FakeWriter(), lambda *a: True)
+    assert str(err.value).splitlines()[-1] == "  0  Extrude42  warning  linked feature Extrude16 (Window): Rounded"
+
+
+@pytest.mark.parametrize("state, health", [(1, "warning"), (2, "error")])
+def test_plain_warning_and_error_states_stay(state, health):
+    design = fx.FakeDesign([fx.timeline_item("Extrude1", fx.Obj("ExtrudeFeature"), state=state, message="Text")])
+    with pytest.raises(UnhealthyDesign) as err:
+        export_design(design, fx.FakeWriter(), lambda *a: True)
+    assert str(err.value).splitlines()[-1] == "  0  Extrude1  %s  Text" % health
 
 
 def test_timeline_json():
@@ -174,13 +209,13 @@ def test_health_gate_reads_at_end_and_restores_marker():
     assert design.timeline.moves == [2, 1]
 
 
-def test_health_gate_reports_state_4_at_end_and_restores_marker():
+def test_health_gate_reports_unknown_state_4_at_end_and_restores_marker():
     items = [fx.MarkerItem("Sketch1", fx.sketch()),
              fx.MarkerItem("Extrude42", fx.Obj("ExtrudeFeature"), state=4)]
     design = marker_design(items, 1)
     with pytest.raises(UnhealthyDesign) as err:
         check_health(design)
-    assert str(err.value).splitlines()[-1] == "  1  Extrude42  error  (no message from Fusion)"
+    assert str(err.value).splitlines()[-1] == "  1  Extrude42  unknown  unknown state: Extrude42 reports health state 4 (RolledBack)"
     assert design.timeline.moves == [2, 1]
 
 

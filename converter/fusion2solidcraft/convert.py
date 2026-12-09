@@ -240,6 +240,9 @@ def _feature(state: _State, item):
         if mapper is None:
             raise _Failed(FEATURE_NOT_SUPPORTED, f"the timeline type {item.type} has no mapping")
         try:
+            linked = feature.get("linked_from")
+            if isinstance(linked, list):
+                raise NotMapped(f"linked feature in {len(linked)} components")
             steps = mapper(ctx)
         except NotMapped as err:
             raise _Failed(FEATURE_NOT_SUPPORTED, err.reason, err.suggestion)

@@ -5,6 +5,7 @@ import tempfile
 from .export_derived import step_bytes
 from .common import iterate, member, native_token, point
 from .export_timeline import marker_at_end, read_timeline
+from .linked import linked_objects, marker_index
 from .rollback import RollbackGuard
 
 
@@ -84,7 +85,16 @@ def new_step_exporter():
     return ScratchStepExporter()
 
 
-def _write_results(design, writer, progress, items, held, holder):
+def _linked_bodies(guard, index, linked):
+    """The bodies of the linked features, each read with the marker just after its own feature."""
+    bodies = []
+    for feature in linked:
+        guard.roll_after(marker_index(feature, index))
+        bodies.extend(iterate(getattr(feature, "bodies", None)))
+    return bodies
+
+
+def _write_results(design, writer, progress, items, held, holder, links):
     timeline = design.timeline
     with RollbackGuard(timeline) as guard:
         for item in items:
@@ -93,9 +103,12 @@ def _write_results(design, writer, progress, items, held, holder):
                 continue
             if not progress(i, len(items), "results: " + item["name"]):
                 return False
-            guard.roll_after(i)
-            entity = timeline.item(i).entity or held[i]
-            bodies = iterate(getattr(entity, "bodies", None))
+            if i in links:
+                bodies = _linked_bodies(guard, i, links[i])
+            else:
+                guard.roll_after(i)
+                entity = timeline.item(i).entity or held[i]
+                bodies = iterate(getattr(entity, "bodies", None))
             if not bodies:
                 continue
             writer.add_json(member("results/%d.json" % i), {"index": i, "bodies": [body_record(b) for b in bodies]})
@@ -111,9 +124,10 @@ def export_results(design, writer, progress):
     with marker_at_end(timeline):
         items = read_timeline(design)
         held = [timeline.item(i).entity for i in range(timeline.count)]
+        links = linked_objects(items, held)
     holder = []
     try:
-        done = _write_results(design, writer, progress, items, held, holder)
+        done = _write_results(design, writer, progress, items, held, holder, links)
     except BaseException:
         if holder:
             try:
