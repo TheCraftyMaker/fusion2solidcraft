@@ -29,6 +29,12 @@ def sketch(curves=(), points=(), constraints=(), dimensions=(), transform=None, 
     }
 
 
+def nurbs(points, degree):
+    n = len(points)
+    knots = [0] * (degree + 1) + list(range(1, n - degree)) + [n - degree] * (degree + 1)
+    return {"degree": degree, "control_points": points, "knots": knots, "weights": None, "periodic": False, "closed": False}
+
+
 def commands(steps):
     return [s["command"] for s in steps]
 
@@ -39,8 +45,8 @@ def test_sketch_curve_types():
         curve("b", "SketchArc", {"center": [0, 0, 0], "start": [1, 0, 0], "end": [0, 1, 0], "normal": [0, 0, 1]}),
         curve("c", "SketchCircle", {"center": [2, 3, 0], "radius": 0.25}),
         curve("d", "SketchEllipse", {"center": [1, 1, 0], "major_axis": [1, 0, 0], "major_radius": 0.5, "minor_radius": 0.2}),
-        curve("e", "SketchFittedSpline", {"fit_points": [[0, 1, 0], [0.5, 1.2, 0], [1, 1, 0]]}),
-        curve("f", "SketchControlPointSpline", {"control_points": [[0, 2, 0], [1, 2.5, 0], [2, 2, 0], [3, 1, 0]], "degree": 3}),
+        curve("e", "SketchFittedSpline", nurbs([[0, 1, 0], [0.5, 1.2, 0], [1, 1, 0]], 2)),
+        curve("f", "SketchControlPointSpline", nurbs([[0, 2, 0], [1, 2.5, 0], [2, 2, 0], [3, 1, 0]], 3)),
     ]
     steps, losses = sketch_steps(2, sketch(curves), PMAP)
     assert losses == []
@@ -50,8 +56,8 @@ def test_sketch_curve_types():
         "sketch.arc.center_point",
         "sketch.circle.center",
         "sketch.ellipse",
-        "sketch.spline.fit_point",
-        "sketch.spline.control_point",
+        "sketch.spline.control_knots",
+        "sketch.spline.control_knots",
         "sketch.finish",
     ]
     create, line, arc, circle, ellipse, fit, ctrl, _ = steps
@@ -65,6 +71,7 @@ def test_sketch_curve_types():
     assert ellipse["params"]["major"] == [15.0, 10.0]
     assert ellipse["params"]["minor_radius"] == 2.0
     assert fit["params"]["points"] == [[0.0, 10.0], [5.0, 12.0], [10.0, 10.0]]
+    assert fit["params"]["degree"] == 2 and fit["params"]["knots"] == [0, 0, 0, 1, 1, 1]
     assert ctrl["params"]["points"][3] == [30.0, 10.0]
 
 
@@ -177,17 +184,17 @@ def test_unmapped_constraint_is_loss():
 
 def test_projected_curve_uses_sketch_project():
     curves = [curve("p", "SketchLine", {"start": [0, 0, 0], "end": [1, 0, 0]}, reference=True,
-                    projected_from={"edge": [0.5, 0, 0.1], "body": "Body1"})]
+                    projected_from={"kind": "edge", "point": [0.5, 0, 0.1], "body": "tok", "token": "t"})]
     steps, losses = sketch_steps(2, sketch(curves), PMAP)
     assert losses == []
-    assert steps[1] == {"command": "sketch.project", "params": {"ref": {"edge": [5.0, 0.0, 1.0], "body": "Body1"}}}
+    assert steps[1] == {"command": "sketch.project", "params": {"ref": {"edge": [5.0, 0.0, 1.0]}}}
     assert "sketch.constraint.fix" not in commands(steps)
 
 
 def test_projected_curve_fixed_when_source_unresolved():
     curves = [
         curve("p", "SketchLine", {"start": [0, 0, 0], "end": [1, 0, 0]}, reference=True, projected_from=None),
-        curve("q", "SketchCircle", {"center": [1, 1, 0], "radius": 0.5}, projected_from={}),
+        curve("q", "SketchCircle", {"center": [1, 1, 0], "radius": 0.5}, projected_from={"kind": "face", "point": [1], "body": None}),
     ]
     steps, losses = sketch_steps(2, sketch(curves), PMAP)
     assert losses == []
@@ -210,8 +217,8 @@ def test_live_curve_types_and_offset_ids(solidcraft_cli):
         curve("b", "SketchArc", {"center": [5, 0, 0], "start": [6, 0, 0], "end": [5, 1, 0], "normal": [0, 0, -1]}),
         curve("c", "SketchCircle", {"center": [8, 0, 0], "radius": 0.5}),
         curve("d", "SketchEllipse", {"center": [11, 0, 0], "major_axis": [1, 0, 0], "major_radius": 1, "minor_radius": 0.5}),
-        curve("e", "SketchFittedSpline", {"fit_points": [[0, 3, 0], [1, 3.5, 0], [2, 3, 0]]}),
-        curve("f", "SketchControlPointSpline", {"control_points": [[4, 3, 0], [5, 4, 0], [6, 3, 0], [7, 4, 0]], "degree": 3}),
+        curve("e", "SketchFittedSpline", nurbs([[0, 3, 0], [1, 3.5, 0], [2, 3, 0]], 2)),
+        curve("f", "SketchControlPointSpline", nurbs([[4, 3, 0], [5, 4, 0], [6, 3, 0], [7, 4, 0]], 3)),
         curve("o", "SketchLine", {"start": [0, 0.3, 0], "end": [2, 0.3, 0]}),
         curve("g", "SketchCircle", {"center": [8, 5, 0], "radius": 0.5}),
     ]

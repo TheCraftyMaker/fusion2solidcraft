@@ -47,10 +47,21 @@ _TYPES = {
 }
 
 
-def validate(value, schema, path="$"):
-    """Check value against the schema subset in schema/: type, enum, required, properties, items.
+def validate(value, schema, path="$", root=None):
+    """Check value against the schema subset in schema/: type, enum, required, properties, items, minItems, maxItems,
+    anyOf and local $ref ("#/definitions/name").
 
     Returns a list of error strings, empty when the value is valid."""
+    root = schema if root is None else root
+    if "$ref" in schema:
+        target = root
+        for part in schema["$ref"][2:].split("/"):
+            target = target[part]
+        return validate(value, target, path, root)
+    if "anyOf" in schema:
+        failures = [validate(value, sub, path, root) for sub in schema["anyOf"]]
+        if all(failures):
+            return ["%s: matches none of the %d allowed shapes (%s)" % (path, len(failures), "; ".join(f[0] for f in failures))]
     errors = []
     wanted = schema.get("type")
     if wanted is not None:
@@ -65,10 +76,15 @@ def validate(value, schema, path="$"):
                 errors.append("%s: missing %s" % (path, key))
         for key, sub in schema.get("properties", {}).items():
             if key in value:
-                errors.extend(validate(value[key], sub, "%s.%s" % (path, key)))
-    if isinstance(value, list) and "items" in schema:
-        for n, element in enumerate(value):
-            errors.extend(validate(element, schema["items"], "%s[%d]" % (path, n)))
+                errors.extend(validate(value[key], sub, "%s.%s" % (path, key), root))
+    if isinstance(value, list):
+        if len(value) < schema.get("minItems", 0):
+            errors.append("%s: fewer than %d items" % (path, schema["minItems"]))
+        if len(value) > schema.get("maxItems", len(value)):
+            errors.append("%s: more than %d items" % (path, schema["maxItems"]))
+        if "items" in schema:
+            for n, element in enumerate(value):
+                errors.extend(validate(element, schema["items"], "%s[%d]" % (path, n), root))
     return errors
 
 
