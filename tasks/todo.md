@@ -64,7 +64,7 @@ Executors read the spec and this plan in full.
 | 1 Fusion spike (gate) | sonnet | 0, user OK given | Completed |
 | 2 Bundle schema, writer and reader | sonnet | 1 | Completed |
 | 3 Add-in: health, timeline, sketches, parameters, components, UI | sonnet | 2 | Completed |
-| 4 Add-in: rollback, picks, results, derived | sonnet | 2, 3 | Not Started |
+| 4 Add-in: rollback, picks, results, derived | sonnet | 2, 3 | Completed |
 | 5 Converter: MCP client and SolidCraft session | sonnet | 0 | Completed |
 | 6 Converter: units, parameters, sketches | sonnet | 2, 5 | Completed |
 | 7 Converter: loop, picks, check, fallback, report, CLI, extrude | opus | 6 | Not Started |
