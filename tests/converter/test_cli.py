@@ -113,3 +113,32 @@ def test_live_cli_writes_the_sc_file(make_bundle, solidcraft_cli, tmp_path, caps
     data = json.loads((tmp_path / "plate.sc.report.json").read_text(encoding="utf-8"))
     assert [i["status"] for i in data["items"]] == ["sketch", "converted"]
     assert data["final_check"] == {"ok": True, "reasons": []}
+
+
+def test_cli_missing_bundle_exit_1(tmp_path, monkeypatch, capsys):
+    calls = fake_open(monkeypatch, fake())
+    assert cli.main(["convert", str(tmp_path / "nope.fusion-bundle"), str(tmp_path / "out.sc")]) == 1
+    err = capsys.readouterr().err
+    assert "nope.fusion-bundle" in err and "Traceback" not in err
+    assert calls == []
+
+
+def test_cli_unexpected_load_error_exit_1(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "a.fusion-bundle"
+    path.write_bytes(b"x")
+
+    def explode(p):
+        raise KeyError("items")
+
+    monkeypatch.setattr(cli, "load_bundle", explode)
+    assert cli.main(["convert", str(path), str(tmp_path / "out.sc")]) == 1
+    assert "could not be read" in capsys.readouterr().err
+
+
+def test_cli_summary_names_a_failed_final_compare(make_bundle, tmp_path, monkeypatch, capsys):
+    session = fake()
+    session.step_bodies[b"STEP-ALL"] = [box_mm(0, 0, 0, 20, 10, 9)]
+    fake_open(monkeypatch, session)
+    assert cli.main(["convert", plate(make_bundle), str(tmp_path / "out.sc")]) == 0
+    summary = capsys.readouterr().out.splitlines()[-1]
+    assert "final compare with export.step: differs" in summary

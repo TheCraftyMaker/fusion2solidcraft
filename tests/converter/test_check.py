@@ -62,3 +62,10 @@ def test_pairing_prefers_the_mapped_name():
     out = check_result(m, {"bodies": [box_cm("t1", "B", 0, 0, 0, 1, 1, 1)] * 1 + [box_cm("t2", "C", 0, 0, 0, 1, 1, 1)]},
                        names={"t2": "Other", "t1": "Mine"})
     assert out.ok and out.pairs == {"t1": "Mine", "t2": "Other"}
+
+
+def test_bbox_must_have_six_numbers():
+    body = box_cm("t1", "B", 0, 0, 0, 2, 2, 2)
+    body["bbox_cm"] = [0, 0, 0, 0.2, 0.2]
+    with pytest.raises(ValueError):
+        check_result(measured(box_mm(0, 0, 0, 2, 2, 2)), {"bodies": [body]})

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import List, Optional
 
+from .context import type_key
 from .report import Loss
 
 
@@ -19,15 +20,23 @@ def _picked_token(ctx, pick: dict) -> Optional[str]:
     return ctx.bodies.find(pick.get("component"), pick["name"]) if pick.get("name") else None
 
 
+def _uses_up(ctx, pick: dict) -> bool:
+    """True for a picked body that the feature uses up in Fusion: every body of a Remove, and the tool bodies of a
+    Combine unless Fusion keeps them (isKeepToolBodies)."""
+    kind = type_key(ctx.feature.get("type", ""))
+    if kind == "Remove":
+        return True
+    if kind == "Combine" and pick.get("role") == "tool":
+        return not ctx.feature.get("properties", {}).get("isKeepToolBodies")
+    return False
+
+
 def _consumed_tokens(ctx, result_bodies: List[dict]) -> List[str]:
-    """Tokens of the bodies that the feature changed or used up in Fusion: its result bodies, its picked bodies and the
-    owners of its picked faces and edges. Tool bodies stay when Fusion keeps them (isKeepToolBodies)."""
-    keep_tools = bool(ctx.feature.get("properties", {}).get("isKeepToolBodies"))
+    """Tokens of the bodies that the feature changed or used up in Fusion: its result bodies, and the picked bodies
+    that it uses up. A body that the result does not list and that the feature does not use up stays as it is."""
     tokens = [b["token"] for b in result_bodies]
     for pick in ctx.feature.get("picks", []):
-        if pick.get("kind") != "body":
-            tokens.append(pick.get("body_token"))
-        elif not (keep_tools and pick.get("role") == "tool"):
+        if pick.get("kind") == "body" and _uses_up(ctx, pick):
             tokens.append(_picked_token(ctx, pick))
     return [t for i, t in enumerate(tokens) if t and t not in tokens[:i]]
 

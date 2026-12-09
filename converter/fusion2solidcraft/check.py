@@ -18,10 +18,14 @@ class CheckOutcome(NamedTuple):
 def _flat_bbox(bbox) -> List[float]:
     """[minx, miny, minz, maxx, maxy, maxz] from a flat list, a [[min], [max]] pair or a {min, max} dict."""
     if isinstance(bbox, dict):
-        return list(bbox["min"]) + list(bbox["max"])
-    if len(bbox) == 2 and isinstance(bbox[0], (list, tuple)):
-        return list(bbox[0]) + list(bbox[1])
-    return list(bbox)
+        flat = list(bbox["min"]) + list(bbox["max"])
+    elif len(bbox) == 2 and isinstance(bbox[0], (list, tuple)):
+        flat = list(bbox[0]) + list(bbox[1])
+    else:
+        flat = list(bbox)
+    if len(flat) != 6:
+        raise ValueError(f"a bounding box has 6 numbers, not {len(flat)}: {bbox!r}")
+    return flat
 
 
 def fusion_body(body: dict) -> dict:

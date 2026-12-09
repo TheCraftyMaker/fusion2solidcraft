@@ -1,3 +1,8 @@
+import json
+import subprocess
+import sys
+import time
+
 import pytest
 
 from fusion2solidcraft.bundle import load_bundle
@@ -205,6 +210,80 @@ def test_live_fallback_imports_fusion_bodies(make_bundle, solidcraft_cli, tmp_pa
         bodies = session.measure()["bodies"]
         assert [b["name"] for b in bodies] == ["Body1"]
         assert bodies[0]["volume_mm3"] == pytest.approx(1075.0)
+        assert report.final_check == {"ok": True, "reasons": []}
+    finally:
+        session.close()
+
+
+def _tree_memory_mb(pid):
+    """(private, working set) memory in MB of a process and its child processes (Windows), or None elsewhere."""
+    if sys.platform != "win32":
+        return None
+    command = ("Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,PrivatePageCount,WorkingSetSize"
+               " | ConvertTo-Json")
+    procs = json.loads(subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True,
+                                      text=True).stdout)
+    tree, grew = {pid}, True
+    while grew:
+        grew = False
+        for proc in procs:
+            if proc["ParentProcessId"] in tree and proc["ProcessId"] not in tree:
+                tree.add(proc["ProcessId"])
+                grew = True
+    mine = [proc for proc in procs if proc["ProcessId"] in tree]
+    return (round(sum(int(p["PrivatePageCount"]) for p in mine) / 1e6),
+            round(sum(int(p["WorkingSetSize"]) for p in mine) / 1e6))
+
+
+@pytest.mark.solidcraft
+def test_live_long_conversion(make_bundle, solidcraft_cli, tmp_path):
+    """62 items: a 60 x 30 x 5 mm plate, then 30 sketches with a 2 x 2 mm square and 30 joins of 1 mm on the plate."""
+    n = 30
+    spots = [(3 + 6 * (k % 10), 5 + 10 * (k // 10)) for k in range(n)]
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
+    sketches = {0: rect_sketch(0, "Sketch1", 6.0, 3.0)}
+    features = {1: extrude_feature(1, "Extrude1")}
+    plate = box_cm("t1", "Body1", 0, 0, 0, 60, 30, 5)
+    results = {1: [plate]}
+    picks = [{"kind": "body", "role": "participant", "token": "t1", "name": "Body1", "component": "Body"}]
+    for k, (x, y) in enumerate(spots, 1):
+        s, e = 2 * k, 2 * k + 1
+        sketch = rect_sketch(s, "Sketch%d" % (k + 1), 0.2, 0.2)
+        sketch["transform"] = [1, 0, 0, x / 10, 0, 1, 0, y / 10, 0, 0, 1, 0.5, 0, 0, 0, 1]
+        sketches[s] = sketch
+        timeline += [timeline_item(s, sketch["name"], "Sketch"), timeline_item(e, "Extrude%d" % (k + 1), "Extrude")]
+        features[e] = extrude_feature(e, "Extrude%d" % (k + 1), "JoinFeatureOperation", one=("1 mm", 0.1), sketch=s,
+                                      point=(0.1, 0.1), picks=picks)
+        body = box_cm("t1", "Body1", 0, 0, 0, 60, 30, 6)
+        body.update(faces=6 + 5 * k, edges=12 + 12 * k, volume_cm3=(9000 + 4 * k) / 1000.0,
+                    area_cm2=(2 * (1800 + 300 + 150) + 8 * k) / 100.0)
+        results[e] = [body]
+    export = live_step(solidcraft_cli, tmp_path, [[60, 30, 5, [0, 0, 0]]] + [[2, 2, 1, [x, y, 5]] for x, y in spots])
+    path = make_bundle(timeline, features=features, sketches=sketches, results=results, export=export)
+
+    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+    try:
+        pid = session._client._proc.pid
+        start_mb = _tree_memory_mb(pid)
+        times = []
+        last = [time.perf_counter()]
+
+        def progress(index, total, label):
+            now = time.perf_counter()
+            times.append(now - last[0])
+            last[0] = now
+
+        report = Report()
+        began = time.perf_counter()
+        convert(load_bundle(path), session, report, progress)
+        total_s = time.perf_counter() - began
+        end_mb = _tree_memory_mb(pid)
+        print("\nlong conversion: %d items in %.2f s, %.3f s per item (max %.3f s); SolidCraft memory "
+              "(private, working set) %s MB at start, %s MB at end" % (len(times), total_s, total_s / len(times),
+                                                                       max(times), start_mb, end_mb))
+        statuses = [i["status"] for i in report.items]
+        assert len(statuses) == 62
+        assert statuses.count("converted") == 31 and statuses.count("sketch") == 31, report.items
         assert report.final_check == {"ok": True, "reasons": []}
     finally:
         session.close()

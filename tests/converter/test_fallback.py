@@ -74,3 +74,26 @@ def test_fallback_without_step_data_is_an_error(make_bundle):
     ctx, _, _ = setup(make_bundle, step=None)
     with pytest.raises(FallbackError):
         apply_fallback(ctx, "item-4", loss())
+
+
+def test_fallback_keeps_bodies_that_the_result_does_not_list(make_bundle):
+    """A split of A by a face of B (kept by Fusion) and a body tool C (kept too): only A is replaced."""
+    feature = {"index": 4, "name": "Split1", "type": "SplitBody", "properties": {}, "picks": [
+        {"kind": "body", "role": "target", "token": "ta", "name": "A", "component": "Body"},
+        {"kind": "face", "role": "tool", "body_token": "tb", "point_cm": [2.0, 0.5, 0.25], "surface": "Plane",
+         "area_cm2": 0.5},
+        {"kind": "body", "role": "tool", "token": "to", "name": "Other", "component": "Body"},
+    ]}
+    ctx, session, bodies = setup(make_bundle, feature)
+    apply_fallback(ctx, "item-4", loss())
+    assert session.calls("remove_bodies")[0][1] == ["A"]
+    assert sorted(session.bodies) == ["A", "B", "Other"]
+    assert bodies.sc_name("tb") == "B" and bodies.sc_name("to") == "Other"
+
+
+def test_fallback_removes_a_remove_target_absent_from_the_result(make_bundle):
+    feature = {"index": 4, "name": "Remove1", "type": "Remove", "properties": {},
+               "picks": [{"kind": "body", "role": "target", "token": "to", "name": "Other", "component": "Body"}]}
+    ctx, session, _ = setup(make_bundle, feature, result=[], step=None)
+    apply_fallback(ctx, "item-4", loss())
+    assert sorted(session.bodies) == ["A", "B"]

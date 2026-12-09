@@ -35,11 +35,17 @@ def _temp_path(out: str) -> str:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
+    if not os.path.isfile(args.bundle):
+        print(f"There is no bundle file at {args.bundle}.", file=sys.stderr)
+        return 1
     try:
         bundle = load_bundle(args.bundle)
     except BundleRefused as refused:
         print(refused.message, file=sys.stderr)
         return 2
+    except Exception as err:
+        print(f"The bundle {args.bundle} could not be read: {type(err).__name__}: {err}", file=sys.stderr)
+        return 1
     out = os.path.abspath(args.out)
     report_path = args.report or out + ".report.json"
     tmp = _temp_path(out)
@@ -71,10 +77,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not _write_report(report, report_path):
         return 1
     counts = report.counts()
+    final = "agrees" if report.final_check and report.final_check["ok"] else "differs"
     print(f"Wrote {out}: {counts['converted']} converted, {counts['fallback']} by fallback, {counts['sketch']} sketches, "
-          f"efficiency {report.efficiency():.1%}. Report: {report_path}")
-    if report.final_check and not report.final_check["ok"]:
-        print("The final design differs from export.step: " + "; ".join(report.final_check["reasons"]), file=sys.stderr)
+          f"efficiency {report.efficiency():.1%}, final compare with export.step: {final}. Report: {report_path}")
+    if final == "differs":
+        reasons = report.final_check["reasons"] if report.final_check else []
+        print("The final design differs from export.step: " + "; ".join(reasons), file=sys.stderr)
     return 0
 
 

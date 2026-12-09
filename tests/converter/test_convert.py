@@ -34,7 +34,7 @@ def grow(session, params):
     if params["operation"] == "new":
         session.bodies[params["body_name"]] = box_mm(*PLATE)
         return {"created_bodies": [params["body_name"]], "changed_bodies": []}
-    name = next(iter(session.bodies))
+    name = "Body1"
     session.bodies[name] = box_mm(*TALLER)
     return {"created_bodies": [], "changed_bodies": [name]}
 
@@ -195,3 +195,94 @@ def test_final_compare_body_count_mismatch(make_bundle):
     assert report.final_check["ok"] is False
     assert "body count" in report.final_check["reasons"][0]
     assert list(session.bodies) == ["Body1"]
+
+
+def test_mapper_crash_falls_back_and_names_the_exception(make_bundle, monkeypatch):
+    from fusion2solidcraft.mappers import MAPPERS
+
+    def broken(ctx):
+        return {}["missing"]
+
+    monkeypatch.setitem(MAPPERS, "Mystery", broken)
+    session = fake()
+    report, _ = run(plate_bundle(make_bundle, second="Mystery"), session)
+    item = report.items[2]
+    assert item["status"] == "fallback"
+    assert item["losses"][0].code == FEATURE_NOT_SUPPORTED
+    assert "KeyError" in item["losses"][0].message
+
+
+def test_extrude_with_null_taper_falls_back(make_bundle):
+    session = fake()
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
+    feature = extrude_feature(1, "Extrude1", taperAngle={"expression": "", "value": None})
+    path = make_bundle(timeline, features={1: feature}, sketches={0: rect_sketch(0)},
+                       results={1: [box_cm("t1", "Body1", *PLATE)]}, steps={1: b"STEP-1"})
+    report, _ = run(path, session)
+    assert report.items[1]["status"] == "fallback"
+    assert report.items[1]["losses"][0].code == FEATURE_NOT_SUPPORTED
+
+
+def test_check_crash_falls_back(make_bundle):
+    session = fake()
+    bad = box_cm("t1", "Body1", *PLATE)
+    bad["bbox_cm"] = [0, 0, 0, 2, 1]
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
+    session.step_bodies[b"STEP-1"] = [box_mm(*PLATE)]
+    path = make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: rect_sketch(0)},
+                       results={1: [bad]}, steps={1: b"STEP-1"})
+    report, _ = run(path, session)
+    assert report.items[1]["status"] == "fallback"
+    assert "ValueError" in report.items[1]["losses"][0].message
+
+
+def test_server_exit_in_mapper_is_fatal(make_bundle, monkeypatch):
+    from fusion2solidcraft.mappers import MAPPERS
+    from fusion2solidcraft.mcp_client import McpServerExited
+
+    def gone(ctx):
+        raise McpServerExited("the MCP server exited")
+
+    monkeypatch.setitem(MAPPERS, "Mystery", gone)
+    with pytest.raises(ConversionError) as err:
+        run(plate_bundle(make_bundle, second="Mystery"), fake())
+    assert err.value.index == 2
+
+
+def test_sketch_tool_error_makes_its_extrude_fall_back(make_bundle):
+    from fusion2solidcraft.mcp_client import McpError
+
+    session = fake()
+    session.fail["sketch.create"] = lambda params: McpError("invalid parameters for sketch.create")
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[0]["status"] == "sketch"
+    assert report.items[0]["losses"][0].code == FEATURE_NOT_SUPPORTED
+    assert report.items[1]["status"] == "fallback"
+
+
+def test_converted_item_forgets_its_checkpoint_and_measures_only_touched_bodies(make_bundle):
+    session = fake()
+    session.bodies["Elsewhere"] = box_mm(100, 0, 0, 101, 1, 1)
+    run(plate_bundle(make_bundle, second="Extrude"), session)
+    assert ("forget", "item-1") in session.log and ("forget", "item-2") in session.log
+    measures = [c[1] for c in session.calls("measure")]
+    assert ["Body1"] in measures
+    assert all(m is None or "Elsewhere" not in m for m in measures[:2])
+
+
+def test_final_restore_error_does_not_hide_the_first_error(make_bundle):
+    from fusion2solidcraft.mcp_client import McpServerExited
+
+    session = fake()
+    path = plate_bundle(make_bundle)
+    session.import_error = McpServerExited("the MCP server exited during the import")
+
+    def restore_fails(name, original=session.restore):
+        if name == "final-compare":
+            raise RuntimeError("restore failed too")
+        return original(name)
+
+    session.restore = restore_fails
+    with pytest.raises(ConversionError) as err:
+        run(path, session)
+    assert "during the import" in str(err.value)

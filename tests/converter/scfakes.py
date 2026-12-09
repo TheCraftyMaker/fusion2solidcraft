@@ -83,6 +83,8 @@ class FakeSession:
         self.exit_on_batch = None
         self.step_bodies = {}
         self.dof = 0
+        self.restore_error = None
+        self.import_error = None
         self._snapshots = {}
         self._batches = 0
 
@@ -93,7 +95,10 @@ class FakeSession:
         self.log.append(("batch", copy.deepcopy(steps)))
         for i, step in enumerate(steps):
             check = self.fail.get(step["command"])
-            if check is not None and check(step["params"]):
+            outcome = check(step["params"]) if check is not None else None
+            if isinstance(outcome, Exception):
+                raise outcome
+            if outcome:
                 raise StepFailed(i, "refused by the fake")
         before = copy.deepcopy(self.bodies)
         results = []
@@ -115,11 +120,18 @@ class FakeSession:
 
     def restore(self, name):
         self.log.append(("restore", name))
-        self.bodies = copy.deepcopy(self._snapshots[name])
+        if self.restore_error is not None:
+            raise self.restore_error
+        self.bodies = copy.deepcopy(self._snapshots.pop(name))
 
-    def measure(self):
-        self.log.append(("measure",))
-        return {"bodies": [dict(b, name=n) for n, b in self.bodies.items()], "body_count": len(self.bodies)}
+    def forget(self, name):
+        self.log.append(("forget", name))
+        del self._snapshots[name]
+
+    def measure(self, bodies=None):
+        self.log.append(("measure", None if bodies is None else list(bodies)))
+        names = list(self.bodies) if bodies is None else [n for n in bodies if n in self.bodies]
+        return {"bodies": [dict(self.bodies[n], name=n) for n in names], "body_count": len(names)}
 
     def topology(self, body):
         self.log.append(("topology", body))
@@ -131,6 +143,8 @@ class FakeSession:
 
     def import_step(self, data, names):
         self.log.append(("import_step", data, list(names)))
+        if self.import_error is not None:
+            raise self.import_error
         made = self.step_bodies[data]
         if len(made) != len(names):
             raise ValueError("the STEP data holds %d bodies but %d names were given" % (len(made), len(names)))

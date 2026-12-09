@@ -113,7 +113,10 @@ def _sketch(state: _State, item) -> List[Loss]:
     while name in state.sketch_names:
         name, n = f"{sketch['name']} ({n})", n + 1
     sketch["name"] = name
-    steps, losses = sketch_steps(item.index, sketch, state.params)
+    try:
+        steps, losses = sketch_steps(item.index, sketch, state.params)
+    except Exception as err:
+        return _sketch_failed(state, item, [], name, f"{type(err).__name__}: {err}")
     steps.append({"command": "sketch.solve", "params": {"sketch": name}})
     for attempt in (1, 2):
         try:
@@ -128,11 +131,11 @@ def _sketch(state: _State, item) -> List[Loss]:
                                    "Add the constraint in SolidCraft if the sketch must stay constrained."))
                 steps = steps[: err.step] + steps[err.step + 1:]
                 continue
-            state.sketches[item.index] = None
-            losses.append(Loss(FEATURE_NOT_SUPPORTED, item.index,
-                               f"the sketch {name} could not be built: step {command}: {err.message}",
-                               "The features that use this sketch fall back."))
-            return losses
+            return _sketch_failed(state, item, losses, name, f"step {command}: {err.message}")
+        except (McpServerExited, McpTimeout):
+            raise
+        except McpError as err:
+            return _sketch_failed(state, item, losses, name, str(err))
     state.sketches[item.index] = name
     state.sketch_names.add(name)
     solved = results[-1] if results and isinstance(results[-1], dict) else {}
@@ -141,6 +144,13 @@ def _sketch(state: _State, item) -> List[Loss]:
         losses.append(Loss(SKETCH_CONSTRAINT_DROPPED, item.index,
                            f"the sketch {name} has {dof:g} degrees of freedom left in SolidCraft",
                            "Add constraints or dimensions in SolidCraft if the sketch must be fully constrained."))
+    return losses
+
+
+def _sketch_failed(state: _State, item, losses: List[Loss], name: str, why: str) -> List[Loss]:
+    state.sketches[item.index] = None
+    losses.append(Loss(FEATURE_NOT_SUPPORTED, item.index, f"the sketch {name} could not be built: {why}",
+                       "The features that use this sketch fall back."))
     return losses
 
 
@@ -190,6 +200,14 @@ def _feature(state: _State, item):
     except _Failed as failed:
         apply_fallback(ctx, checkpoint, Loss(failed.code, item.index, failed.message, failed.suggestion))
         return FALLBACK, ctx.losses
+    except (McpServerExited, McpTimeout):
+        raise
+    except Exception as err:
+        # A mapper or check that breaks on unexpected data: this feature falls back, the conversion goes on.
+        message = f"the converter failed on this feature: {type(err).__name__}: {err}"
+        apply_fallback(ctx, checkpoint, Loss(FEATURE_NOT_SUPPORTED, item.index, message, None))
+        return FALLBACK, ctx.losses
+    session.forget(checkpoint)
     return CONVERTED, ctx.losses
 
 
@@ -208,14 +226,10 @@ def _check(ctx: FeatureContext, before: Set[str], results: list, expected: dict)
         if isinstance(result, dict):
             touched.update(result.get("created_bodies") or [])
             touched.update(result.get("changed_bodies") or [])
-    measured = ctx.session.measure()["bodies"]
-    names = {b["name"] for b in measured}
-    touched |= names - before
-    subset = []
-    for body in measured:
-        if body["name"] in touched:
-            seams = sum(1 for e in ctx.session.topology(body["name"]).get("edges", []) if is_seam(e))
-            subset.append(dict(body, edges=body["edges"] - seams))
+    names = set(ctx.session.body_names())
+    touched = (touched | (names - before)) & names
+    measured = ctx.session.measure(sorted(touched))["bodies"] if touched else []
+    subset = [dict(b, edges=b["edges"] - _seams(ctx.session, b)) for b in measured]
     outcome = check_result({"bodies": subset}, expected, mapped)
     if outcome.ok:
         fusion = {b["token"]: b for b in expected["bodies"]}
@@ -228,22 +242,40 @@ def _check(ctx: FeatureContext, before: Set[str], results: list, expected: dict)
     return outcome
 
 
+def _seams(session, body: dict) -> int:
+    """SolidCraft's seam edges of the body. Only a closed curved face has one, so a body of planes needs no topology."""
+    types = body.get("face_types")
+    if isinstance(types, dict) and set(types) <= {"plane"}:
+        return 0
+    return sum(1 for e in session.topology(body["name"]).get("edges", []) if is_seam(e))
+
+
 def _final_compare(bundle, session) -> dict:
     """Compare every body of the design with the bodies of export.step, with the tolerances of the feature check."""
     current = session.measure()["bodies"]
     names = [f"{FINAL_PREFIX}{i}" for i in range(len(current))]
     session.checkpoint("final-compare")
     try:
+        outcome = _compare_with_export(bundle, session, current, names)
+    except BaseException:
         try:
-            session.import_step(bundle.export_step(), names)
-        except ValueError as err:
-            return {"ok": False, "reasons": [f"body count differs from export.step: {err}"]}
-        except (McpServerExited, McpTimeout):
-            raise
-        except McpError as err:
-            return {"ok": False, "reasons": [f"export.step could not be imported: {err}"]}
-        imported = [b for b in session.measure()["bodies"] if b["name"].startswith(FINAL_PREFIX)]
-        outcome = compare([sc_body(b) for b in current], [sc_body(b) for b in imported])
-        return {"ok": outcome.ok, "reasons": outcome.reasons}
-    finally:
-        session.restore("final-compare")
+            session.restore("final-compare")
+        except Exception:
+            pass  # the first error says more than a failed restore after it
+        raise
+    session.restore("final-compare")
+    return outcome
+
+
+def _compare_with_export(bundle, session, current: List[dict], names: List[str]) -> dict:
+    try:
+        session.import_step(bundle.export_step(), names)
+    except ValueError as err:
+        return {"ok": False, "reasons": [f"body count differs from export.step: {err}"]}
+    except (McpServerExited, McpTimeout):
+        raise
+    except McpError as err:
+        return {"ok": False, "reasons": [f"export.step could not be imported: {err}"]}
+    imported = session.measure(names)["bodies"]
+    outcome = compare([sc_body(b) for b in current], [sc_body(b) for b in imported])
+    return {"ok": outcome.ok, "reasons": outcome.reasons}
