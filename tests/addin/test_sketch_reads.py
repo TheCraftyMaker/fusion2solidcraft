@@ -75,3 +75,20 @@ def test_text_parameter_without_a_numeric_value_is_skipped_and_recorded():
     data = read_parameters(design)
     assert [p["name"] for p in data["parameters"]] == ["w"]
     assert data["read_errors"] == ["TextParam value: RuntimeError"]
+
+
+def _counting_curve(reference, referenced=None):
+    reads = []
+    curve = fx.line((0, 0, 0), (1, 0, 0), reference=reference)
+    curve.__class__ = type("Counted", (type(curve),), {
+        "referencedEntity": property(lambda self: reads.append(1) or referenced)})
+    return curve, reads
+
+
+def test_referenced_entity_is_read_once_and_only_for_reference_curves():
+    plain, plain_reads = _counting_curve(False)
+    edge = fx.Obj("BRepEdge", pointOnEdge=fx.P(1, 2, 3), body=fx.Obj("BRepBody", name="B", entityToken="bt"))
+    projected, projected_reads = _counting_curve(True, edge)
+    data = valid(read_sketch(0, fx.sketch(curves=[plain, projected])))
+    assert (len(plain_reads), len(projected_reads)) == (0, 1)
+    assert data["curves"][1]["projected_from"]["kind"] == "edge"
