@@ -44,6 +44,32 @@ def profile_pick(profile, role=None):
     return _with_role(rec, role)
 
 
+_SKETCH_CURVES = ("SketchLine", "SketchArc", "SketchCircle", "SketchEllipse", "SketchEllipticalArc", "SketchFittedSpline",
+                  "SketchFixedSpline", "SketchConicCurve", "SketchText")
+
+
+def sketch_curve_pick(curve, role=None):
+    """A curve or text of a sketch, named as the sketch record names it: the timeline index of the sketch and the
+    curve id ('cN', the position in sketchCurves, texts after the curves). The point is in world coordinates."""
+    sketch = curve.parentSketch
+    curves = iterate(sketch.sketchCurves)
+    ids = ["c%d" % n for n in range(len(curves))] + ["c%d" % (len(curves) + n) for n in range(len(iterate(sketch.sketchTexts)))]
+    ordered = curves + iterate(sketch.sketchTexts)
+    cid = ids[[e.entityToken for e in ordered].index(curve.entityToken)]
+    if short_type(curve) == "SketchText":
+        box = curve.boundingBox  # SketchText.position does not read for every text
+        lo, hi = box.minPoint, box.maxPoint
+        center = lo  # the API returns a new Point3D on each read, so changing it is safe
+        center.x, center.y, center.z = (lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2
+        world = sketch.sketchToModelSpace(center)
+    else:
+        evaluator = curve.worldGeometry.evaluator
+        _, start, end = evaluator.getParameterExtents()
+        _, world = evaluator.getPointAtParameter((start + end) / 2)
+    rec = {"kind": "sketch_curve", "sketch_index": sketch.timelineObject.index, "curve_id": cid, "point": point(world)}
+    return _with_role(rec, role)
+
+
 def _with_role(rec, role):
     if role:
         rec["role"] = role
@@ -51,6 +77,7 @@ def _with_role(rec, role):
 
 
 _READERS = {"BRepFace": face_pick, "BRepEdge": edge_pick, "BRepBody": body_pick, "Profile": profile_pick}
+_READERS.update((name, sketch_curve_pick) for name in _SKETCH_CURVES)
 
 
 def read_picks(feature, fields):

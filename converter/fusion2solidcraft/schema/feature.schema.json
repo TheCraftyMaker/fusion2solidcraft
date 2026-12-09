@@ -13,7 +13,7 @@
         "type": "object",
         "required": ["kind"],
         "properties": {
-          "kind": {"type": "string", "enum": ["body", "face", "edge"]},
+          "kind": {"type": "string", "enum": ["body", "face", "edge", "sketch_curve"]},
           "role": {"type": "string"},
           "token": {"type": "string"},
           "name": {"type": "string"},
@@ -23,7 +23,10 @@
           "surface": {"type": "string"},
           "curve": {"type": "string"},
           "area_cm2": {"type": "number"},
-          "length_cm": {"type": "number"}
+          "length_cm": {"type": "number"},
+          "sketch_index": {"type": "integer"},
+          "curve_id": {"type": "string"},
+          "point": {"type": "array", "items": {"type": "number"}}
         }
       }
     }

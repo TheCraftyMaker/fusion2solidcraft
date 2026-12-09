@@ -113,3 +113,23 @@ def test_derive_writes_final_step(step):
     assert design.timeline.markerPosition == 2
     run_results(design, writer, lambda *a: True)
     assert "designs/root/results/0.json" not in writer.members
+
+
+def test_full_export_loads_without_a_test_helper(tmp_path, step):
+    from fusion2solidcraft.bundle import load_bundle
+    from lib.export import export_design
+    from lib.zipwriter import BundleWriter
+    design = fx.open_design([("Sketch1", fx.sketch()), ("Extrude1", extrude([fx.body("B")]))])
+    path = str(tmp_path / "full.fusion-bundle")
+    assert export_design(design, BundleWriter(path), lambda *a: True, "2707") is True
+    bundle = load_bundle(path)
+    assert bundle.manifest["complete"] is True
+    assert design.timeline.markerPosition == 2
+
+
+def test_export_step_is_written_with_the_marker_at_the_end(step):
+    design = fx.open_design([("Sketch1", fx.sketch())], marker=0)
+    writer = fx.FakeWriter()
+    assert export_results.export_final(design, writer, lambda *a: True) is True
+    assert writer.members["export.step"] == b"SOURCE-STEP"
+    assert design.timeline.moves == [1, 0]

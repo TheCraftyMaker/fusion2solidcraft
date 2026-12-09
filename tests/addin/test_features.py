@@ -131,3 +131,12 @@ def test_picks_read_at_marker_before_feature_and_marker_restored():
     design = fx.open_design(ents, marker=2)
     export_features(design, fx.FakeWriter(), lambda *a: True)
     assert design.timeline.moves == [0, 1, 2]
+
+
+def test_sketch_curve_pick_validates_against_the_schema():
+    from test_picks import _sketch_with_curves
+    _, arc, text = _sketch_with_curves(4)
+    rec = read_feature(9, "Split1", "SplitBody", fx.Obj("SplitBodyFeature", isSplittingToolExtended=False,
+                                                       splitBodies=fx.Coll([fx.body()]), splittingTool=arc))
+    check_schema(rec)
+    assert rec["picks"][-1]["kind"] == "sketch_curve"

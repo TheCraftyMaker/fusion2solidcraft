@@ -2,6 +2,7 @@
 import os
 import tempfile
 
+from .export_derived import step_bytes
 from .common import iterate, member, native_token, point
 from .export_timeline import marker_at_end, read_timeline
 from .rollback import RollbackGuard
@@ -94,4 +95,12 @@ def export_results(design, writer, progress):
     finally:
         if exporter is not None:
             exporter.close()
+    return True
+
+
+def export_final(design, writer, progress):
+    """Writes export.step: the final geometry of the root component and its sub-components, with the marker at the end."""
+    timeline = design.timeline
+    with marker_at_end(timeline):
+        writer.add_bytes("export.step", step_bytes(design))
     return True

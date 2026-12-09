@@ -83,6 +83,7 @@ class FakeDesign:
         self.rootComponent = Obj("Component", allOccurrences=Coll(occurrences))
         self.parentDocument = Obj("Document", name=name, dataFile=None)
         self.changes = []
+        self.exportManager = FakeExportManager()
 
     def snapshot(self):
         return (self.timeline.markerPosition, list(self.changes))

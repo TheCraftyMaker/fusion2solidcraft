@@ -70,7 +70,8 @@ def _write_design(design, writer, data, progress, app_version):
         writer.add_json(member("parameters.json"), data.parameters)
         writer.add_json(member("components.json"), data.components)
         # The hooks move the marker themselves, so they run after the read phase has put it back.
-        complete = hooks.export_features(design, writer, progress) and hooks.export_results(design, writer, progress)
+        complete = (hooks.export_features(design, writer, progress) and hooks.export_results(design, writer, progress)
+                    and hooks.export_final(design, writer, progress))
     writer.finish(complete, _manifest_fields(design, app_version))
     return complete
 

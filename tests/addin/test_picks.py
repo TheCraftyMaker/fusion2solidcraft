@@ -44,3 +44,36 @@ def test_read_picks_accepts_one_entity_a_collection_and_none():
     picks, unreadable = read_picks(feature, [("targetBody", "target"), ("toolBodies", "tools"), ("extra", "x")])
     assert [(p["name"], p["role"]) for p in picks] == [("A", "target"), ("B", "tools")]
     assert unreadable == []
+
+
+def _sketch_with_curves(timeline_index):
+    line = fx.line((0, 0, 0), (2, 0, 0))
+    arc = fx.curve("SketchArc", fx.Obj("Arc3D", center=fx.P(0), normal=fx.P(0, 0, 1), radius=1.0, startAngle=0.0,
+                                       endAngle=1.5, referenceVector=fx.P(1), startPoint=fx.P(1), endPoint=fx.P(0, 1)))
+    text = fx.Obj("SketchText", text="HI", boundingBox=fx.Obj("BoundingBox3D", minPoint=fx.P(0, 0, 0), maxPoint=fx.P(2, 4, 0)))
+    sk = fx.sketch("S", curves=[line, arc], texts=[text])
+    sk.timelineObject = fx.Obj("TimelineObject", index=timeline_index)
+    sk.sketchToModelSpace = lambda p: fx.P(p.x + 10, p.y, p.z)
+    for c in (line, arc):
+        c.parentSketch = sk
+        c.worldGeometry = fx.Obj("Line3D", evaluator=fx.Obj(
+            "CurveEvaluator3D", getParameterExtents=lambda: (True, 0.0, 4.0),
+            getPointAtParameter=lambda t: (True, fx.P(t, 5.0, 6.0))))
+    text.parentSketch = sk
+    return line, arc, text
+
+
+def test_sketch_curve_pick_uses_the_sketch_record_ids():
+    line, arc, text = _sketch_with_curves(7)
+    from lib.export_picks import sketch_curve_pick
+    assert sketch_curve_pick(arc, "tool") == {"kind": "sketch_curve", "sketch_index": 7, "curve_id": "c1",
+                                              "point": [2.0, 5.0, 6.0], "role": "tool"}
+    assert sketch_curve_pick(line)["curve_id"] == "c0"
+    rec = sketch_curve_pick(text)
+    assert (rec["curve_id"], rec["point"]) == ("c2", [11, 2, 0])
+
+
+def test_read_picks_gives_sketch_curves_a_record():
+    line, arc, text = _sketch_with_curves(3)
+    picks, unreadable = read_picks(fx.Obj("SplitBodyFeature", splittingTool=arc), [("splittingTool", "tool")])
+    assert picks[0]["kind"] == "sketch_curve" and unreadable == []

@@ -11,3 +11,7 @@ def export_features(design, writer, progress):
 
 def export_results(design, writer, progress):
     return _results.export_results(design, writer, progress)
+
+
+def export_final(design, writer, progress):
+    return _results.export_final(design, writer, progress)
