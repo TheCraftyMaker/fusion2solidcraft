@@ -1,0 +1,43 @@
+"""Each fixture bundle is made by a script in tests/fixtures/scripts, run in Fusion through tests/fixtures/export_all.py."""
+from pathlib import Path
+
+import pytest
+
+from fusion2solidcraft.bundle import BundleRefused, load_bundle
+
+BUNDLES = Path(__file__).resolve().parents[1] / "fixtures" / "bundles"
+
+HEALTHY = [
+    "sketch", "extrude", "split_body", "remove", "combine", "fillet", "shell", "delete_face", "move",
+    "offset_faces", "emboss", "copy_paste_body", "components", "construction_plane",
+]
+
+
+@pytest.mark.skip(reason="Fusion refuses a Derive from a design that was never saved, and the fixtures never save a design")
+def test_derive_fixture_loads():
+    assert (BUNDLES / "derive.fusion-bundle").is_file()
+
+
+@pytest.mark.parametrize("name", HEALTHY)
+def test_fixture_loads(name):
+    path = BUNDLES / (name + ".fusion-bundle")
+    assert path.is_file(), "run tests/fixtures/export_all.py in Fusion to make %s" % path.name
+    bundle = load_bundle(str(path))
+    assert bundle.timeline, "the %s design has no timeline items" % name
+    assert any(p["kind"] == "user" for p in bundle.parameters()), "the %s design has no user parameter" % name
+    assert bundle.export_step()
+
+
+def test_every_bundle_on_disk_is_listed():
+    on_disk = {p.name[: -len(".fusion-bundle")] for p in BUNDLES.glob("*.fusion-bundle")}
+    assert on_disk == set(HEALTHY) | {"broken"}
+
+
+def test_broken_is_refused_as_unhealthy():
+    path = BUNDLES / "broken.fusion-bundle"
+    assert path.is_file(), "run tests/fixtures/export_all.py in Fusion to make %s" % path.name
+    with pytest.raises(BundleRefused) as err:
+        load_bundle(str(path))
+    assert err.value.code == "fusion/bundle.unhealthy"
+    assert {i.name: i.health for i in err.value.items} == {"Extrude1": "warning", "Fillet1": "error"}
+    assert all(i.name in err.value.message for i in err.value.items)
