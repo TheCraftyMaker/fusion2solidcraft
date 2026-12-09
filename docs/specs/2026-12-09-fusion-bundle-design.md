@@ -235,6 +235,7 @@ The first item of the police station "Body" design is "Derived from Chassis v26"
   source design's history.
 - `DeriveFeature.bodies` is empty in the API, so the add-in identifies a derived body by its component and name.
 - The converter imports each derived body at the transform that Fusion gives, and records `fusion/derive.base-body`.
+  The API gives no transform for a Derive feature. The add-in then writes null, and the converter uses the identity.
 
 Copy/Paste Body maps to `solid.move` with a copy of the source body.
 
