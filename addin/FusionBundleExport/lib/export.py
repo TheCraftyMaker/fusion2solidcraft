@@ -1,5 +1,6 @@
 """Writes the timeline, sketches, parameters and components of a design, then calls the hooks of the later steps."""
 import datetime
+import os
 from collections import namedtuple
 
 from . import hooks
@@ -27,13 +28,15 @@ def check_health(design):
 DesignData = namedtuple("DesignData", ["items", "sketches", "parameters", "components", "complete"])
 
 
-def read_design(design, progress):
-    """Reads everything in one pass with the marker at the end. Raises UnhealthyDesign before the first progress call."""
+def read_design(design, progress, allow_broken=False):
+    """Reads everything in one pass with the marker at the end. Raises UnhealthyDesign before the first progress call.
+
+    allow_broken skips that gate. The items keep their health in timeline.json, so the converter still refuses them."""
     timeline = design.timeline
     with marker_at_end(timeline):
         items = read_timeline(design)
         broken = broken_items(items)
-        if broken:
+        if broken and not allow_broken:
             raise UnhealthyDesign(broken_message(broken))
         sketches = {}
         for item in items:
@@ -82,8 +85,10 @@ def export_design(design, writer, progress, app_version=""):
 
 
 def export_file(design, path, progress, app_version=""):
-    """Reads the design first, so a refused export creates no file. Raises UnhealthyDesign and writes nothing."""
-    data = read_design(design, progress)
+    """Reads the design first, so a refused export creates no file. Raises UnhealthyDesign and writes nothing.
+
+    The environment variable F2S_ALLOW_BROKEN=1 turns the health gate off. Only the fixture scripts set it."""
+    data = read_design(design, progress, os.environ.get("F2S_ALLOW_BROKEN") == "1")
     writer = BundleWriter(path)
     try:
         return _write_design(design, writer, data, progress, app_version)

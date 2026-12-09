@@ -4,13 +4,43 @@ import itertools
 _tokens = itertools.count(1)
 
 
+class Raises:
+    """An attribute value that raises RuntimeError when it is read, as Fusion does for a property it cannot give."""
+
+    def __init__(self, message="2 : InternalValidationError : fusionText"):
+        self.message = message
+
+    def read(self, _obj):
+        raise RuntimeError(self.message)
+
+
+class Sequence:
+    """A read-only sequence with no count or item, like a SketchCurveVector."""
+
+    def __init__(self, items=()):
+        self._items = list(items)
+
+    def __iter__(self):
+        return iter(self._items)
+
+    def __len__(self):
+        return len(self._items)
+
+
 class Obj:
-    """An object with an objectType, an entityToken and any attributes given as keyword arguments."""
+    """An object with an objectType, an entityToken and any attributes given as keyword arguments.
+
+    An attribute given as Raises() raises when it is read."""
 
     def __init__(self, object_type, **attrs):
         self.objectType = "adsk::fusion::" + object_type
         self.entityToken = attrs.pop("entityToken", "tok%d" % next(_tokens))
+        raising = {k: v for k, v in attrs.items() if isinstance(v, Raises)}
+        for k in raising:
+            del attrs[k]
         self.__dict__.update(attrs)
+        if raising:
+            self.__class__ = type("Obj", (Obj,), {k: property(v.read) for k, v in raising.items()})
 
 
 class Coll:
@@ -46,7 +76,7 @@ def timeline_item(name, entity=None, state=0, message="", suppressed=False, grou
                isSuppressed=suppressed, parentGroup=group)
 
 
-def sketch(name="Sketch1", curves=(), texts=(), points=(), constraints=(), dimensions=()):
+def sketch(name="Sketch1", curves=(), texts=(), points=(), constraints=(), dimensions=(), plane=None):
     """Sketch points are the end and center points of the curves, the origin and the given free points."""
     origin = Obj("SketchPoint", geometry=P(0, 0, 0))
     all_points = [origin]
@@ -57,12 +87,16 @@ def sketch(name="Sketch1", curves=(), texts=(), points=(), constraints=(), dimen
     all_points.extend(points)
     return Obj("Sketch", name=name, sketchCurves=Coll(curves), sketchTexts=Coll(texts),
                sketchPoints=Coll(all_points), originPoint=origin, geometricConstraints=Coll(constraints),
-               sketchDimensions=Coll(dimensions), referencePlane=Obj("ConstructionPlane", name="XY"),
+               sketchDimensions=Coll(dimensions), referencePlane=plane if plane is not None else Obj("ConstructionPlane", name="XY"),
                transform=Matrix(1.0, 2.0, 3.0))
 
 
-def curve(kind, geometry, construction=False, reference=False, referenced=None):
+def curve(kind, geometry, construction=False, reference=False, referenced=None, ends=None):
+    """ends gives the sketch points of a curve whose geometry has no start and end point (an elliptical arc)."""
     c = Obj(kind, geometry=geometry, isConstruction=construction, isReference=reference, referencedEntity=referenced)
+    if ends is not None:
+        c.startSketchPoint = Obj("SketchPoint", geometry=ends[0])
+        c.endSketchPoint = Obj("SketchPoint", geometry=ends[1])
     for attr, source in (("startSketchPoint", "startPoint"), ("endSketchPoint", "endPoint"),
                          ("centerSketchPoint", "center")):
         if hasattr(geometry, source):
