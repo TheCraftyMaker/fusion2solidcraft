@@ -1,0 +1,2 @@
+The design has timeline items with errors or warnings. Repair them in Fusion, then export the design again.
+  187  Extrude42  error  Profile sketch is missing

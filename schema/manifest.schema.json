@@ -1,0 +1,43 @@
+{
+  "$comment": "manifest.json. Only type, required, properties, items and enum are checked by the reader.",
+  "type": "object",
+  "required": ["format", "complete", "units", "root_design_id", "fusion_version", "addin_version", "exported_at",
+               "design", "members"],
+  "properties": {
+    "format": {"type": "string", "enum": ["fusion-bundle/1"]},
+    "complete": {"type": "boolean"},
+    "units": {
+      "type": "object",
+      "required": ["length", "angle"],
+      "properties": {
+        "length": {"type": "string", "enum": ["cm"]},
+        "angle": {"type": "string", "enum": ["rad"]}
+      }
+    },
+    "root_design_id": {"type": "string"},
+    "fusion_version": {"type": "string"},
+    "addin_version": {"type": "string"},
+    "exported_at": {"type": "string"},
+    "design": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string"},
+        "lineage_urn": {"type": ["string", "null"]},
+        "version": {"type": ["integer", "null"]}
+      }
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256", "size"],
+        "properties": {
+          "path": {"type": "string"},
+          "sha256": {"type": "string"},
+          "size": {"type": "integer"}
+        }
+      }
+    }
+  }
+}

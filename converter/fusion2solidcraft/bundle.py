@@ -1,0 +1,208 @@
+"""Reads a fusion-bundle/1 file in memory and refuses a bundle that the converter must not use."""
+import hashlib
+import json
+import zipfile
+from collections import namedtuple
+from pathlib import Path
+
+FORMAT = "fusion-bundle/1"
+MAX_MEMBER = 32 * 1024 * 1024
+MAX_EXPANDED = 256 * 1024 * 1024
+MAX_MEMBERS = 4096
+SCHEMA_DIR = Path(__file__).resolve().parents[2] / "schema"
+
+BrokenItem = namedtuple("BrokenItem", ["index", "name", "health", "message"])
+TimelineItem = namedtuple("TimelineItem", ["index", "name", "type", "health", "health_message", "suppressed", "group"])
+
+_HEADER = "The design has timeline items with errors or warnings. Repair them in Fusion, then export the design again."
+_NO_MESSAGE = "(no message from Fusion)"
+
+
+class BundleRefused(Exception):
+    def __init__(self, code, message, items=None):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.items = items or []
+
+
+def broken_message(items):
+    lines = [_HEADER]
+    for item in items:
+        lines.append("  %d  %s  %s  %s" % (item.index, item.name, item.health, item.message or _NO_MESSAGE))
+    return "\n".join(lines)
+
+
+def _broken_items(timeline):
+    return [BrokenItem(t.index, t.name, t.health, t.health_message) for t in timeline if t.health in ("error", "warning")]
+
+
+_TYPES = {
+    "object": lambda v: isinstance(v, dict),
+    "array": lambda v: isinstance(v, list),
+    "string": lambda v: isinstance(v, str),
+    "boolean": lambda v: isinstance(v, bool),
+    "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+    "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
+    "null": lambda v: v is None,
+}
+
+
+def validate(value, schema, path="$"):
+    """Check value against the schema subset in schema/: type, enum, required, properties, items.
+
+    Returns a list of error strings, empty when the value is valid."""
+    errors = []
+    wanted = schema.get("type")
+    if wanted is not None:
+        names = wanted if isinstance(wanted, list) else [wanted]
+        if not any(_TYPES[n](value) for n in names):
+            return ["%s: expected %s" % (path, " or ".join(names))]
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append("%s: %r is not one of %s" % (path, value, schema["enum"]))
+    if isinstance(value, dict):
+        for key in schema.get("required", []):
+            if key not in value:
+                errors.append("%s: missing %s" % (path, key))
+        for key, sub in schema.get("properties", {}).items():
+            if key in value:
+                errors.extend(validate(value[key], sub, "%s.%s" % (path, key)))
+    if isinstance(value, list) and "items" in schema:
+        for n, element in enumerate(value):
+            errors.extend(validate(element, schema["items"], "%s[%d]" % (path, n)))
+    return errors
+
+
+def _schema_for(member):
+    parts = member.split("/")
+    if member == "manifest.json":
+        return "manifest"
+    if len(parts) == 3 and parts[0] == "designs":
+        return {"timeline.json": "timeline", "parameters.json": "parameters", "components.json": "components"}.get(parts[2])
+    if len(parts) == 4 and parts[0] == "designs" and parts[3].endswith(".json"):
+        return {"features": "feature", "sketches": "sketch", "results": "result"}.get(parts[2])
+    return None
+
+
+def _load_schema(name):
+    return json.loads((SCHEMA_DIR / ("%s.schema.json" % name)).read_text(encoding="utf-8"))
+
+
+class Bundle:
+    def __init__(self, manifest, members):
+        self.manifest = manifest
+        self.design_id = manifest["root_design_id"]
+        self._members = members
+        timeline = self._json("designs/%s/timeline.json" % self.design_id)
+        self.timeline = [TimelineItem(**{f: i[f] for f in TimelineItem._fields}) for i in timeline["items"]]
+
+    def _json(self, member):
+        return json.loads(self._members[member])
+
+    def _design_json(self, rel, what):
+        member = "designs/%s/%s" % (self.design_id, rel)
+        if member not in self._members:
+            raise KeyError("bundle has no %s" % what)
+        return self._json(member)
+
+    def feature(self, index):
+        return self._design_json("features/%d.json" % index, "feature %d" % index)
+
+    def sketch(self, index):
+        return self._design_json("sketches/%d.json" % index, "sketch %d" % index)
+
+    def parameters(self):
+        return self._design_json("parameters.json", "parameters")["parameters"]
+
+    def components(self):
+        return self._design_json("components.json", "components")
+
+    def result(self, index):
+        member = "designs/%s/results/%d.json" % (self.design_id, index)
+        return self._json(member) if member in self._members else None
+
+    def result_step(self, index):
+        return self._members.get("designs/%s/results/%d.step" % (self.design_id, index))
+
+    def export_step(self):
+        return self._members["export.step"]
+
+    def derived_step(self, design_id):
+        member = "derived/%s/final.step" % design_id
+        if member not in self._members:
+            raise KeyError("bundle has no derived design %s" % design_id)
+        return self._members[member]
+
+
+def _read_members(path):
+    try:
+        z = zipfile.ZipFile(path)
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise BundleRefused("bundle.invalid", "Cannot read the bundle as a ZIP file: %s" % exc)
+    with z:
+        infos = z.infolist()
+        if len(infos) > MAX_MEMBERS:
+            raise BundleRefused("bundle.limit", "The bundle has more than %d members." % MAX_MEMBERS)
+        if any(i.file_size > MAX_MEMBER for i in infos):
+            raise BundleRefused("bundle.limit", "The bundle has a member over %d MiB." % (MAX_MEMBER >> 20))
+        if sum(i.file_size for i in infos) > MAX_EXPANDED:
+            raise BundleRefused("bundle.limit", "The bundle expands to more than %d MiB." % (MAX_EXPANDED >> 20))
+        members = {}
+        expanded = 0
+        for info in infos:
+            with z.open(info) as f:
+                data = f.read(MAX_MEMBER + 1)
+            expanded += len(data)
+            if len(data) > MAX_MEMBER or expanded > MAX_EXPANDED:
+                raise BundleRefused("bundle.limit", "A bundle member is larger than its header says.")
+            members[info.filename] = data
+    return members
+
+
+def load_bundle(path):
+    members = _read_members(path)
+    if "manifest.json" not in members:
+        raise BundleRefused("bundle.invalid", "The bundle has no manifest.json.")
+    try:
+        manifest = json.loads(members.pop("manifest.json"))
+    except ValueError as exc:
+        raise BundleRefused("bundle.invalid", "manifest.json is not valid JSON: %s" % exc)
+    if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
+        found = manifest.get("format") if isinstance(manifest, dict) else None
+        raise BundleRefused("bundle.format", "Unsupported bundle format %r. This converter reads %s." % (found, FORMAT))
+    if manifest.get("complete") is False:
+        raise BundleRefused(
+            "fusion/bundle.incomplete",
+            "The export was stopped before it finished. Export the design again and let it complete.",
+        )
+    _check(manifest, "manifest.json")
+    _check_listed_members(manifest, members)
+    for member, data in members.items():
+        schema = _schema_for(member)
+        if schema is not None:
+            try:
+                _check(json.loads(data), member, schema)
+            except ValueError as exc:
+                raise BundleRefused("bundle.invalid", "%s is not valid JSON: %s" % (member, exc))
+    bundle = Bundle(manifest, members)
+    broken = _broken_items(bundle.timeline)
+    if broken:
+        raise BundleRefused("fusion/bundle.unhealthy", broken_message(broken), broken)
+    return bundle
+
+
+def _check(value, member, schema=None):
+    errors = validate(value, _load_schema(schema or _schema_for(member)))
+    if errors:
+        raise BundleRefused("bundle.invalid", "%s does not match its schema: %s" % (member, "; ".join(errors[:5])))
+
+
+def _check_listed_members(manifest, members):
+    listed = {m["path"]: m for m in manifest["members"]}
+    for name in sorted(set(members) - set(listed)):
+        raise BundleRefused("bundle.invalid", "The member %s is not in the manifest." % name)
+    for name, entry in listed.items():
+        if name not in members:
+            raise BundleRefused("bundle.invalid", "The member %s is in the manifest but not in the bundle." % name)
+        if hashlib.sha256(members[name]).hexdigest() != entry["sha256"]:
+            raise BundleRefused("bundle.invalid", "The SHA-256 of %s does not match the manifest." % name)

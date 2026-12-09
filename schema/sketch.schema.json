@@ -1,0 +1,61 @@
+{
+  "$comment": "designs/<design-id>/sketches/<index>.json. Lengths in cm, angles in rad, sketch space.",
+  "type": "object",
+  "required": ["index", "name", "plane", "transform", "curves", "points", "constraints", "dimensions"],
+  "properties": {
+    "index": {"type": "integer"},
+    "name": {"type": "string"},
+    "plane": {"type": "object"},
+    "transform": {"type": "array", "items": {"type": "number"}},
+    "curves": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "construction", "reference", "geometry"],
+        "properties": {
+          "id": {"type": "string"},
+          "type": {"type": "string"},
+          "construction": {"type": "boolean"},
+          "reference": {"type": "boolean"},
+          "geometry": {"type": "object"},
+          "projected_from": {"type": ["object", "null"]}
+        }
+      }
+    },
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "geometry"],
+        "properties": {
+          "id": {"type": "string"},
+          "geometry": {"type": "array", "items": {"type": "number"}}
+        }
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "entities"],
+        "properties": {
+          "type": {"type": "string"},
+          "entities": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "dimensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "entities", "expression"],
+        "properties": {
+          "type": {"type": "string"},
+          "entities": {"type": "array", "items": {"type": "string"}},
+          "expression": {"type": "string"},
+          "value": {"type": "number"}
+        }
+      }
+    }
+  }
+}
