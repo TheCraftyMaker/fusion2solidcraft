@@ -20,6 +20,9 @@ package-dir = {"" = "converter"}
 [tool.setuptools.packages.find]
 where = ["converter"]
 
+[tool.setuptools.package-data]
+fusion2solidcraft = ["schema/*.json"]
+
 [tool.pytest.ini_options]
 pythonpath = ["converter", "addin/FusionBundleExport"]
 testpaths = ["tests"]

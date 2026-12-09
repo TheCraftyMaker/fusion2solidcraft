@@ -66,3 +66,11 @@ def test_abort_removes_temp_file(tmp_path):
     writer.abort()
     assert not final.exists()
     assert list(tmp_path.iterdir()) == []
+
+
+def test_finish_failure_leaves_no_files(tmp_path):
+    writer = BundleWriter(str(tmp_path / "out.fusion-bundle"))
+    writer.add_bytes("a.bin", b"1")
+    with pytest.raises(TypeError):
+        writer.finish(True, dict(FIELDS, bad=object()))
+    assert list(tmp_path.iterdir()) == []

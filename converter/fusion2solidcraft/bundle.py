@@ -3,13 +3,12 @@ import hashlib
 import json
 import zipfile
 from collections import namedtuple
-from pathlib import Path
+from importlib import resources
 
 FORMAT = "fusion-bundle/1"
 MAX_MEMBER = 32 * 1024 * 1024
 MAX_EXPANDED = 256 * 1024 * 1024
 MAX_MEMBERS = 4096
-SCHEMA_DIR = Path(__file__).resolve().parents[2] / "schema"
 
 BrokenItem = namedtuple("BrokenItem", ["index", "name", "health", "message"])
 TimelineItem = namedtuple("TimelineItem", ["index", "name", "type", "health", "health_message", "suppressed", "group"])
@@ -85,7 +84,7 @@ def _schema_for(member):
 
 
 def _load_schema(name):
-    return json.loads((SCHEMA_DIR / ("%s.schema.json" % name)).read_text(encoding="utf-8"))
+    return json.loads(resources.files(__package__).joinpath("schema", "%s.schema.json" % name).read_text(encoding="utf-8"))
 
 
 class Bundle:
@@ -184,6 +183,10 @@ def load_bundle(path):
                 _check(json.loads(data), member, schema)
             except ValueError as exc:
                 raise BundleRefused("bundle.invalid", "%s is not valid JSON: %s" % (member, exc))
+    design_id = manifest["root_design_id"]
+    for required in ("designs/%s/timeline.json" % design_id, "export.step"):
+        if required not in members:
+            raise BundleRefused("bundle.invalid", "The bundle has no %s." % required)
     bundle = Bundle(manifest, members)
     broken = _broken_items(bundle.timeline)
     if broken:

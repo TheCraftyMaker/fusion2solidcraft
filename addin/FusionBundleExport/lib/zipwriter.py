@@ -20,20 +20,28 @@ class BundleWriter:
 
     def add_bytes(self, member, data):
         self._check_name(member)
-        self._zip.writestr(member, data)
+        try:
+            self._zip.writestr(member, data)
+        except BaseException:
+            self.abort()
+            raise
         self._members[member] = {"path": member, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
 
     def finish(self, complete, manifest_fields):
-        manifest = dict(manifest_fields)
-        manifest.update(
-            format=FORMAT,
-            complete=bool(complete),
-            units={"length": "cm", "angle": "rad"},
-            members=list(self._members.values()),
-        )
-        self._zip.writestr(MANIFEST, json.dumps(manifest, indent=2).encode("utf-8"))
-        self._zip.close()
-        os.replace(self._tmp, self._path)
+        try:
+            manifest = dict(manifest_fields)
+            manifest.update(
+                format=FORMAT,
+                complete=bool(complete),
+                units={"length": "cm", "angle": "rad"},
+                members=list(self._members.values()),
+            )
+            self._zip.writestr(MANIFEST, json.dumps(manifest, indent=2).encode("utf-8"))
+            self._zip.close()
+            os.replace(self._tmp, self._path)
+        except BaseException:
+            self.abort()
+            raise
         return self._path
 
     def abort(self):

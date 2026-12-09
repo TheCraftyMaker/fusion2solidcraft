@@ -176,3 +176,32 @@ def test_load_refuses_file_that_is_not_a_zip(tmp_path):
     with pytest.raises(BundleRefused) as err:
         load_bundle(str(path))
     assert err.value.code == "bundle.invalid"
+
+
+def test_every_schema_loads_through_the_package_resources():
+    from importlib import resources
+
+    from fusion2solidcraft import bundle
+
+    names = ["manifest", "timeline", "feature", "sketch", "parameters", "components", "result"]
+    for name in names:
+        assert resources.files("fusion2solidcraft").joinpath("schema", name + ".schema.json").is_file()
+        assert bundle._load_schema(name)["type"] == "object"
+
+
+def test_load_refuses_missing_timeline(tmp_path):
+    members = good_members()
+    del members["designs/d1/timeline.json"]
+    with pytest.raises(BundleRefused) as err:
+        load_bundle(write_bundle(tmp_path / "a.fusion-bundle", members))
+    assert err.value.code == "bundle.invalid"
+    assert "timeline.json" in err.value.message
+
+
+def test_load_refuses_missing_export_step(tmp_path):
+    members = good_members()
+    del members["export.step"]
+    with pytest.raises(BundleRefused) as err:
+        load_bundle(write_bundle(tmp_path / "a.fusion-bundle", members))
+    assert err.value.code == "bundle.invalid"
+    assert "export.step" in err.value.message
