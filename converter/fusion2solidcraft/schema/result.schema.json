@@ -1,0 +1,25 @@
+{
+  "$comment": "designs/<design-id>/results/<index>.json. token is the native body token. bbox_cm is [minx, miny, minz, maxx, maxy, maxz].",
+  "type": "object",
+  "required": ["index", "bodies"],
+  "properties": {
+    "index": {"type": "integer"},
+    "bodies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["token", "name", "component", "faces", "edges", "volume_cm3", "area_cm2", "bbox_cm"],
+        "properties": {
+          "token": {"type": "string"},
+          "name": {"type": "string"},
+          "component": {"type": "string"},
+          "faces": {"type": "integer"},
+          "edges": {"type": "integer"},
+          "volume_cm3": {"type": "number"},
+          "area_cm2": {"type": "number"},
+          "bbox_cm": {"type": "array", "items": {"type": "number"}}
+        }
+      }
+    }
+  }
+}

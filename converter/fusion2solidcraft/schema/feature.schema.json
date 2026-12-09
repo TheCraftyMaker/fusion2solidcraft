@@ -1,0 +1,31 @@
+{
+  "$comment": "designs/<design-id>/features/<index>.json. properties holds the Fusion API properties of the feature type and stays open.",
+  "type": "object",
+  "required": ["index", "name", "type", "properties", "picks"],
+  "properties": {
+    "index": {"type": "integer"},
+    "name": {"type": "string"},
+    "type": {"type": "string"},
+    "properties": {"type": "object"},
+    "picks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["body", "face", "edge"]},
+          "role": {"type": "string"},
+          "token": {"type": "string"},
+          "name": {"type": "string"},
+          "component": {"type": "string"},
+          "body_token": {"type": "string"},
+          "point_cm": {"type": "array", "items": {"type": "number"}},
+          "surface": {"type": "string"},
+          "curve": {"type": "string"},
+          "area_cm2": {"type": "number"},
+          "length_cm": {"type": "number"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "$comment": "designs/<design-id>/timeline.json. health is the state the add-in read for the item.",
+  "type": "object",
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["index", "name", "type", "health", "health_message", "suppressed", "group"],
+        "properties": {
+          "index": {"type": "integer"},
+          "name": {"type": "string"},
+          "type": {"type": "string"},
+          "health": {"type": "string", "enum": ["ok", "warning", "error"]},
+          "health_message": {"type": "string"},
+          "suppressed": {"type": "boolean"},
+          "group": {"type": ["string", "null"]}
+        }
+      }
+    }
+  }
+}

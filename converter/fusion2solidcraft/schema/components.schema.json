@@ -1,0 +1,28 @@
+{
+  "$comment": "designs/<design-id>/components.json. transform is a 16 number matrix, row major, translation in cm.",
+  "type": "object",
+  "required": ["components", "occurrences"],
+  "properties": {
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}}
+      }
+    },
+    "occurrences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "component", "transform"],
+        "properties": {
+          "name": {"type": "string"},
+          "component": {"type": "string"},
+          "parent": {"type": ["string", "null"]},
+          "transform": {"type": "array", "items": {"type": "number"}}
+        }
+      }
+    }
+  }
+}
