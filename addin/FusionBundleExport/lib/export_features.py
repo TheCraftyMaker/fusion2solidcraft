@@ -64,6 +64,14 @@ def _extent(definition):
     return rec
 
 
+def _start_extent(definition):
+    rec = {"type": short_type(definition)}
+    offset = getattr(definition, "offset", None)
+    if offset is not None:
+        rec["offset"] = _expr(offset)
+    return rec
+
+
 def _extrude(r, f):
     two = bool(r.get(f, "hasTwoExtents"))
     props = {
@@ -74,7 +82,7 @@ def _extrude(r, f):
         "extent_two": r.get(f, "extentTwo", _extent) if two else None,
         "taper_angle_one": r.get(f, "taperAngleOne", _expr) if two else r.get(f, "taperAngle", _expr),
         "taper_angle_two": r.get(f, "taperAngleTwo", _expr) if two else None,
-        "start_extent": r.get(f, "startExtent", lambda s: {"type": short_type(s)}),
+        "start_extent": r.get(f, "startExtent", _start_extent),
         "is_solid": r.get(f, "isSolid", bool),
         "is_thin_extrude": r.get(f, "isThinExtrude", bool),
     }

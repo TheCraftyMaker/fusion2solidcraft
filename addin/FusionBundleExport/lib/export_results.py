@@ -44,6 +44,7 @@ class ScratchStepExporter:
         self._open()
         root = self._design.rootComponent
         added = [root.bRepBodies.add(c) for c in copies]
+        self._scratch.activate()
         try:
             with tempfile.TemporaryDirectory() as folder:
                 path = os.path.join(folder, "result.step")
@@ -53,19 +54,55 @@ class ScratchStepExporter:
                 with open(path, "rb") as fh:
                     return fh.read()
         finally:
-            for b in added:
-                b.deleteMe()
+            try:
+                for b in added:
+                    b.deleteMe()
+            finally:
+                # The marker moves on the origin design, which must be the active document again.
+                self._origin.activate()
 
     def close(self):
+        """Closes the scratch document without saving and re-activates the origin. Both calls run, and the first error
+        is raised after them."""
+        errors = []
         if self._scratch is not None:
-            self._scratch.close(False)
-            self._scratch = None
-            if self._origin is not None:
+            scratch, self._scratch = self._scratch, None
+            try:
+                scratch.close(False)
+            except Exception as exc:
+                errors.append(exc)
+        if self._origin is not None:
+            try:
                 self._origin.activate()
+            except Exception as exc:
+                errors.append(exc)
+        if errors:
+            raise errors[0]
 
 
 def new_step_exporter():
     return ScratchStepExporter()
+
+
+def _write_results(design, writer, progress, items, held, holder):
+    timeline = design.timeline
+    with RollbackGuard(timeline) as guard:
+        for item in items:
+            i = item["index"]
+            if item["type"] in ("Sketch", "Unknown"):
+                continue
+            if not progress(i, len(items), "results: " + item["name"]):
+                return False
+            guard.roll_after(i)
+            entity = timeline.item(i).entity or held[i]
+            bodies = iterate(getattr(entity, "bodies", None))
+            if not bodies:
+                continue
+            writer.add_json(member("results/%d.json" % i), {"index": i, "bodies": [body_record(b) for b in bodies]})
+            if not holder:
+                holder.append(new_step_exporter())
+            writer.add_bytes(member("results/%d.step" % i), holder[0].export(bodies))
+    return True
 
 
 def export_results(design, writer, progress):
@@ -74,28 +111,19 @@ def export_results(design, writer, progress):
     with marker_at_end(timeline):
         items = read_timeline(design)
         held = [timeline.item(i).entity for i in range(timeline.count)]
-    exporter = None
+    holder = []
     try:
-        with RollbackGuard(timeline) as guard:
-            for item in items:
-                i = item["index"]
-                if item["type"] in ("Sketch", "Unknown"):
-                    continue
-                if not progress(i, len(items), "results: " + item["name"]):
-                    return False
-                guard.roll_after(i)
-                entity = timeline.item(i).entity or held[i]
-                bodies = iterate(getattr(entity, "bodies", None))
-                if not bodies:
-                    continue
-                writer.add_json(member("results/%d.json" % i), {"index": i, "bodies": [body_record(b) for b in bodies]})
-                if exporter is None:
-                    exporter = new_step_exporter()
-                writer.add_bytes(member("results/%d.step" % i), exporter.export(bodies))
-    finally:
-        if exporter is not None:
-            exporter.close()
-    return True
+        done = _write_results(design, writer, progress, items, held, holder)
+    except BaseException:
+        if holder:
+            try:
+                holder[0].close()
+            except Exception:
+                pass  # the error that stopped the export is the one to report
+        raise
+    if holder:
+        holder[0].close()
+    return done
 
 
 def export_final(design, writer, progress):

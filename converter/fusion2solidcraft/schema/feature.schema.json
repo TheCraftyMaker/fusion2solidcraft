@@ -1,34 +1,307 @@
 {
-  "$comment": "designs/<design-id>/features/<index>.json. properties holds the Fusion API properties of the feature type and stays open.",
+  "$comment": "designs/<design-id>/features/<index>.json. properties holds the Fusion API properties of the feature type and stays open. The properties of an Extrude are pinned by extrude_properties. Other types stay open.",
   "type": "object",
-  "required": ["index", "name", "type", "properties", "picks"],
+  "required": [
+    "index",
+    "name",
+    "type",
+    "properties",
+    "picks"
+  ],
   "properties": {
-    "index": {"type": "integer"},
-    "name": {"type": "string"},
-    "type": {"type": "string"},
-    "properties": {"type": "object"},
+    "index": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "properties": {
+      "type": "object"
+    },
     "picks": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["kind"],
+        "required": [
+          "kind"
+        ],
         "properties": {
-          "kind": {"type": "string", "enum": ["body", "face", "edge", "sketch_curve"]},
-          "role": {"type": "string"},
-          "token": {"type": "string"},
-          "name": {"type": "string"},
-          "component": {"type": "string"},
-          "body_token": {"type": "string"},
-          "point_cm": {"type": "array", "items": {"type": "number"}},
-          "surface": {"type": "string"},
-          "curve": {"type": "string"},
-          "area_cm2": {"type": "number"},
-          "length_cm": {"type": "number"},
-          "sketch_index": {"type": "integer"},
-          "curve_id": {"type": "string"},
-          "point": {"type": "array", "items": {"type": "number"}}
+          "kind": {
+            "type": "string",
+            "enum": [
+              "body",
+              "face",
+              "edge",
+              "sketch_curve",
+              "profile"
+            ]
+          },
+          "role": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          },
+          "body_token": {
+            "type": "string"
+          },
+          "point_cm": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "surface": {
+            "type": "string"
+          },
+          "curve": {
+            "type": "string"
+          },
+          "area_cm2": {
+            "type": "number"
+          },
+          "length_cm": {
+            "type": "number"
+          },
+          "sketch_index": {
+            "type": "integer"
+          },
+          "curve_id": {
+            "type": "string"
+          },
+          "point": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
         }
       }
     }
-  }
+  },
+  "definitions": {
+    "expression": {
+      "type": "object",
+      "required": [
+        "expression",
+        "value"
+      ],
+      "properties": {
+        "expression": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        }
+      }
+    },
+    "extent": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "distance": {
+          "$ref": "#/definitions/expression"
+        },
+        "isFullLength": {
+          "type": "boolean"
+        },
+        "isPositiveDirection": {
+          "type": "boolean"
+        }
+      }
+    },
+    "extrude_properties": {
+      "$comment": "The properties of an Extrude feature, as export_features.py writes them. null where a read failed (see read_errors). No key is required, so a record without these keys still loads; a key that is present must match.",
+      "type": "object",
+      "properties": {
+        "operation": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "Join",
+                "Cut",
+                "Intersect",
+                "NewBody",
+                "NewComponent"
+              ]
+            }
+          ]
+        },
+        "extent_type": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "OneSide",
+                "TwoSides",
+                "Symmetric"
+              ]
+            }
+          ]
+        },
+        "has_two_extents": {
+          "type": "boolean"
+        },
+        "extent_one": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/extent"
+            }
+          ]
+        },
+        "extent_two": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/extent"
+            }
+          ]
+        },
+        "taper_angle_one": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/expression"
+            }
+          ]
+        },
+        "taper_angle_two": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/expression"
+            }
+          ]
+        },
+        "start_extent": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "offset": {
+                  "$ref": "#/definitions/expression"
+                }
+              }
+            }
+          ]
+        },
+        "is_solid": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "is_thin_extrude": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "thin_wall_thickness_one": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/expression"
+            }
+          ]
+        },
+        "thin_wall_thickness_two": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/expression"
+            }
+          ]
+        },
+        "read_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unreadable_picks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "anyOf": [
+    {
+      "properties": {
+        "type": {
+          "not": {
+            "enum": [
+              "Extrude"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "Extrude"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/extrude_properties"
+        }
+      }
+    }
+  ]
 }

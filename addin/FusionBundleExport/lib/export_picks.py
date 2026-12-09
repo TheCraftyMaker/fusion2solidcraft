@@ -38,9 +38,12 @@ def body_pick(body, role=None):
 
 
 def profile_pick(profile, role=None):
-    """A sketch profile has no face point. The centroid and area of the profile stand in for it."""
+    """A sketch profile: the timeline index of its sketch, a world point inside the region and the area. The centroid
+    that Fusion gives is in sketch space, so it goes through the sketch transform."""
+    sketch = profile.parentSketch
     props = profile.areaProperties()
-    rec = {"kind": "face", "point_cm": point(props.centroid), "surface": "Plane", "area_cm2": props.area, "profile": True}
+    rec = {"kind": "profile", "sketch_index": sketch.timelineObject.index,
+           "point_cm": point(sketch.sketchToModelSpace(props.centroid)), "area_cm2": props.area}
     return _with_role(rec, role)
 
 
@@ -91,7 +94,10 @@ def read_picks(feature, fields):
             if kind.endswith("FilletEdgeSet"):
                 picks.extend(edge_pick(e, "%s.%d" % (role, n)) for e in as_list(entity.edges))
             elif kind in _READERS:
-                picks.append(_READERS[kind](entity, role))
+                try:
+                    picks.append(_READERS[kind](entity, role))
+                except Exception:
+                    unreadable.append(kind)
             else:
                 unreadable.append(kind)
     return picks, unreadable

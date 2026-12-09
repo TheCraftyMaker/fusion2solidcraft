@@ -14,6 +14,9 @@ def check_schema(record):
     assert validate(record, json.loads(SCHEMA.read_text(encoding="utf-8"))) == []
 
 
+from test_picks import _profile
+
+
 def param(expr, value):
     return fx.Obj("ModelParameter", expression=expr, value=value)
 
@@ -75,8 +78,7 @@ PER_TYPE = [
     ("Emboss", lambda: fx.Obj("EmbossFeature", depth=param("0.5 mm", 0.05), horizontalDistance=param("0 mm", 0.0),
                               verticalDistance=param("0 mm", 0.0), rotationAngle=param("0 deg", 0.0),
                               isTangentChain=True, inputFaces=fx.Coll([fx.face(fx.body())]),
-                              profiles=fx.Coll([fx.Obj("Profile", areaProperties=lambda: fx.Obj(
-                                  "AreaProperties", centroid=fx.P(1, 1, 1), area=3.0))])),
+                              profiles=fx.Coll([_profile()])),
      {"depth": {"expression": "0.5 mm", "value": 0.05}}, 2),
     ("CopyPasteBody", lambda: fx.Obj("CopyPasteBody", sourceBody=fx.body("A")), {}, 1),
 ]
@@ -140,3 +142,42 @@ def test_sketch_curve_pick_validates_against_the_schema():
                                                        splitBodies=fx.Coll([fx.body()]), splittingTool=arc))
     check_schema(rec)
     assert rec["picks"][-1]["kind"] == "sketch_curve"
+
+
+def _full_extrude(**over):
+    attrs = dict(operation=3, extentType=2, hasTwoExtents=False,
+                 extentDefinition=fx.Obj("SymmetricExtentDefinition", distance=param("5 mm", 0.5), isFullLength=True),
+                 taperAngle=param("0 deg", 0.0),
+                 startExtent=fx.Obj("OffsetStartDefinition", offset=param("1 mm", 0.1)),
+                 isSolid=True, isThinExtrude=True, thinExtrudeWallThicknessOne=param("0.5 mm", 0.05),
+                 profile=fx.Coll([_profile()]))
+    attrs.update(over)
+    return fx.Obj("ExtrudeFeature", **attrs)
+
+
+def test_a_full_extrude_record_validates_and_has_the_offset():
+    rec = read_feature(3, "Extrude1", "Extrude", _full_extrude())
+    check_schema(rec)
+    assert rec["properties"]["start_extent"] == {"type": "OffsetStartDefinition",
+                                                 "offset": {"expression": "1 mm", "value": 0.1}}
+    assert rec["picks"][0]["kind"] == "profile"
+
+
+@pytest.mark.parametrize("field,value", [("operation", "Weld"), ("extent_type", "Both"), ("has_two_extents", "yes"),
+                                         ("is_solid", 1.5)])
+def test_the_schema_pins_the_extrude_properties(field, value):
+    rec = read_feature(3, "Extrude1", "Extrude", _full_extrude())
+    rec["properties"][field] = value
+    assert validate(rec, json.loads(SCHEMA.read_text(encoding="utf-8"))) != []
+
+
+def test_other_types_keep_open_properties():
+    rec = read_feature(1, "Move1", "Move", fx.Obj("MoveFeature", transform=fx.Matrix(), inputEntities=fx.Coll([])))
+    rec["properties"]["anything"] = {"x": 1}
+    check_schema(rec)
+
+
+def test_an_extrude_that_failed_to_read_still_validates():
+    rec = read_feature(187, "Extrude42", "Extrude", fx.Obj("ExtrudeFeature", hasTwoExtents=False))
+    assert rec["properties"]["read_errors"]
+    check_schema(rec)

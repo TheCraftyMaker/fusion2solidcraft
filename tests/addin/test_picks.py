@@ -77,3 +77,29 @@ def test_read_picks_gives_sketch_curves_a_record():
     line, arc, text = _sketch_with_curves(3)
     picks, unreadable = read_picks(fx.Obj("SplitBodyFeature", splittingTool=arc), [("splittingTool", "tool")])
     assert picks[0]["kind"] == "sketch_curve" and unreadable == []
+
+
+def _profile(sketch_index=5, centroid=(2.0, 1.5, 0.0), area=3.0):
+    sk = fx.sketch("S")
+    sk.timelineObject = fx.Obj("TimelineObject", index=sketch_index)
+    sk.sketchToModelSpace = lambda p: fx.P(p.x + 100, p.y + 200, p.z + 300)
+    return fx.Obj("Profile", parentSketch=sk,
+                  areaProperties=lambda: fx.Obj("AreaProperties", centroid=fx.P(*centroid), area=area))
+
+
+def test_profile_pick_maps_the_sketch_space_centroid_to_world():
+    from lib.export_picks import profile_pick
+    assert profile_pick(_profile(), "profile") == {"kind": "profile", "sketch_index": 5, "point_cm": [102.0, 201.5, 300.0],
+                                                   "area_cm2": 3.0, "role": "profile"}
+
+
+def test_a_failing_pick_goes_to_unreadable_and_keeps_the_others():
+    line, arc, text = _sketch_with_curves(3)
+    stranger = fx.line((9, 9, 9), (8, 8, 8))
+    stranger.parentSketch = arc.parentSketch
+    stranger.worldGeometry = arc.worldGeometry
+    b = fx.body("B")
+    feature = fx.Obj("SplitBodyFeature", splitBodies=fx.Coll([b]), splittingTool=stranger)
+    picks, unreadable = read_picks(feature, [("splitBodies", "bodies"), ("splittingTool", "tool")])
+    assert [p["kind"] for p in picks] == ["body"]
+    assert unreadable == ["SketchLine"]

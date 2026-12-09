@@ -74,3 +74,55 @@ def test_finish_failure_leaves_no_files(tmp_path):
     with pytest.raises(TypeError):
         writer.finish(True, dict(FIELDS, bad=object()))
     assert list(tmp_path.iterdir()) == []
+
+
+def test_member_over_the_limit_is_refused_with_its_name(tmp_path):
+    from lib.zipwriter import BundleLimitError
+    writer = BundleWriter(str(tmp_path / "o.fusion-bundle"), max_member=10)
+    writer.add_bytes("designs/d1/results/1.step", b"x" * 10)
+    with pytest.raises(BundleLimitError) as err:
+        writer.add_bytes("designs/d1/results/2.step", b"x" * 11)
+    assert "designs/d1/results/2.step" in str(err.value) and "10 bytes" in str(err.value)
+    assert "designs/d1/results/2.step" not in writer._members
+
+
+def test_expanded_size_limit(tmp_path):
+    from lib.zipwriter import BundleLimitError
+    writer = BundleWriter(str(tmp_path / "o.fusion-bundle"), max_expanded=20)
+    writer.add_bytes("a", b"x" * 12)
+    with pytest.raises(BundleLimitError) as err:
+        writer.add_bytes("b", b"x" * 12)
+    assert "b" in str(err.value) and "20 bytes" in str(err.value)
+
+
+def test_member_count_limit_includes_the_manifest(tmp_path):
+    from lib.zipwriter import BundleLimitError
+    writer = BundleWriter(str(tmp_path / "o.fusion-bundle"), max_members=3)
+    writer.add_bytes("a", b"1")
+    writer.add_bytes("b", b"1")
+    with pytest.raises(BundleLimitError) as err:
+        writer.add_bytes("c", b"1")
+    assert "3 members" in str(err.value) and "c" in str(err.value)
+
+
+def test_default_limits_match_the_reader():
+    from fusion2solidcraft import bundle
+    from lib import zipwriter
+    assert (zipwriter.MAX_MEMBER, zipwriter.MAX_EXPANDED, zipwriter.MAX_MEMBERS) == (
+        bundle.MAX_MEMBER, bundle.MAX_EXPANDED, bundle.MAX_MEMBERS)
+
+
+def test_export_file_leaves_no_file_when_a_limit_is_hit(tmp_path, monkeypatch):
+    import fusion as fx
+    from lib import export, zipwriter
+    monkeypatch.setattr(zipwriter, "MAX_MEMBERS", 3)
+    design = fx.open_design([("S1", fx.sketch()), ("S2", fx.sketch())])
+    with pytest.raises(zipwriter.BundleLimitError):
+        export.export_file(design, str(tmp_path / "x.fusion-bundle"), lambda *a: True)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_ui_shows_the_limit_error():
+    import inspect
+    from lib import ui
+    assert "BundleLimitError" in inspect.getsource(ui._run_export)
