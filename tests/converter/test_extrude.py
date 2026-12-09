@@ -70,15 +70,15 @@ def task8_bundle(make_bundle):
                        parameters=t["parameters"])
 
 
-def test_task8_symmetric_record_lacks_full_length():
-    """Feature 3 is Symmetric. The add-in wrote it before it read symmetricExtent.isFullLength, so its length is
-    either whole or half; Fusion built it whole (bbox z -0.5..0.5 cm with h = 10 mm)."""
+def test_task8_symmetric_record_has_full_length():
+    """Feature 3 is Symmetric. The add-in records symmetricExtent.isFullLength, so the length is whole or half. Fusion
+    built it whole (bbox z -0.5..0.5 cm with h = 10 mm)."""
     one = TASK8["features"]["3"]["properties"]["extent_one"]
-    assert TASK8["features"]["3"]["properties"]["extent_type"] == "Symmetric" and "isFullLength" not in one
+    assert TASK8["features"]["3"]["properties"]["extent_type"] == "Symmetric" and one["isFullLength"] is True
     assert TASK8["results"]["3"][0]["bbox_cm"][2::3] == [-0.5, 0.5]
 
 
-@pytest.mark.parametrize("index", [1, 3, 7, 9, 11])
+@pytest.mark.parametrize("index", [1, 3, 5, 7, 9, 11])
 def test_task8_extrude_records_map(make_bundle, index):
     """The Extrude records the add-in wrote in Fusion map. SolidCraft's region is the one Fusion recorded."""
     bundle = load_bundle(task8_bundle(make_bundle))
@@ -88,14 +88,12 @@ def test_task8_extrude_records_map(make_bundle, index):
     session = FakeSession()
     session.profiles[sketch["name"]] = [{"index": 0, "area_mm2": pick["area_cm2"] * 100,
                                          "centroid_sketch": sketch_point_mm(sketch["transform"], pick["point_cm"])}]
-    ctx = FeatureContext(bundle=bundle, index=index, feature=feature, bodies=BodyMap(),
+    bodies = BodyMap()
+    for participant in feature["picks"][1:]:
+        bodies.bind(participant["token"], participant["name"])
+    ctx = FeatureContext(bundle=bundle, index=index, feature=feature, bodies=bodies,
                          params=ParamMap(TASK8["parameters"]), session=session,
                          sketches={pick["sketch_index"]: sketch["name"]})
-    if index == 3:
-        with pytest.raises(NotMapped) as err:
-            MAPPERS["Extrude"](ctx)
-        assert "isFullLength" in err.value.reason
-        return
     p = mapped(ctx)
     assert p["sketch"] == sketch["name"] and p["profiles"] == [0]
 
@@ -422,22 +420,22 @@ def test_live_cut_only_cuts_its_participant(make_bundle, solidcraft_cli, tmp_pat
 
 @pytest.mark.solidcraft
 def test_live_task8_extrudes_convert(make_bundle, solidcraft_cli):
-    """The Task 8 records from Fusion, converted in SolidCraft. The symmetric Extrude2 has no full-length flag (the
-    add-in wrote it before it read one) and falls back to Fusion's body. The Intersect Extrude6 has no participant
-    picks; with all_bodies_touched SolidCraft also takes Body1, which it does not touch, and refuses the empty result
-    (see test_live_solidcraft_intersect_takes_untouched_bodies), so it falls back too."""
+    """The Task 8 records from Fusion, converted in SolidCraft. Every Extrude converts: the symmetric Extrude2 records
+    isFullLength, the TwoSides Extrude3 maps its two distances, and the Intersect Extrude6 carries its participant pick
+    (Body2), so SolidCraft does not take Body1 (see test_live_solidcraft_intersect_takes_untouched_bodies)."""
     session = open_session(cli=solidcraft_cli)
     try:
         report = Report()
         convert(load_bundle(task8_bundle(make_bundle)), session, report, lambda *a: None)
         statuses = {i["index"]: i["status"] for i in report.items}
-        assert statuses == {0: "sketch", 1: "converted", 2: "sketch", 3: "fallback", 6: "sketch", 7: "converted",
-                            8: "sketch", 9: "converted", 10: "sketch", 11: "fallback"}, report.items
+        assert statuses == {0: "sketch", 1: "converted", 2: "sketch", 3: "converted", 4: "sketch", 5: "converted",
+                            6: "sketch", 7: "converted", 8: "sketch", 9: "converted", 10: "sketch",
+                            11: "converted"}, report.items
         volumes = {b["name"]: b["volume_mm3"] for b in session.measure()["bodies"]}
-        assert volumes == {"Body1": pytest.approx(1052.3, rel=1e-3), "Body2": pytest.approx(293.6, rel=1e-3)}
+        assert volumes == {"Body1": pytest.approx(1052.3, rel=1e-3), "Body2": pytest.approx(293.6, rel=1e-3),
+                           "Body3": pytest.approx(628.3, rel=1e-3)}
     finally:
         session.close()
-
 
 @pytest.mark.solidcraft
 def test_live_solidcraft_intersect_takes_untouched_bodies(solidcraft_cli):
