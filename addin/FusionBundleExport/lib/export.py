@@ -1,12 +1,13 @@
 """Writes the timeline, sketches, parameters and components of a design, then calls the hooks of the later steps."""
 import datetime
+from collections import namedtuple
 
 from . import hooks
 from .common import ROOT_DESIGN_ID, member
 from .export_components import read_components
 from .export_params import read_parameters
 from .export_sketches import read_sketch
-from .export_timeline import read_timeline
+from .export_timeline import marker_at_end, read_timeline
 from .health import broken_items, broken_message
 from .zipwriter import BundleWriter
 
@@ -21,6 +22,27 @@ def check_health(design):
     broken = broken_items(read_timeline(design))
     if broken:
         raise UnhealthyDesign(broken_message(broken))
+
+
+DesignData = namedtuple("DesignData", ["items", "sketches", "parameters", "components", "complete"])
+
+
+def read_design(design, progress):
+    """Reads everything in one pass with the marker at the end. Raises UnhealthyDesign before the first progress call."""
+    timeline = design.timeline
+    with marker_at_end(timeline):
+        items = read_timeline(design)
+        broken = broken_items(items)
+        if broken:
+            raise UnhealthyDesign(broken_message(broken))
+        sketches = {}
+        for item in items:
+            i = item["index"]
+            if not progress(i, len(items), item["name"]):
+                return DesignData(items, sketches, None, None, False)
+            if item["type"] == "Sketch":
+                sketches[i] = read_sketch(i, timeline.item(i).entity)
+        return DesignData(items, sketches, read_parameters(design), read_components(design), True)
 
 
 def _manifest_fields(design, app_version):
@@ -39,35 +61,31 @@ def _manifest_fields(design, app_version):
     }
 
 
-def export_design(design, writer, progress, app_version=""):
-    """Writes the bundle members and finishes the file. Returns True when complete, False when the user stopped."""
-    check_health(design)
-    items = read_timeline(design)
-    total = len(items)
-    writer.add_json(member("timeline.json"), {"items": items})
-    complete = True
-    timeline = design.timeline
-    for item in items:
-        i = item["index"]
-        if not progress(i, total, item["name"]):
-            complete = False
-            break
-        if item["type"] == "Sketch":
-            writer.add_json(member("sketches/%d.json" % i), read_sketch(i, timeline.item(i).entity))
+def _write_design(design, writer, data, progress, app_version):
+    writer.add_json(member("timeline.json"), {"items": data.items})
+    for i, record in data.sketches.items():
+        writer.add_json(member("sketches/%d.json" % i), record)
+    complete = data.complete
     if complete:
-        writer.add_json(member("parameters.json"), read_parameters(design))
-        writer.add_json(member("components.json"), read_components(design))
+        writer.add_json(member("parameters.json"), data.parameters)
+        writer.add_json(member("components.json"), data.components)
+        # The hooks move the marker themselves, so they run after the read phase has put it back.
         complete = hooks.export_features(design, writer, progress) and hooks.export_results(design, writer, progress)
     writer.finish(complete, _manifest_fields(design, app_version))
     return complete
 
 
+def export_design(design, writer, progress, app_version=""):
+    """Writes the bundle members and finishes the file. Returns True when complete, False when the user stopped."""
+    return _write_design(design, writer, read_design(design, progress), progress, app_version)
+
+
 def export_file(design, path, progress, app_version=""):
-    """Checks health before any file exists, then exports to path. Raises UnhealthyDesign and writes nothing."""
-    check_health(design)
+    """Reads the design first, so a refused export creates no file. Raises UnhealthyDesign and writes nothing."""
+    data = read_design(design, progress)
     writer = BundleWriter(path)
     try:
-        return export_design(design, writer, progress, app_version)
+        return _write_design(design, writer, data, progress, app_version)
     except BaseException:
         writer.abort()
         raise

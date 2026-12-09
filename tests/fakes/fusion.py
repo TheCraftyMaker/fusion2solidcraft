@@ -47,14 +47,27 @@ def timeline_item(name, entity=None, state=0, message="", suppressed=False, grou
 
 
 def sketch(name="Sketch1", curves=(), texts=(), points=(), constraints=(), dimensions=()):
-    return Obj("Sketch", name=name, sketchCurves=Coll(curves), sketchTexts=Coll(texts), sketchPoints=Coll(points),
-               geometricConstraints=Coll(constraints), sketchDimensions=Coll(dimensions),
-               referencePlane=Obj("ConstructionPlane", name="XY"), transform=Matrix(1.0, 2.0, 3.0))
+    """Sketch points are the end and center points of the curves, the origin and the given free points."""
+    origin = Obj("SketchPoint", geometry=P(0, 0, 0))
+    all_points = [origin]
+    for c in curves:
+        for attr in ("startSketchPoint", "endSketchPoint", "centerSketchPoint"):
+            if hasattr(c, attr):
+                all_points.append(getattr(c, attr))
+    all_points.extend(points)
+    return Obj("Sketch", name=name, sketchCurves=Coll(curves), sketchTexts=Coll(texts),
+               sketchPoints=Coll(all_points), originPoint=origin, geometricConstraints=Coll(constraints),
+               sketchDimensions=Coll(dimensions), referencePlane=Obj("ConstructionPlane", name="XY"),
+               transform=Matrix(1.0, 2.0, 3.0))
 
 
 def curve(kind, geometry, construction=False, reference=False, referenced=None):
-    return Obj(kind, geometry=geometry, isConstruction=construction, isReference=reference,
-               referencedEntity=referenced)
+    c = Obj(kind, geometry=geometry, isConstruction=construction, isReference=reference, referencedEntity=referenced)
+    for attr, source in (("startSketchPoint", "startPoint"), ("endSketchPoint", "endPoint"),
+                         ("centerSketchPoint", "center")):
+        if hasattr(geometry, source):
+            setattr(c, attr, Obj("SketchPoint", geometry=getattr(geometry, source)))
+    return c
 
 
 def line(a, b, **kw):
@@ -99,15 +112,21 @@ class MarkerItem(Obj):
     """A timeline item whose health state is rolled_state while the marker is at or before it."""
 
     def __init__(self, name, entity, state=0, rolled_state=4, message=""):
-        super().__init__("TimelineObject", name=name, entity=entity, errorOrWarningMessage=message,
+        super().__init__("TimelineObject", name=name, errorOrWarningMessage=message,
                          isSuppressed=False, parentGroup=None)
         self.timeline = None
         self.index = None
         self._state, self._rolled = state, rolled_state
+        self._entity = entity
 
     @property
     def healthState(self):
         return self._rolled if self.timeline.markerPosition <= self.index else self._state
+
+    @property
+    def entity(self):
+        """Fusion cannot read the entity of an item after the marker."""
+        return None if self.timeline.markerPosition <= self.index else self._entity
 
 
 class MarkerTimeline(Coll):
@@ -128,3 +147,11 @@ class MarkerTimeline(Coll):
     def markerPosition(self, value):
         self.moves.append(value)
         self._marker = value
+
+
+def nurbs(degree, control_points, knots, weights=None, periodic=False, closed=False):
+    """A NurbsCurve3D. getData returns (ok, points, degree, knots, isRational, weights, isPeriodic) as in Fusion."""
+    pts = [P(*p) for p in control_points]
+    w = weights if weights is not None else [1.0] * len(pts)
+    return Obj("NurbsCurve3D", isClosed=closed,
+               getData=lambda: (True, pts, degree, tuple(knots), weights is not None, tuple(w), periodic))

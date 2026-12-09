@@ -1,5 +1,5 @@
 """One sketches/<index>.json per sketch: curves, points, constraints and dimensions in sketch space."""
-from .common import iterate, matrix, point, short_type
+from .common import iterate, matrix, native_token, point, short_type
 
 # Entity attributes of each constraint and dimension class, in Fusion API names.
 _CONSTRAINT_ATTRS = {
@@ -40,9 +40,11 @@ def _ellipse_fields(g):
 
 
 def _nurbs_fields(g):
-    return {"degree": g.degree, "control_points": [point(p) for p in g.controlPoints], "knots": list(g.knots),
-            "weights": list(g.weights) if g.isRational else None, "periodic": bool(g.isPeriodic),
-            "closed": bool(g.isClosed)}
+    ok, control_points, degree, knots, rational, weights, periodic = g.getData()
+    if not ok:
+        raise ValueError("NurbsCurve3D.getData failed")
+    return {"degree": degree, "control_points": [point(p) for p in control_points], "knots": list(knots),
+            "weights": list(weights) if rational else None, "periodic": bool(periodic), "closed": bool(g.isClosed)}
 
 
 def _geometry(kind, g):
@@ -62,20 +64,47 @@ def _geometry(kind, g):
     return _nurbs_fields(g)
 
 
+def _unsupported_geometry():
+    """An empty periodic NURBS record. The converter finds no usable control points and reports the curve as not supported."""
+    return {"degree": 0, "control_points": [], "knots": [], "weights": None, "periodic": True, "closed": False}
+
+
+def _curve_record(cid, c):
+    kind = short_type(c)
+    try:
+        geometry = _geometry(kind, c.geometry)
+    except Exception:
+        return {"id": cid, "type": kind, "construction": bool(c.isConstruction), "reference": bool(c.isReference),
+                "geometry": _unsupported_geometry(), "projected_from": None}
+    return {"id": cid, "type": kind, "construction": bool(c.isConstruction), "reference": bool(c.isReference),
+            "geometry": geometry, "projected_from": _source(c) if c.isReference else None}
+
+
+_SOURCE_KINDS = {"BRepEdge": ("edge", "pointOnEdge"), "BRepFace": ("face", "pointOnFace"),
+                 "BRepVertex": ("vertex", "geometry")}
+
+
 def _source(curve):
-    ref = curve.referencedEntity
-    if ref is None:
+    """The picked edge, face or vertex that a reference curve projects, in world cm. None for any other source."""
+    try:
+        ref = curve.referencedEntity
+        found = _SOURCE_KINDS.get(short_type(ref)) if ref is not None else None
+        if found is None:
+            return None
+        kind, attr = found
+        body = getattr(ref, "body", None)
+        return {"kind": kind, "point": point(getattr(ref, attr)),
+                "body": native_token(body) if body is not None else None, "token": ref.entityToken}
+    except Exception:
         return None
-    source = {"type": short_type(ref), "token": ref.entityToken}
-    for attr, key in (("pointOnEdge", "point"), ("pointOnFace", "point")):
-        if hasattr(ref, attr):
-            source[key] = point(getattr(ref, attr))
-    body = getattr(ref, "body", None)
-    if body is not None:
-        native = getattr(body, "nativeObject", None) or body
-        source["body"] = native.entityToken
-        source["body_name"] = native.name
-    return source
+
+
+def _end_points(c):
+    """Sketch points of a curve with the suffix that names them in constraints and dimensions."""
+    for attr, suffix in (("startSketchPoint", "start"), ("endSketchPoint", "end"), ("centerSketchPoint", "center")):
+        p = getattr(c, attr, None)
+        if p is not None:
+            yield p, suffix
 
 
 def _entities(obj, attrs, ids):
@@ -89,16 +118,20 @@ def _entities(obj, attrs, ids):
     return found
 
 
+_GENERIC_ATTRS = tuple(dict.fromkeys(
+    [a for attrs in _CONSTRAINT_ATTRS.values() for a in attrs] + list(_DIMENSION_ATTRS) + ["entities"]))
+
+
 def read_sketch(index, sketch):
-    ids = {}
+    ids = {sketch.originPoint.entityToken: "origin"}
     curves = []
     for n, c in enumerate(iterate(sketch.sketchCurves)):
-        ids[c.entityToken] = "c%d" % n
-        kind = short_type(c)
-        curves.append({"id": "c%d" % n, "type": kind, "construction": bool(c.isConstruction),
-                       "reference": bool(c.isReference), "geometry": _geometry(kind, c.geometry),
-                       "projected_from": _source(c) if c.isReference else None})
-    for n, t in enumerate(iterate(sketch.sketchTexts)):
+        cid = "c%d" % n
+        ids[c.entityToken] = cid
+        for p, suffix in _end_points(c):
+            ids[p.entityToken] = "%s.%s" % (cid, suffix)
+        curves.append(_curve_record(cid, c))
+    for t in iterate(sketch.sketchTexts):
         cid = "c%d" % len(curves)
         ids[t.entityToken] = cid
         curves.append({"id": cid, "type": "SketchText", "construction": False, "reference": False,
@@ -106,14 +139,15 @@ def read_sketch(index, sketch):
                                     "position": point(t.position)},
                        "projected_from": None})
     points = []
-    for n, p in enumerate(iterate(sketch.sketchPoints)):
-        ids[p.entityToken] = "p%d" % n
-        points.append({"id": "p%d" % n, "geometry": point(p.geometry)})
+    for p in iterate(sketch.sketchPoints):
+        if p.entityToken not in ids:
+            ids[p.entityToken] = "p%d" % len(points)
+            points.append({"id": "p%d" % len(points), "geometry": point(p.geometry)})
     constraints = []
     for c in iterate(sketch.geometricConstraints):
         kind = short_type(c)
-        constraints.append({"type": kind.replace("Constraint", ""),
-                            "entities": _entities(c, _CONSTRAINT_ATTRS.get(kind, ()), ids)})
+        attrs = _CONSTRAINT_ATTRS.get(kind, _GENERIC_ATTRS)
+        constraints.append({"type": kind.replace("Constraint", ""), "entities": _entities(c, attrs, ids)})
     dimensions = []
     for d in iterate(sketch.sketchDimensions):
         dimensions.append({"type": short_type(d).replace("Sketch", "").replace("Dimension", ""),
