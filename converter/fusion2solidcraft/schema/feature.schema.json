@@ -286,6 +286,234 @@
         "extent_type",
         "extent_one"
       ]
+    },
+    "fillet_properties": {
+      "$comment": "The properties of a Fillet feature, as export_features.py writes them. All five keys are always written. A failed read gives null (see read_errors). fillet_feature_type is the name of Fusion's FilletTypes value, or its number when the name is not in the add-in's table. Each edge set has its class name and a radius, which is null for a set that has no constant radius.",
+      "type": "object",
+      "properties": {
+        "fillet_feature_type": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "Rule",
+                    "Constant",
+                    "Chord",
+                    "Variable",
+                    "FullRound"
+                  ]
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            }
+          ]
+        },
+        "is_g2": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "is_rolling_ball_corner": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "is_tangent_chain": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "edge_sets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "radius"
+            ],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "radius": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/definitions/expression"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "read_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unreadable_picks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "fillet_feature_type",
+        "is_g2",
+        "is_rolling_ball_corner",
+        "is_tangent_chain",
+        "edge_sets"
+      ]
+    },
+    "shell_properties": {
+      "$comment": "The properties of a Shell feature, as export_features.py writes them. All four keys are always written. outside_thickness is null when Fusion gives none. A failed read gives null too (see read_errors).",
+      "type": "object",
+      "properties": {
+        "shell_type": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "Sharp",
+                    "Rounded"
+                  ]
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            }
+          ]
+        },
+        "inside_thickness": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/expression"
+            }
+          ]
+        },
+        "outside_thickness": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/expression"
+            }
+          ]
+        },
+        "is_tangent_chain": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "read_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unreadable_picks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "shell_type",
+        "inside_thickness",
+        "outside_thickness",
+        "is_tangent_chain"
+      ]
+    },
+    "offset_faces_properties": {
+      "$comment": "The properties of an OffsetFaces (Press Pull) feature, as export_features.py writes them. distance is always written, in cm (null when the read failed).",
+      "type": "object",
+      "properties": {
+        "distance": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/expression"
+            }
+          ]
+        },
+        "read_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unreadable_picks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "distance"
+      ]
+    },
+    "delete_face_properties": {
+      "$comment": "The properties of a DeleteFace feature. The add-in records no option for it, so only the error lists can be present.",
+      "type": "object",
+      "properties": {
+        "read_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unreadable_picks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "anyOf": [
@@ -309,6 +537,54 @@
         },
         "properties": {
           "$ref": "#/definitions/extrude_properties"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "Fillet"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/fillet_properties"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "Shell"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/shell_properties"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "OffsetFaces"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/offset_faces_properties"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "DeleteFace"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/delete_face_properties"
         }
       }
     }
