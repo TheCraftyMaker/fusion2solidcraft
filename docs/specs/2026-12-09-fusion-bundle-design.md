@@ -139,8 +139,9 @@ These were decided with the user:
 
 These are the author's calls, and the user can change them:
 
-- **One repository.** `C:\source\personal\fusion2solidcraft`, MIT, with `addin/`, `converter/`, `schema/` and
-  `tests/`. The add-in and the converter share the bundle schema.
+- **One repository.** `C:\source\personal\fusion2solidcraft`, MIT, with `addin/`, `converter/` and `tests/`.
+  The bundle schema files are package data of the converter, in `converter/fusion2solidcraft/schema/`, so an
+  installed converter finds them. The add-in tests check the add-in output against the same files.
 - **Format name:** `fusion-bundle/1`. The file extension is `.fusion-bundle`, with `.fusionbundle` as an alias for
   tools that cannot register a hyphen.
 - **The bundle is close to the Fusion API object model.** The add-in records what the API gives, with API names and
@@ -325,7 +326,7 @@ The converter records named losses in its report, with this prefix:
 ## Left to the builder
 
 - The exact JSON schema of each bundle member. Use the Fusion API property names. Keep a JSON schema file for each
-  member in `schema/`.
+  member in `converter/fusion2solidcraft/schema/`.
 - How the add-in handles a design whose computation in Fusion is not complete.
 - The SolidCraft command and field for each Fusion option. Read `solidcraft-cli skill solidcraft-modeling` first.
 

@@ -94,7 +94,6 @@ README.md                                 install, export, convert
 pyproject.toml                            package fusion2solidcraft, console script, pytest markers
 docs/specs/2026-12-09-fusion-bundle-design.md
 docs/spike.md                             Task 1 results
-schema/*.schema.json                      one JSON schema per bundle member
 addin/FusionBundleExport/
   FusionBundleExport.py, FusionBundleExport.manifest   entry point (run, stop)
   lib/ui.py                               command, file dialog, progress, stop
@@ -105,6 +104,7 @@ addin/FusionBundleExport/
   lib/export_features.py, export_picks.py, export_results.py, export_derived.py
 converter/fusion2solidcraft/
   bundle.py                               load_bundle, Bundle, BundleRefused
+  schema/*.schema.json                    one JSON schema per bundle member (package data)
   mcp_client.py, session.py               MCP stdio client, SolidCraftSession
   units.py, params.py, sketches.py
   convert.py, context.py, picks.py, check.py, fallback.py, report.py, cli.py
@@ -200,7 +200,7 @@ worktree. Report: the gate verdict first, then the numbers.
 ### Task 2: Bundle schema, writer and reader
 
 **Files:**
-- Create: `schema/manifest.schema.json`, `timeline`, `feature`, `sketch`, `parameters`, `components`, `result` schemas,
+- Create: `converter/fusion2solidcraft/schema/manifest.schema.json`, `timeline`, `feature`, `sketch`, `parameters`, `components`, `result` schemas,
   `addin/FusionBundleExport/lib/zipwriter.py`, `addin/FusionBundleExport/lib/health.py`,
   `converter/fusion2solidcraft/bundle.py`, `tests/golden/broken_message.txt`,
   `tests/addin/test_zipwriter.py`, `tests/addin/test_health.py`, `tests/converter/test_bundle.py`
@@ -242,7 +242,7 @@ worktree. Report: the gate verdict first, then the numbers.
 - [ ] **Step 3:** Run `python -m pytest tests/addin/test_zipwriter.py tests/addin/test_health.py
   tests/converter/test_bundle.py -v`. Expected: FAIL.
 - [ ] **Step 4:** Implement the add-in side and the converter side. The reader uses `zipfile` in memory and checks
-  each member against its schema with a small validator for the schema subset that `schema/` uses (type, required,
+  each member against its schema with a small validator for the schema subset that the schema files use (type, required,
   properties, items, enum).
 - [ ] **Step 5:** Run the same command. Expected: all pass.
 - [ ] **Step 6:** Commit `feat: bundle schema, writer and reader`.
