@@ -80,10 +80,13 @@ def main(cfg):
                 row['err'] = str(ex)[:200]
             print(json.dumps(row))
     finally:
-        if scratch is not None:
-            scratch.close(False)
-        tl.markerPosition = start
+        try:
+            tl.markerPosition = start
+        finally:
+            if scratch is not None:
+                scratch.close(False)
         print(json.dumps({'active_doc': app.activeDocument.name, 'same_doc': app.activeDocument == orig_doc,
                           'marker_start': start, 'marker_now': tl.markerPosition,
+                          'marker_restored': tl.markerPosition == start,
                           'isModified': design.parentDocument.isModified,
                           'total_s': round(time.perf_counter() - t_start, 2)}))

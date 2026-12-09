@@ -96,6 +96,8 @@ def main(cfg):
     t_start = time.perf_counter()
     rows = []
     status = 'ok'
+    unread = []
+    mem_before = mem_gb()
     try:
         want = set(cfg['types'])
         todo = []
@@ -108,10 +110,13 @@ def main(cfg):
                 try:
                     ent.profile
                     continue
-                except Exception:
-                    pass
+                except Exception as ex:
+                    unread.append({'i': i, 'name': tl.item(i).name, 'exc': type(ex).__name__, 'msg': str(ex)[:120]})
             todo.append((i, kind))
-        print('start marker', start, 'items', len(todo))
+        print('start marker', start, 'items', len(todo), 'mem_before', json.dumps(mem_before))
+        if unread:
+            print(json.dumps({'unread_without_rollback': len(unread), 'first': unread[:3],
+                              'exception_types': sorted(set(u['exc'] for u in unread))}))
         for i, kind in todo:
             if time.perf_counter() - t_start > cfg.get('budget_s', 600):
                 status = 'budget'
@@ -128,7 +133,7 @@ def main(cfg):
                 if cfg.get('sample'):
                     row['sample'] = picks[0] if picks else None
             except Exception as ex:
-                row['err'] = str(ex)[:150]
+                row['err'] = type(ex).__name__ + ': ' + str(ex)[:150]
             row['cap_s'] = round(time.perf_counter() - t1, 3)
             rows.append(row)
             if not cfg.get('quiet'):
@@ -145,6 +150,10 @@ def main(cfg):
                 tl.markerPosition = start
                 print(json.dumps({'jump_to': pos, 'back_s': round(t_back, 3), 'forward_to_start_s': round(time.perf_counter() - t0, 3)}))
     finally:
+        t0 = time.perf_counter()
+        tl.markerPosition = start
+        restore_s = round(time.perf_counter() - t0, 3)
+        marker_ok = tl.markerPosition == start
         by = {}
         for r in rows:
             by.setdefault(r['type'], []).append(r)
@@ -155,9 +164,7 @@ def main(cfg):
             print(json.dumps({'type': k, 'n': len(v), 'roll_median_s': round(med, 3), 'roll_max_s': rs[-1],
                               'roll_total_s': round(sum(rs), 3), 'cap_median_s': round(sorted(cs)[len(cs) // 2], 3),
                               'cap_total_s': round(sum(cs), 3), 'errors': sum('err' in r for r in v)}))
-        t0 = time.perf_counter()
-        tl.markerPosition = start
-        restore_s = round(time.perf_counter() - t0, 3)
         print(json.dumps({'status': status, 'restore_s': restore_s, 'marker_start': start, 'marker_now': tl.markerPosition,
-                          'isModified_before': mod0, 'isModified_after': design.parentDocument.isModified,
-                          'total_s': round(time.perf_counter() - t_start, 2), 'mem': mem_gb()}))
+                          'marker_restored': marker_ok, 'isModified_before': mod0,
+                          'isModified_after': design.parentDocument.isModified,
+                          'total_s': round(time.perf_counter() - t_start, 2), 'mem_before': mem_before, 'mem_after': mem_gb()}))

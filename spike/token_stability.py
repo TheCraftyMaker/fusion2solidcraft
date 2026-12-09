@@ -1,7 +1,11 @@
-# Fusion spike: do BRepBody, BRepFace and BRepEdge entity tokens stay the same for one entity at two marker positions?
+# Fusion spike: does an entity keep its BRepBody, BRepFace or BRepEdge token when the timeline marker moves?
 # Run through the Fusion MCP server. The module defines main(cfg); a stub calls it.
-# cfg: {"positions": [marker positions before the end], "n": entities per kind}
-# The script never saves. It records the marker position at the start and puts it back in a finally block.
+# cfg: {"origin": marker position where the sample is taken, "positions": later marker positions, "show": int}
+# Method: snapshot every body, face and edge (token and geometric signature) at the origin and at each later position.
+# A candidate is an entity whose signature is unique at the origin and unique at every later position, so the same
+# signature names the same geometric entity everywhere. A candidate whose token differs at a later position is a token
+# change. The script reports all candidates, not a small sample.
+# The script never saves. It records the marker position at the start and puts it back first in a finally block.
 import adsk.core
 import adsk.fusion
 import json
@@ -10,6 +14,10 @@ import time
 
 def r(v, n=4):
     return round(v, n)
+
+
+def pt(p):
+    return (r(p.x), r(p.y), r(p.z))
 
 
 def body_sig(b):
@@ -22,66 +30,45 @@ def face_sig(f):
 
 
 def edge_sig(e):
-    a, b = e.startVertex.geometry, e.endVertex.geometry
-    ends = sorted([(r(a.x), r(a.y), r(a.z)), (r(b.x), r(b.y), r(b.z))])
-    return (int(e.geometry.curveType), r(e.length, 6), tuple(ends))
-
-
-def all_bodies(design):
-    out = []
-    for comp in design.allComponents:
-        for b in comp.bRepBodies:
-            out.append(b)
-    return out
+    # The evaluator gives the end points of closed edges too, which have no vertices.
+    ev = e.evaluator
+    _, s, t = ev.getParameterExtents()
+    _, a = ev.getPointAtParameter(s)
+    _, m = ev.getPointAtParameter((s + t) / 2)
+    _, b = ev.getPointAtParameter(t)
+    return (int(e.geometry.curveType), r(e.length, 6), pt(a), pt(m), pt(b))
 
 
 def snapshot(design):
-    # token -> signature for every body, face and edge of the design
-    bodies, faces, edges = {}, {}, {}
-    for b in all_bodies(design):
-        bodies[b.entityToken] = body_sig(b)
-        for f in b.faces:
-            faces[f.entityToken] = face_sig(f)
-        for e in b.edges:
-            try:
-                edges[e.entityToken] = edge_sig(e)
-            except Exception:
-                pass
-    return {'body': bodies, 'face': faces, 'edge': edges}
+    snap = {'body': {}, 'face': {}, 'edge': {}}
+    skipped = {'body': 0, 'face': 0, 'edge': 0}
+    closed_edges = 0
+    for comp in design.allComponents:
+        for b in comp.bRepBodies:
+            snap['body'][b.entityToken] = body_sig(b)
+            for f in b.faces:
+                try:
+                    snap['face'][f.entityToken] = face_sig(f)
+                except Exception:
+                    skipped['face'] += 1
+            for e in b.edges:
+                try:
+                    if e.startVertex is None:
+                        closed_edges += 1
+                    snap['edge'][e.entityToken] = edge_sig(e)
+                except Exception as ex:
+                    skipped['edge'] += 1
+                    skipped.setdefault('edge_example', '%s %s geometry_is_none=%s' % (type(ex).__name__, str(ex)[:60], e.geometry is None))
+    return snap, skipped, closed_edges
 
 
-def spread(items, n):
-    step = max(1, len(items) // n)
-    return items[::step][:n]
-
-
-def compare(sample, snap, design):
-    # sample: kind -> [(token, sig)]. snap: tokens and signatures at the other marker position.
-    out = {}
-    for kind, pairs in sample.items():
-        by_sig = {}
-        for tok, sig in snap[kind].items():
-            by_sig.setdefault(sig, []).append(tok)
-        row = {'n': len(pairs), 'token_present': 0, 'token_present_same_sig': 0, 'sig_found': 0,
-               'sig_found_same_token': 0, 'sig_found_other_token': 0, 'find_by_token_hits': 0}
-        for tok, sig in pairs:
-            if tok in snap[kind]:
-                row['token_present'] += 1
-                row['token_present_same_sig'] += snap[kind][tok] == sig
-            toks = by_sig.get(sig)
-            if toks:
-                row['sig_found'] += 1
-                if tok in toks:
-                    row['sig_found_same_token'] += 1
-                else:
-                    row['sig_found_other_token'] += 1
-            try:
-                if len(design.findEntityByToken(tok)) > 0:
-                    row['find_by_token_hits'] += 1
-            except Exception:
-                pass
-        out[kind] = row
-    return out
+def unique_sigs(d):
+    # signature -> token for the signatures that occur once, and the number of signatures that occur more than once
+    count = {}
+    for tok, sig in d.items():
+        count.setdefault(sig, []).append(tok)
+    return ({sig: toks[0] for sig, toks in count.items() if len(toks) == 1},
+            sum(1 for toks in count.values() if len(toks) > 1))
 
 
 def main(cfg):
@@ -90,26 +77,41 @@ def main(cfg):
     start = tl.markerPosition
     t_start = time.perf_counter()
     try:
-        t0 = time.perf_counter()
-        end = snapshot(design)
-        print(json.dumps({'end_snapshot_s': round(time.perf_counter() - t0, 3), 'bodies': len(end['body']),
-                          'faces': len(end['face']), 'edges': len(end['edge'])}))
-        n = cfg.get('n', 10)
-        sample = {k: spread(list(end[k].items()), n) for k in ('body', 'face', 'edge')}
-        for pos in cfg['positions']:
-            tl.markerPosition = pos
+        order = [cfg['origin']] + list(cfg['positions'])
+        snaps = {}
+        for pos in order:
             t0 = time.perf_counter()
-            snap = snapshot(design)
-            row = {'position': pos, 'snapshot_s': round(time.perf_counter() - t0, 3), 'bodies': len(snap['body']),
-                   'faces': len(snap['face']), 'edges': len(snap['edge'])}
-            row['cmp'] = compare(sample, snap, design)
+            tl.markerPosition = pos
+            snap, skipped, closed = snapshot(design)
+            snaps[pos] = snap
+            print(json.dumps({'position': pos, 'snapshot_s': round(time.perf_counter() - t0, 3),
+                              'bodies': len(snap['body']), 'faces': len(snap['face']), 'edges': len(snap['edge']),
+                              'closed_edges_without_vertices_included': closed, 'skipped_on_error': skipped}))
+        for kind in ('body', 'face', 'edge'):
+            uniq = {p: unique_sigs(snaps[p][kind]) for p in order}
+            origin_u = uniq[cfg['origin']][0]
+            cands = [sig for sig in origin_u if all(sig in uniq[p][0] for p in cfg['positions'])]
+            row = {'kind': kind, 'entities_at_origin': len(snaps[cfg['origin']][kind]),
+                   'unique_signature_at_origin': len(origin_u),
+                   'duplicate_signatures_at_origin': uniq[cfg['origin']][1], 'candidates': len(cands), 'per_position': {}}
+            for p in cfg['positions']:
+                same = changed = 0
+                shown = []
+                for sig in cands:
+                    tok0, tokp = origin_u[sig], uniq[p][0][sig]
+                    if tok0 == tokp:
+                        same += 1
+                    else:
+                        changed += 1
+                        if len(shown) < cfg.get('show', 3):
+                            shown.append({'sig': sig, 'token_origin_tail': tok0[-24:], 'token_now_tail': tokp[-24:]})
+                row['per_position'][p] = {'same_token': same, 'changed_token': changed, 'examples': shown}
             print(json.dumps(row))
-        tl.markerPosition = start
-        again = snapshot(design)
-        print(json.dumps({'after_round_trip': compare(sample, again, design),
-                          'same_token_sets': {k: set(end[k]) == set(again[k]) for k in end}}))
     finally:
+        t0 = time.perf_counter()
         tl.markerPosition = start
+        restore_s = round(time.perf_counter() - t0, 3)
         print(json.dumps({'marker_start': start, 'marker_now': tl.markerPosition,
+                          'marker_restored': tl.markerPosition == start, 'restore_s': restore_s,
                           'isModified': design.parentDocument.isModified,
                           'total_s': round(time.perf_counter() - t_start, 2)}))
