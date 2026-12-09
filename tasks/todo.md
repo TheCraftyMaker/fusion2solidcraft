@@ -37,7 +37,8 @@ Executors read the spec and this plan in full.
 - SolidCraft: before the first SolidCraft command, run `solidcraft-cli skill solidcraft-modeling` and read its
   `SKILL.md` and `reference.md` in full.
 - Tests: `python -m pytest` from the worktree root. `pyproject.toml` sets the pytest `pythonpath` to `converter` and
-  `addin/FusionBundleExport`, so tests import the worktree's own code. Never run `pip install -e .`. Tests that need Fusion or SolidCraft carry the markers `fusion` or
+  `addin/FusionBundleExport`, so tests import the worktree's own code. Never run `pip install -e .`.
+  Tests that need Fusion or SolidCraft carry the markers `fusion` or
   `solidcraft` and are skipped when the tool is not available.
 
 ## Review Focus
@@ -453,7 +454,8 @@ reference.md in full. Use TDD. Report: files changed, pytest output, and every c
   - `MAPPERS: dict[str, Callable[[FeatureContext], list[dict]]]` in `mappers/__init__.py`, keyed by the Fusion
     timeline type. Task 7 also creates `mappers/body_ops.py`, `face_ops.py`, `emboss.py`, `derive.py`,
     `components.py` and `plane.py`, each with an empty `register(mappers: dict) -> None`, and `mappers/__init__.py`
-    calls each `register`. Tasks 9 to 11 then edit only their own mapper files. A mapper returns batch steps or raises `NotMapped(reason: str, suggestion: str | None)`.
+    calls each `register`. Tasks 9 to 11 then edit only their own mapper files.
+    A mapper returns batch steps or raises `NotMapped(reason: str, suggestion: str | None)`.
   - `FeatureContext` with `bundle`, `index: int`, `feature: dict`, `bodies: BodyMap`, `params: ParamMap`,
     `session: SolidCraftSession`.
   - `BodyMap` with `sc_name(token: str) -> str`, `bind(token: str, fusion_name: str) -> str` (returns a SolidCraft
