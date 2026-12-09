@@ -68,7 +68,7 @@ Executors read the spec and this plan in full.
 | 5 Converter: MCP client and SolidCraft session | sonnet | 0 | Completed |
 | 6 Converter: units, parameters, sketches | sonnet | 2, 5 | Completed |
 | 7 Converter: loop, picks, check, fallback, report, CLI, extrude | opus | 6 | Not Started |
-| 8 Test fixtures from scripts | sonnet | 3, 4 | Not Started |
+| 8 Test fixtures from scripts | sonnet | 3, 4 | Completed |
 | 9 Converter: body operations | sonnet | 7, 8 | Not Started |
 | 10 Converter: face operations | sonnet | 7, 8 | Not Started |
 | 11 Converter: Emboss, Derive, components, plane | sonnet | 7, 8 | Not Started |
