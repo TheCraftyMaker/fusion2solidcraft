@@ -142,3 +142,12 @@ def test_cli_summary_names_a_failed_final_compare(make_bundle, tmp_path, monkeyp
     assert cli.main(["convert", plate(make_bundle), str(tmp_path / "out.sc")]) == 0
     summary = capsys.readouterr().out.splitlines()[-1]
     assert "final compare with export.step: differs" in summary
+
+
+def test_cli_summary_when_no_final_compare_ran(make_bundle, tmp_path, monkeypatch, capsys):
+    fake_open(monkeypatch, fake())
+    monkeypatch.setattr(cli, "convert", lambda bundle, session, report, progress: None)
+    assert cli.main(["convert", plate(make_bundle), str(tmp_path / "out.sc")]) == 0
+    out = capsys.readouterr()
+    assert "final compare with export.step: not run" in out.out.splitlines()[-1]
+    assert "differs" not in out.out + out.err

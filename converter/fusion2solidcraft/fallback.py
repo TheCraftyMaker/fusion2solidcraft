@@ -20,15 +20,17 @@ def _picked_token(ctx, pick: dict) -> Optional[str]:
     return ctx.bodies.find(pick.get("component"), pick["name"]) if pick.get("name") else None
 
 
+# The pick role of the bodies that a feature type uses up, as the add-in's PICK_FIELDS names it.
+USED_UP_ROLES = {"Remove": "item", "Combine": "tools"}
+
+
 def _uses_up(ctx, pick: dict) -> bool:
-    """True for a picked body that the feature uses up in Fusion: every body of a Remove, and the tool bodies of a
-    Combine unless Fusion keeps them (isKeepToolBodies)."""
+    """True for a picked body that the feature uses up in Fusion: the item of a Remove, and the tool bodies of a
+    Combine unless Fusion keeps them (is_keep_tool_bodies)."""
     kind = type_key(ctx.feature.get("type", ""))
-    if kind == "Remove":
-        return True
-    if kind == "Combine" and pick.get("role") == "tool":
-        return not ctx.feature.get("properties", {}).get("isKeepToolBodies")
-    return False
+    if pick.get("role") != USED_UP_ROLES.get(kind):
+        return False
+    return not (kind == "Combine" and ctx.feature.get("properties", {}).get("is_keep_tool_bodies"))
 
 
 def _consumed_tokens(ctx, result_bodies: List[dict]) -> List[str]:

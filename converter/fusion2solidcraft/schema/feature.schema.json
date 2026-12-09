@@ -121,6 +121,10 @@
         },
         "isPositiveDirection": {
           "type": "boolean"
+        },
+        "direction": {
+          "$comment": "AllExtentDefinition: Positive, Negative or Symmetric, the name of Fusion's ExtentDirections.",
+          "type": "string"
         }
       }
     },

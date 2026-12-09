@@ -7,9 +7,11 @@ from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import FEATURE_NOT_SUPPORTED, Loss
 from scfakes import FakeSession, box_cm, box_mm, timeline_item
 
-COMBINE = {"index": 4, "name": "Combine1", "type": "Combine", "properties": {}, "picks": [
+# As the add-in writes a Combine: PICK_FIELDS roles "target" and "tools", snake_case properties.
+COMBINE = {"index": 4, "name": "Combine1", "type": "Combine",
+           "properties": {"operation": "Join", "is_keep_tool_bodies": False, "is_new_component": False}, "picks": [
     {"kind": "body", "role": "target", "token": "ta", "name": "A", "component": "Body"},
-    {"kind": "body", "role": "tool", "token": "tb", "name": "B", "component": "Body"},
+    {"kind": "body", "role": "tools", "token": "tb", "name": "B", "component": "Body"},
 ]}
 
 
@@ -54,7 +56,7 @@ def test_fallback_removes_then_imports_and_binds(make_bundle):
 
 
 def test_fallback_keeps_tool_bodies_when_fusion_keeps_them(make_bundle):
-    feature = dict(COMBINE, properties={"isKeepToolBodies": True})
+    feature = dict(COMBINE, properties=dict(COMBINE["properties"], is_keep_tool_bodies=True))
     ctx, session, bodies = setup(make_bundle, feature)
     apply_fallback(ctx, "item-4", loss())
     assert session.calls("remove_bodies")[0][1] == ["A"]
@@ -63,7 +65,7 @@ def test_fallback_keeps_tool_bodies_when_fusion_keeps_them(make_bundle):
 
 def test_fallback_without_result_bodies_only_removes(make_bundle):
     feature = {"index": 4, "name": "Remove1", "type": "Remove", "properties": {},
-               "picks": [{"kind": "body", "token": "tb", "name": "B", "component": "Body"}]}
+               "picks": [{"kind": "body", "role": "item", "token": "tb", "name": "B", "component": "Body"}]}
     ctx, session, bodies = setup(make_bundle, feature, result=[], step=None)
     apply_fallback(ctx, "item-4", loss())
     assert session.calls("import_step") == []
@@ -93,7 +95,16 @@ def test_fallback_keeps_bodies_that_the_result_does_not_list(make_bundle):
 
 def test_fallback_removes_a_remove_target_absent_from_the_result(make_bundle):
     feature = {"index": 4, "name": "Remove1", "type": "Remove", "properties": {},
-               "picks": [{"kind": "body", "role": "target", "token": "to", "name": "Other", "component": "Body"}]}
+               "picks": [{"kind": "body", "role": "item", "token": "to", "name": "Other", "component": "Body"}]}
     ctx, session, _ = setup(make_bundle, feature, result=[], step=None)
     apply_fallback(ctx, "item-4", loss())
     assert sorted(session.bodies) == ["A", "B"]
+
+
+def test_used_up_roles_are_the_add_in_pick_roles():
+    """The roles that fallback treats as used up are the roles the add-in writes for those feature types."""
+    from lib.export_features import PICK_FIELDS
+    from fusion2solidcraft.fallback import USED_UP_ROLES
+
+    for kind, role in USED_UP_ROLES.items():
+        assert role in [r for _, r in PICK_FIELDS[kind]], kind

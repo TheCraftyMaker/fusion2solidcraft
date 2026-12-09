@@ -77,12 +77,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not _write_report(report, report_path):
         return 1
     counts = report.counts()
-    final = "agrees" if report.final_check and report.final_check["ok"] else "differs"
+    final = "not run" if report.final_check is None else "agrees" if report.final_check["ok"] else "differs"
     print(f"Wrote {out}: {counts['converted']} converted, {counts['fallback']} by fallback, {counts['sketch']} sketches, "
           f"efficiency {report.efficiency():.1%}, final compare with export.step: {final}. Report: {report_path}")
     if final == "differs":
-        reasons = report.final_check["reasons"] if report.final_check else []
-        print("The final design differs from export.step: " + "; ".join(reasons), file=sys.stderr)
+        print("The final design differs from export.step: " + "; ".join(report.final_check["reasons"]),
+              file=sys.stderr)
     return 0
 
 

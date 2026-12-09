@@ -1,0 +1,1148 @@
+{
+ "source": "Task 8 tests/fixtures/bundles/extrude.fusion-bundle, written by the add-in in Fusion. Items 4 and 5 are left out: feature 5 predates the TwoSides fix.",
+ "timeline": [
+  {
+   "index": 0,
+   "name": "Sketch1",
+   "type": "Sketch",
+   "health": "ok",
+   "health_message": "",
+   "suppressed": false,
+   "group": null
+  },
+  {
+   "index": 1,
+   "name": "Extrude1",
+   "type": "Extrude",
+   "health": "ok",
+   "health_message": "",
+   "suppressed": false,
+   "group": null
+  },
+  {
+   "index": 2,
+   "name": "Sketch2",
+   "type": "Sketch",
+   "health": "ok",
+   "health_message": "",
+   "suppressed": false,
+   "group": null
+  },
+  {
+   "index": 3,
+   "name": "Extrude2",
+   "type": "Extrude",
+   "health": "ok",
+   "health_message": "",
+   "suppressed": false,
+   "group": null
+  },
+  {
+   "index": 6,
+   "name": "Sketch4",
+   "type": "Sketch",
+   "health": "ok",
+   "health_message": "",
+   "suppressed": false,
+   "group": null
+  },
+  {
+   "index": 7,
+   "name": "Extrude4",
+   "type": "Extrude",
+   "health": "ok",
+   "health_message": "",
+   "suppressed": false,
+   "group": null
+  },
+  {
+   "index": 8,
+   "name": "Sketch5",
+   "type": "Sketch",
+   "health": "ok",
+   "health_message": "",
+   "suppressed": false,
+   "group": null
+  },
+  {
+   "index": 9,
+   "name": "Extrude5",
+   "type": "Extrude",
+   "health": "ok",
+   "health_message": "",
+   "suppressed": false,
+   "group": null
+  },
+  {
+   "index": 10,
+   "name": "Sketch6",
+   "type": "Sketch",
+   "health": "ok",
+   "health_message": "",
+   "suppressed": false,
+   "group": null
+  },
+  {
+   "index": 11,
+   "name": "Extrude6",
+   "type": "Extrude",
+   "health": "ok",
+   "health_message": "",
+   "suppressed": false,
+   "group": null
+  }
+ ],
+ "features": {
+  "1": {
+   "index": 1,
+   "name": "Extrude1",
+   "type": "Extrude",
+   "properties": {
+    "operation": "NewBody",
+    "extent_type": "OneSide",
+    "has_two_extents": false,
+    "extent_one": {
+     "type": "DistanceExtentDefinition",
+     "distance": {
+      "expression": "depth",
+      "value": 0.5
+     }
+    },
+    "extent_two": null,
+    "taper_angle_one": {
+     "expression": "0.0 deg",
+     "value": 0.0
+    },
+    "taper_angle_two": null,
+    "start_extent": {
+     "type": "ProfilePlaneStartDefinition"
+    },
+    "is_solid": true,
+    "is_thin_extrude": false
+   },
+   "picks": [
+    {
+     "kind": "profile",
+     "sketch_index": 0,
+     "point_cm": [
+      1.0,
+      0.5,
+      0.0
+     ],
+     "area_cm2": 2.0,
+     "role": "profile"
+    }
+   ]
+  },
+  "3": {
+   "index": 3,
+   "name": "Extrude2",
+   "type": "Extrude",
+   "properties": {
+    "operation": "NewBody",
+    "extent_type": "Symmetric",
+    "has_two_extents": false,
+    "extent_one": {
+     "type": "DistanceExtentDefinition",
+     "distance": {
+      "expression": "h",
+      "value": 1.0
+     }
+    },
+    "extent_two": null,
+    "taper_angle_one": {
+     "expression": "0.0 deg",
+     "value": 0.0
+    },
+    "taper_angle_two": null,
+    "start_extent": {
+     "type": "ProfilePlaneStartDefinition"
+    },
+    "is_solid": true,
+    "is_thin_extrude": false
+   },
+   "picks": [
+    {
+     "kind": "profile",
+     "sketch_index": 2,
+     "point_cm": [
+      5.0,
+      0.0,
+      0.0
+     ],
+     "area_cm2": 0.7853981633974483,
+     "role": "profile"
+    }
+   ]
+  },
+  "7": {
+   "index": 7,
+   "name": "Extrude4",
+   "type": "Extrude",
+   "properties": {
+    "operation": "Join",
+    "extent_type": "OneSide",
+    "has_two_extents": false,
+    "extent_one": {
+     "type": "DistanceExtentDefinition",
+     "distance": {
+      "expression": "3 mm",
+      "value": 0.30000000000000004
+     }
+    },
+    "extent_two": null,
+    "taper_angle_one": {
+     "expression": "0.0 deg",
+     "value": 0.0
+    },
+    "taper_angle_two": null,
+    "start_extent": {
+     "type": "ProfilePlaneStartDefinition"
+    },
+    "is_solid": true,
+    "is_thin_extrude": false
+   },
+   "picks": [
+    {
+     "kind": "profile",
+     "sketch_index": 6,
+     "point_cm": [
+      2.0,
+      0.5,
+      0.0
+     ],
+     "area_cm2": 0.6000000000000001,
+     "role": "profile"
+    }
+   ]
+  },
+  "9": {
+   "index": 9,
+   "name": "Extrude5",
+   "type": "Extrude",
+   "properties": {
+    "operation": "Cut",
+    "extent_type": "OneSide",
+    "has_two_extents": false,
+    "extent_one": {
+     "type": "DistanceExtentDefinition",
+     "distance": {
+      "expression": "3 mm",
+      "value": 0.30000000000000004
+     }
+    },
+    "extent_two": null,
+    "taper_angle_one": {
+     "expression": "0.0 deg",
+     "value": 0.0
+    },
+    "taper_angle_two": null,
+    "start_extent": {
+     "type": "ProfilePlaneStartDefinition"
+    },
+    "is_solid": true,
+    "is_thin_extrude": false
+   },
+   "picks": [
+    {
+     "kind": "profile",
+     "sketch_index": 8,
+     "point_cm": [
+      0.5,
+      0.5,
+      0.0
+     ],
+     "area_cm2": 0.12566370614359165,
+     "role": "profile"
+    }
+   ]
+  },
+  "11": {
+   "index": 11,
+   "name": "Extrude6",
+   "type": "Extrude",
+   "properties": {
+    "operation": "Intersect",
+    "extent_type": "OneSide",
+    "has_two_extents": false,
+    "extent_one": {
+     "type": "DistanceExtentDefinition",
+     "distance": {
+      "expression": "depth",
+      "value": 0.5
+     }
+    },
+    "extent_two": null,
+    "taper_angle_one": {
+     "expression": "0.0 deg",
+     "value": 0.0
+    },
+    "taper_angle_two": null,
+    "start_extent": {
+     "type": "ProfilePlaneStartDefinition"
+    },
+    "is_solid": true,
+    "is_thin_extrude": false
+   },
+   "picks": [
+    {
+     "kind": "profile",
+     "sketch_index": 10,
+     "point_cm": [
+      5.3999999999999995,
+      0.0,
+      0.0
+     ],
+     "area_cm2": 2.4000000000000004,
+     "role": "profile"
+    }
+   ]
+  }
+ },
+ "sketches": {
+  "0": {
+   "index": 0,
+   "name": "Sketch1",
+   "plane": {
+    "type": "ConstructionPlane",
+    "name": "XY",
+    "token": "/v4BAAAARlJLZXkAH4sIAAAAAAAA/zNQsFAwAEJDBSMgBrOMLIAsQwUTkIiZQjFngfxjB8f1q5d87LjpuW4vUIWRgrGZgpFRcoqBgZmhrkFSsoGuiZFxkm6SpZmBrlFycqKlmXlKcqp5Clgt0AwGNAC2z0ABbB3IehMzAGNq2FSHAAAA"
+   },
+   "transform": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "curves": [
+    {
+     "id": "c0",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "end": [
+       2.0,
+       0.0,
+       0.0
+      ]
+     },
+     "projected_from": null
+    },
+    {
+     "id": "c1",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       2.0,
+       0.0,
+       0.0
+      ],
+      "end": [
+       2.0,
+       1.0,
+       0.0
+      ]
+     },
+     "projected_from": null
+    },
+    {
+     "id": "c2",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       2.0,
+       1.0,
+       0.0
+      ],
+      "end": [
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "projected_from": null
+    },
+    {
+     "id": "c3",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "end": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "projected_from": null
+    }
+   ],
+   "points": [],
+   "constraints": [
+    {
+     "type": "Coincident",
+     "entities": [
+      "c3.end",
+      "origin"
+     ]
+    }
+   ],
+   "dimensions": [
+    {
+     "type": "Linear",
+     "entities": [
+      "c3.end",
+      "c1.start"
+     ],
+     "expression": "w",
+     "value": 2.0
+    },
+    {
+     "type": "Linear",
+     "entities": [
+      "c1.start",
+      "c2.start"
+     ],
+     "expression": "h",
+     "value": 1.0
+    }
+   ]
+  },
+  "2": {
+   "index": 2,
+   "name": "Sketch2",
+   "plane": {
+    "type": "ConstructionPlane",
+    "name": "XY",
+    "token": "/v4BAAAARlJLZXkAH4sIAAAAAAAA/zNQsFAwAEJDBSMgBrOMLIAsQwUTkIiZQjFngfxjB8f1q5d87LjpuW4vUIWRgrGZgpFRcoqBgZmhrkFSsoGuiZFxkm6SpZmBrlFycqKlmXlKcqp5Clgt0AwGNAC2z0ABbB3IehMzAGNq2FSHAAAA"
+   },
+   "transform": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "curves": [
+    {
+     "id": "c0",
+     "type": "SketchCircle",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "center": [
+       5.0,
+       0.0,
+       0.0
+      ],
+      "normal": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "radius": 0.5
+     },
+     "projected_from": null
+    }
+   ],
+   "points": [],
+   "constraints": [],
+   "dimensions": [
+    {
+     "type": "Diameter",
+     "entities": [
+      "c0"
+     ],
+     "expression": "10 mm",
+     "value": 1.0
+    }
+   ]
+  },
+  "6": {
+   "index": 6,
+   "name": "Sketch4",
+   "plane": {
+    "type": "ConstructionPlane",
+    "name": "XY",
+    "token": "/v4BAAAARlJLZXkAH4sIAAAAAAAA/zNQsFAwAEJDBSMgBrOMLIAsQwUTkIiZQjFngfxjB8f1q5d87LjpuW4vUIWRgrGZgpFRcoqBgZmhrkFSsoGuiZFxkm6SpZmBrlFycqKlmXlKcqp5Clgt0AwGNAC2z0ABbB3IehMzAGNq2FSHAAAA"
+   },
+   "transform": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "curves": [
+    {
+     "id": "c0",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       1.5,
+       0.2,
+       0.0
+      ],
+      "end": [
+       2.5,
+       0.2,
+       0.0
+      ]
+     },
+     "projected_from": null
+    },
+    {
+     "id": "c1",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       2.5,
+       0.2,
+       0.0
+      ],
+      "end": [
+       2.5,
+       0.8,
+       0.0
+      ]
+     },
+     "projected_from": null
+    },
+    {
+     "id": "c2",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       2.5,
+       0.8,
+       0.0
+      ],
+      "end": [
+       1.5,
+       0.8,
+       0.0
+      ]
+     },
+     "projected_from": null
+    },
+    {
+     "id": "c3",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       1.5,
+       0.8,
+       0.0
+      ],
+      "end": [
+       1.5,
+       0.19999999999999996,
+       0.0
+      ]
+     },
+     "projected_from": null
+    }
+   ],
+   "points": [],
+   "constraints": [],
+   "dimensions": [
+    {
+     "type": "Linear",
+     "entities": [
+      "c3.end",
+      "c1.start"
+     ],
+     "expression": "10 mm",
+     "value": 1.0
+    },
+    {
+     "type": "Linear",
+     "entities": [
+      "c1.start",
+      "c2.start"
+     ],
+     "expression": "6 mm",
+     "value": 0.6000000000000001
+    }
+   ]
+  },
+  "8": {
+   "index": 8,
+   "name": "Sketch5",
+   "plane": {
+    "type": "ConstructionPlane",
+    "name": "XY",
+    "token": "/v4BAAAARlJLZXkAH4sIAAAAAAAA/zNQsFAwAEJDBSMgBrOMLIAsQwUTkIiZQjFngfxjB8f1q5d87LjpuW4vUIWRgrGZgpFRcoqBgZmhrkFSsoGuiZFxkm6SpZmBrlFycqKlmXlKcqp5Clgt0AwGNAC2z0ABbB3IehMzAGNq2FSHAAAA"
+   },
+   "transform": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "curves": [
+    {
+     "id": "c0",
+     "type": "SketchCircle",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "center": [
+       0.5,
+       0.5,
+       0.0
+      ],
+      "normal": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "radius": 0.19999999999999996
+     },
+     "projected_from": null
+    }
+   ],
+   "points": [],
+   "constraints": [],
+   "dimensions": [
+    {
+     "type": "Diameter",
+     "entities": [
+      "c0"
+     ],
+     "expression": "4 mm",
+     "value": 0.4
+    }
+   ]
+  },
+  "10": {
+   "index": 10,
+   "name": "Sketch6",
+   "plane": {
+    "type": "ConstructionPlane",
+    "name": "XY",
+    "token": "/v4BAAAARlJLZXkAH4sIAAAAAAAA/zNQsFAwAEJDBSMgBrOMLIAsQwUTkIiZQjFngfxjB8f1q5d87LjpuW4vUIWRgrGZgpFRcoqBgZmhrkFSsoGuiZFxkm6SpZmBrlFycqKlmXlKcqp5Clgt0AwGNAC2z0ABbB3IehMzAGNq2FSHAAAA"
+   },
+   "transform": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "curves": [
+    {
+     "id": "c0",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       4.8,
+       -1.0,
+       0.0
+      ],
+      "end": [
+       6.0,
+       -1.0,
+       0.0
+      ]
+     },
+     "projected_from": null
+    },
+    {
+     "id": "c1",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       6.0,
+       -1.0,
+       0.0
+      ],
+      "end": [
+       6.0,
+       1.0,
+       0.0
+      ]
+     },
+     "projected_from": null
+    },
+    {
+     "id": "c2",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       6.0,
+       1.0,
+       0.0
+      ],
+      "end": [
+       4.8,
+       1.0,
+       0.0
+      ]
+     },
+     "projected_from": null
+    },
+    {
+     "id": "c3",
+     "type": "SketchLine",
+     "construction": false,
+     "reference": false,
+     "geometry": {
+      "start": [
+       4.8,
+       1.0,
+       0.0
+      ],
+      "end": [
+       4.8,
+       -1.0,
+       0.0
+      ]
+     },
+     "projected_from": null
+    }
+   ],
+   "points": [],
+   "constraints": [],
+   "dimensions": [
+    {
+     "type": "Linear",
+     "entities": [
+      "c3.end",
+      "c1.start"
+     ],
+     "expression": "12 mm",
+     "value": 1.2000000000000002
+    },
+    {
+     "type": "Linear",
+     "entities": [
+      "c1.start",
+      "c2.start"
+     ],
+     "expression": "20 mm",
+     "value": 2.0
+    }
+   ]
+  }
+ },
+ "results": {
+  "1": [
+   {
+    "token": "/v4BAAAARlJLZXkAH4sIAAAAAAAA/zNQsFAwAEJDBSMgBrOMLIAsQwUTkIiZQjFngfxjB8f1q5d87LjpuW4vUIWRgrGZgpFRcoqBgZmhrkFSsoGuiZFxkm6SpZmBrlFycqKlmXlKcqp5Clgt0AwGNAC2z0ABbB3IeiNLSwBw7/3aiAAAAA==",
+    "name": "Body1",
+    "component": "(Unsaved)",
+    "faces": 6,
+    "edges": 12,
+    "volume_cm3": 1.0,
+    "area_cm2": 7.0,
+    "bbox_cm": [
+     0.0,
+     0.0,
+     0.0,
+     2.0,
+     1.0,
+     0.5
+    ]
+   }
+  ],
+  "3": [
+   {
+    "token": "/v4BAAAARlJLZXkAH4sIAAAAAAAA/zNQsFAwAEJDBSMgBrOMLIAsQwUTkIiZQjFngfxjB8f1q5d87LjpuW4vUIWRgrGZgpFRcoqBgZmhrkFSsoGuiZFxkm6SpZmBrlFycqKlmXlKcqp5Clgt0AwGNAC2z0ABbB3IemNzYwDXQWmliAAAAA==",
+    "name": "Body2",
+    "component": "(Unsaved)",
+    "faces": 3,
+    "edges": 2,
+    "volume_cm3": 0.7853981633974144,
+    "area_cm2": 4.71238898038469,
+    "bbox_cm": [
+     4.5,
+     -0.5,
+     -0.5,
+     5.5,
+     0.5,
+     0.5
+    ]
+   }
+  ],
+  "7": [
+   {
+    "token": "/v4BAAAARlJLZXkAH4sIAAAAAAAA/zNQsFAwAEJDBSMgBrOMLIAsQwUTkIiZQjFngfxjB8f1q5d87LjpuW4vUIWRgrGZgpFRcoqBgZmhrkFSsoGuiZFxkm6SpZmBrlFycqKlmXlKcqp5Clgt0AwGNAC2z0ABbB3IeiNLSwBw7/3aiAAAAA==",
+    "name": "Body1",
+    "component": "(Unsaved)",
+    "faces": 10,
+    "edges": 24,
+    "volume_cm3": 1.09,
+    "area_cm2": 7.9,
+    "bbox_cm": [
+     0.0,
+     0.0,
+     0.0,
+     2.5,
+     1.0,
+     0.5
+    ]
+   }
+  ],
+  "9": [
+   {
+    "token": "/v4BAAAARlJLZXkAH4sIAAAAAAAA/zNQsFAwAEJDBSMgBrOMLIAsQwUTkIiZQjFngfxjB8f1q5d87LjpuW4vUIWRgrGZgpFRcoqBgZmhrkFSsoGuiZFxkm6SpZmBrlFycqKlmXlKcqp5Clgt0AwGNAC2z0ABbB3IeiNLSwBw7/3aiAAAAA==",
+    "name": "Body1",
+    "component": "(Unsaved)",
+    "faces": 12,
+    "edges": 26,
+    "volume_cm3": 1.052300888156921,
+    "area_cm2": 8.276991118430775,
+    "bbox_cm": [
+     0.0,
+     0.0,
+     0.0,
+     2.5,
+     1.0,
+     0.5
+    ]
+   }
+  ],
+  "11": [
+   {
+    "token": "/v4BAAAARlJLZXkAH4sIAAAAAAAA/zNQsFAwAEJDBSMgBrOMLIAsQwUTkIiZQjFngfxjB8f1q5d87LjpuW4vUIWRgrGZgpFRcoqBgZmhrkFSsoGuiZFxkm6SpZmBrlFycqKlmXlKcqp5Clgt0AwGNAC2z0ABbB3IemNzYwDXQWmliAAAAA==",
+    "name": "Body2",
+    "component": "(Unsaved)",
+    "faces": 4,
+    "edges": 6,
+    "volume_cm3": 0.2936149035573561,
+    "area_cm2": 2.623873770156203,
+    "bbox_cm": [
+     4.8,
+     -0.5,
+     0.0,
+     5.5,
+     0.5,
+     0.5
+    ]
+   }
+  ]
+ },
+ "parameters": [
+  {
+   "name": "w",
+   "kind": "user",
+   "expression": "20 mm",
+   "value": 2.0,
+   "unit": "mm",
+   "owner": null,
+   "role": null
+  },
+  {
+   "name": "h",
+   "kind": "user",
+   "expression": "10 mm",
+   "value": 1.0,
+   "unit": "mm",
+   "owner": null,
+   "role": null
+  },
+  {
+   "name": "depth",
+   "kind": "user",
+   "expression": "5 mm",
+   "value": 0.5,
+   "unit": "mm",
+   "owner": null,
+   "role": null
+  },
+  {
+   "name": "d4",
+   "kind": "model",
+   "expression": "w",
+   "value": 2.0,
+   "unit": "mm",
+   "owner": 0,
+   "role": "Linear Dimension-2"
+  },
+  {
+   "name": "d5",
+   "kind": "model",
+   "expression": "h",
+   "value": 1.0,
+   "unit": "mm",
+   "owner": 0,
+   "role": "Linear Dimension-3"
+  },
+  {
+   "name": "d6",
+   "kind": "model",
+   "expression": "depth",
+   "value": 0.5,
+   "unit": "mm",
+   "owner": 1,
+   "role": "AlongDistance"
+  },
+  {
+   "name": "d7",
+   "kind": "model",
+   "expression": "0.0 deg",
+   "value": 0.0,
+   "unit": "deg",
+   "owner": 1,
+   "role": "TaperAngle"
+  },
+  {
+   "name": "d8",
+   "kind": "model",
+   "expression": "10 mm",
+   "value": 1.0,
+   "unit": "mm",
+   "owner": 2,
+   "role": "Diameter Dimension-2"
+  },
+  {
+   "name": "d9",
+   "kind": "model",
+   "expression": "h",
+   "value": 1.0,
+   "unit": "mm",
+   "owner": 3,
+   "role": "AlongDistance"
+  },
+  {
+   "name": "d10",
+   "kind": "model",
+   "expression": "0.0 deg",
+   "value": 0.0,
+   "unit": "deg",
+   "owner": 3,
+   "role": "TaperAngle"
+  },
+  {
+   "name": "d11",
+   "kind": "model",
+   "expression": "10 mm",
+   "value": 1.0,
+   "unit": "mm",
+   "owner": 4,
+   "role": "Diameter Dimension-2"
+  },
+  {
+   "name": "d12",
+   "kind": "model",
+   "expression": "depth",
+   "value": 0.5,
+   "unit": "mm",
+   "owner": 5,
+   "role": "AlongDistance"
+  },
+  {
+   "name": "d13",
+   "kind": "model",
+   "expression": "0.0 deg",
+   "value": 0.0,
+   "unit": "deg",
+   "owner": 5,
+   "role": "TaperAngle"
+  },
+  {
+   "name": "d14",
+   "kind": "model",
+   "expression": "3 mm",
+   "value": 0.30000000000000004,
+   "unit": "mm",
+   "owner": 5,
+   "role": "AgainstDistance"
+  },
+  {
+   "name": "d15",
+   "kind": "model",
+   "expression": "0.0 deg",
+   "value": 0.0,
+   "unit": "deg",
+   "owner": 5,
+   "role": "Side2TaperAngle"
+  },
+  {
+   "name": "d16",
+   "kind": "model",
+   "expression": "10 mm",
+   "value": 1.0,
+   "unit": "mm",
+   "owner": 6,
+   "role": "Linear Dimension-2"
+  },
+  {
+   "name": "d17",
+   "kind": "model",
+   "expression": "6 mm",
+   "value": 0.6000000000000001,
+   "unit": "mm",
+   "owner": 6,
+   "role": "Linear Dimension-3"
+  },
+  {
+   "name": "d18",
+   "kind": "model",
+   "expression": "3 mm",
+   "value": 0.30000000000000004,
+   "unit": "mm",
+   "owner": 7,
+   "role": "AlongDistance"
+  },
+  {
+   "name": "d19",
+   "kind": "model",
+   "expression": "0.0 deg",
+   "value": 0.0,
+   "unit": "deg",
+   "owner": 7,
+   "role": "TaperAngle"
+  },
+  {
+   "name": "d20",
+   "kind": "model",
+   "expression": "4 mm",
+   "value": 0.4,
+   "unit": "mm",
+   "owner": 8,
+   "role": "Diameter Dimension-2"
+  },
+  {
+   "name": "d21",
+   "kind": "model",
+   "expression": "3 mm",
+   "value": 0.30000000000000004,
+   "unit": "mm",
+   "owner": 9,
+   "role": "AlongDistance"
+  },
+  {
+   "name": "d22",
+   "kind": "model",
+   "expression": "0.0 deg",
+   "value": 0.0,
+   "unit": "deg",
+   "owner": 9,
+   "role": "TaperAngle"
+  },
+  {
+   "name": "d23",
+   "kind": "model",
+   "expression": "12 mm",
+   "value": 1.2000000000000002,
+   "unit": "mm",
+   "owner": 10,
+   "role": "Linear Dimension-2"
+  },
+  {
+   "name": "d24",
+   "kind": "model",
+   "expression": "20 mm",
+   "value": 2.0,
+   "unit": "mm",
+   "owner": 10,
+   "role": "Linear Dimension-3"
+  },
+  {
+   "name": "d25",
+   "kind": "model",
+   "expression": "depth",
+   "value": 0.5,
+   "unit": "mm",
+   "owner": 11,
+   "role": "AlongDistance"
+  },
+  {
+   "name": "d26",
+   "kind": "model",
+   "expression": "0.0 deg",
+   "value": 0.0,
+   "unit": "deg",
+   "owner": 11,
+   "role": "TaperAngle"
+  }
+ ]
+}

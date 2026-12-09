@@ -10,6 +10,7 @@ from .rollback import RollbackGuard
 # Fusion enum values by name. A value that is not in a table is written as the number.
 _OPERATION = {0: "Join", 1: "Cut", 2: "Intersect", 3: "NewBody", 4: "NewComponent"}
 _EXTENT_TYPE = {0: "OneSide", 1: "TwoSides", 2: "Symmetric"}
+_DIRECTION = {0: "Positive", 1: "Negative", 2: "Symmetric"}
 _SHELL_TYPE = {0: "Sharp", 1: "Rounded"}
 _FILLET_TYPE = {0: "Rule", 1: "Constant", 2: "Chord", 3: "Variable", 4: "FullRound"}
 
@@ -61,6 +62,8 @@ def _extent(definition):
     for flag in ("isFullLength", "isPositiveDirection"):
         if hasattr(definition, flag):
             rec[flag] = bool(getattr(definition, flag))
+    if hasattr(definition, "direction"):  # AllExtentDefinition
+        rec["direction"] = _enum(_DIRECTION)(definition.direction)
     return rec
 
 
@@ -89,6 +92,11 @@ def _extrude(r, f):
         "is_solid": r.get(f, "isSolid", bool),
         "is_thin_extrude": r.get(f, "isThinExtrude", bool),
     }
+    if extent_type == "Symmetric" and props["extent_one"] is not None:
+        # The symmetric extentDefinition is a DistanceExtentDefinition; the full-length flag is on symmetricExtent.
+        full = r.get(f, "symmetricExtent", lambda s: bool(s.isFullLength))
+        if full is not None:
+            props["extent_one"]["isFullLength"] = full
     if props["is_thin_extrude"]:
         props["thin_wall_thickness_one"] = r.get(f, "thinExtrudeWallThicknessOne", _expr)
         props["thin_wall_thickness_two"] = r.get(f, "thinExtrudeWallThicknessTwo", _expr) if two else None

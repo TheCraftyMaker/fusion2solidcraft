@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import subprocess
 import sys
 import time
@@ -10,7 +11,7 @@ from fusion2solidcraft.context import BodyMap, FeatureContext, NotMapped
 from fusion2solidcraft.convert import convert
 from fusion2solidcraft.mappers import MAPPERS
 from fusion2solidcraft.params import ParamMap
-from fusion2solidcraft.picks import Unresolved
+from fusion2solidcraft.picks import Unresolved, sketch_point_mm
 from fusion2solidcraft.report import Report
 from fusion2solidcraft.session import open_session
 from scfakes import FakeSession, box_cm, box_mm, box_topology, extrude_feature, live_step, rect_sketch, timeline_item
@@ -48,12 +49,55 @@ def test_extrude_fixtures_match_the_schema():
         extrude_feature(1, "B", "Cut", "TwoSides", one=("2 mm", 0.2), two=("3 mm", 0.3)),
         extrude_feature(1, "C", extent="Symmetric", extent_one={"type": "DistanceExtentDefinition", "isFullLength": True,
                                                                  "distance": {"expression": "4 mm", "value": 0.4}}),
+        extrude_feature(1, "T", "Cut", extent_one={"type": "AllExtentDefinition", "direction": "Negative"}),
         extrude_feature(1, "D", start_extent={"type": "OffsetStartDefinition",
                                               "offset": {"expression": "1 mm", "value": 0.1}}),
     ]
     for record in records:
         assert validate(record, schema) == []
     assert validate(extrude_feature(1, "E", operation="Glue"), schema) != []
+
+
+TASK8 = json.loads((Path(__file__).parent / "data" / "task8_extrude.json").read_text(encoding="utf-8"))
+
+
+def task8_bundle(make_bundle):
+    t = TASK8
+    steps = {i: (Path(__file__).parent / "data" / ("task8_extrude_%d.step" % i)).read_bytes() for i in (3, 11)}
+    return make_bundle(t["timeline"], features={int(i): f for i, f in t["features"].items()},
+                       sketches={int(i): s for i, s in t["sketches"].items()},
+                       results={int(i): r for i, r in t["results"].items()}, steps=steps,
+                       parameters=t["parameters"])
+
+
+def test_task8_symmetric_record_lacks_full_length():
+    """Feature 3 is Symmetric. The add-in wrote it before it read symmetricExtent.isFullLength, so its length is
+    either whole or half; Fusion built it whole (bbox z -0.5..0.5 cm with h = 10 mm)."""
+    one = TASK8["features"]["3"]["properties"]["extent_one"]
+    assert TASK8["features"]["3"]["properties"]["extent_type"] == "Symmetric" and "isFullLength" not in one
+    assert TASK8["results"]["3"][0]["bbox_cm"][2::3] == [-0.5, 0.5]
+
+
+@pytest.mark.parametrize("index", [1, 3, 7, 9, 11])
+def test_task8_extrude_records_map(make_bundle, index):
+    """The Extrude records the add-in wrote in Fusion map. SolidCraft's region is the one Fusion recorded."""
+    bundle = load_bundle(task8_bundle(make_bundle))
+    feature = bundle.feature(index)
+    pick = feature["picks"][0]
+    sketch = bundle.sketch(pick["sketch_index"])
+    session = FakeSession()
+    session.profiles[sketch["name"]] = [{"index": 0, "area_mm2": pick["area_cm2"] * 100,
+                                         "centroid_sketch": sketch_point_mm(sketch["transform"], pick["point_cm"])}]
+    ctx = FeatureContext(bundle=bundle, index=index, feature=feature, bodies=BodyMap(),
+                         params=ParamMap(TASK8["parameters"]), session=session,
+                         sketches={pick["sketch_index"]: sketch["name"]})
+    if index == 3:
+        with pytest.raises(NotMapped) as err:
+            MAPPERS["Extrude"](ctx)
+        assert "isFullLength" in err.value.reason
+        return
+    p = mapped(ctx)
+    assert p["sketch"] == sketch["name"] and p["profiles"] == [0]
 
 
 def test_extrude_is_registered_by_its_timeline_type():
@@ -136,11 +180,26 @@ def test_extrude_symmetric(make_bundle):
     assert p["convention"] == "legacy_per_side"
 
 
-def test_extrude_through_all_and_negative_direction(make_bundle):
-    feature = extrude_feature(1, "Hole", "Cut", extent_one={"type": "ThroughAllExtentDefinition",
-                                                            "isPositiveDirection": False})
+def test_extrude_symmetric_without_full_length_does_not_map(make_bundle):
+    one = {"type": "DistanceExtentDefinition", "distance": {"expression": "4 mm", "value": 0.4}}
+    feature = extrude_feature(1, "Rib", extent="Symmetric", extent_one=one)
+    with pytest.raises(NotMapped) as err:
+        MAPPERS["Extrude"](context(make_bundle, feature, []))
+    assert "isFullLength" in err.value.reason
+
+
+@pytest.mark.parametrize("direction, expected", [("Positive", None), ("Negative", "negative")])
+def test_extrude_through_all(make_bundle, direction, expected):
+    feature = extrude_feature(1, "Hole", "Cut", extent_one={"type": "AllExtentDefinition", "direction": direction})
     p = mapped(context(make_bundle, feature, []))
-    assert p["through_all"] is True and p["direction"] == "negative" and "distance" not in p
+    assert p["through_all"] is True and p.get("direction") == expected and "distance" not in p
+
+
+@pytest.mark.parametrize("extent", [{"type": "AllExtentDefinition"},
+                                    {"type": "AllExtentDefinition", "direction": "Symmetric"}])
+def test_extrude_through_all_without_a_side_does_not_map(make_bundle, extent):
+    with pytest.raises(NotMapped):
+        MAPPERS["Extrude"](context(make_bundle, extrude_feature(1, "Hole", "Cut", extent_one=extent), []))
 
 
 def test_extrude_new_body_binds_token(make_bundle):
@@ -341,6 +400,24 @@ def test_live_cut_only_cuts_its_participant(make_bundle, solidcraft_cli, tmp_pat
         assert [i["status"] for i in report.items] == ["sketch", "converted"] * 3, report.items
         volumes = {b["name"]: b["volume_mm3"] for b in session.measure()["bodies"]}
         assert volumes == {"Body1": pytest.approx(980.0), "Body2": pytest.approx(1000.0)}
+    finally:
+        session.close()
+
+
+@pytest.mark.solidcraft
+def test_live_task8_extrudes_convert(make_bundle, solidcraft_cli):
+    """The Task 8 records from Fusion, converted in SolidCraft. They predate two add-in fields, and each gap falls back
+    to Fusion's body: the symmetric Extrude2 has no full-length flag, and the Intersect Extrude6 has no participant
+    bodies, so SolidCraft intersects with Body1 and refuses the empty result."""
+    session = open_session(cli=solidcraft_cli)
+    try:
+        report = Report()
+        convert(load_bundle(task8_bundle(make_bundle)), session, report, lambda *a: None)
+        statuses = {i["index"]: i["status"] for i in report.items}
+        assert statuses == {0: "sketch", 1: "converted", 2: "sketch", 3: "fallback", 6: "sketch", 7: "converted",
+                            8: "sketch", 9: "converted", 10: "sketch", 11: "fallback"}, report.items
+        volumes = {b["name"]: b["volume_mm3"] for b in session.measure()["bodies"]}
+        assert volumes == {"Body1": pytest.approx(1052.3, rel=1e-3), "Body2": pytest.approx(293.6, rel=1e-3)}
     finally:
         session.close()
 

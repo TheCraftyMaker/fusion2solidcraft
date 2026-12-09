@@ -27,12 +27,19 @@ def _required(props: dict, key: str, what: str):
     return value
 
 
-def _side(ctx: FeatureContext, extent: dict, role: str, second: bool) -> Dict[str, object]:
+def _side(ctx: FeatureContext, extent: dict, role: str, second: bool, one_side: bool = False) -> Dict[str, object]:
     kind = extent.get("type")
     if kind == "DistanceExtentDefinition":
         return {"distance2" if second else "distance": ctx.length(role, extent.get("distance"))}
-    if kind == "ThroughAllExtentDefinition":
-        return {"through_all2" if second else "through_all": True}
+    if kind == "AllExtentDefinition":
+        direction = extent.get("direction")
+        if direction != "Positive" and not (one_side and direction == "Negative"):
+            raise NotMapped(f"a through-all extent with the direction {direction} has no mapping",
+                            "solid.extrude with through_all")
+        side: Dict[str, object] = {"through_all2" if second else "through_all": True}
+        if direction == "Negative":
+            side["direction"] = "negative"
+        return side
     raise NotMapped(f"the extent {kind} has no mapping", "solid.extrude with a distance or through_all")
 
 
@@ -83,17 +90,18 @@ def map_extrude(ctx: FeatureContext) -> List[dict]:
     params.update(_profiles(ctx))
     params["operation"] = op
     if extent_type == "OneSide":
-        params.update(_side(ctx, one, "AlongDistance", False))
-        if one.get("isPositiveDirection") is False:
-            params["direction"] = "negative"
+        params.update(_side(ctx, one, "AlongDistance", False, one_side=True))
     elif extent_type == "TwoSides":
         _no_taper(props, "taper_angle_two")
         params.update(_side(ctx, one, "AlongDistance", False))
         params.update(_side(ctx, _required(props, "extent_two", "second extent"), "AgainstDistance", True))
     elif extent_type == "Symmetric":
         params.update(_side(ctx, one, "AlongDistance", False))
+        if not isinstance(one.get("isFullLength"), bool):
+            raise NotMapped("the symmetric extent has no isFullLength, so its distance may be whole or half",
+                            "solid.extrude with direction symmetric")
         params["direction"] = "symmetric"
-        params["convention"] = "total_distance" if one.get("isFullLength") else "legacy_per_side"
+        params["convention"] = "total_distance" if one["isFullLength"] else "legacy_per_side"
     else:
         raise NotMapped(f"the extent type {extent_type} has no mapping", SUGGESTION)
     if start == "OffsetStartDefinition":

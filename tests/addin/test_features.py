@@ -25,7 +25,7 @@ def test_feature_json_extrude():
     owner = fx.body()
     prof = fx.face(owner, point=(1, 2, 3), area=4.0)
     ext = fx.extrude(operation=1, extentType=1, hasTwoExtents=True,
-                 extentDefinition=fx.Obj("TwoSidesExtentDefinition"),
+                 extentDefinition=fx.Obj("TwoSidesDistanceExtentDefinition"),
                  extentOne=fx.Obj("DistanceExtentDefinition", distance=param("-detail_depth", -0.1)),
                  extentTwo=fx.Obj("DistanceExtentDefinition", distance=param("2 mm", 0.2)),
                  taperAngleOne=param("0 deg", 0.0), taperAngleTwo=param("0 deg", 0.0),
@@ -61,6 +61,28 @@ def test_unreadable_participants_keep_the_profile_pick():
     assert [p["kind"] for p in rec["picks"]] == ["profile"]
     assert any("participant" in e for e in rec["properties"]["read_errors"])
     check_schema(rec)
+
+
+def test_symmetric_extrude_records_full_length_from_symmetric_extent():
+    """Fusion gives a symmetric extrude's extentDefinition as a DistanceExtentDefinition without the full-length flag;
+    the flag is on symmetricExtent."""
+    for full in (True, False):
+        ext = _full_extrude(isThinExtrude=False, extentDefinition=fx.Obj("DistanceExtentDefinition",
+                                                                         distance=param("10 mm", 1.0)),
+                            symmetricExtent=fx.Obj("SymmetricExtentDefinition", distance=param("10 mm", 1.0),
+                                                   isFullLength=full))
+        rec = read_feature(3, "Extrude1", "Extrude", ext)
+        check_schema(rec)
+        assert rec["properties"]["extent_one"] == {"type": "DistanceExtentDefinition", "isFullLength": full,
+                                                   "distance": {"expression": "10 mm", "value": 1.0}}
+
+
+@pytest.mark.parametrize("value, name", [(0, "Positive"), (1, "Negative"), (2, "Symmetric")])
+def test_through_all_extrude_records_its_direction(value, name):
+    ext = _full_extrude(extentType=0, isThinExtrude=False, extentDefinition=fx.Obj("AllExtentDefinition", direction=value))
+    rec = read_feature(3, "Extrude1", "Extrude", ext)
+    check_schema(rec)
+    assert rec["properties"]["extent_one"] == {"type": "AllExtentDefinition", "direction": name}
 
 
 def test_extrude_one_sided_reads_taper_angle_and_no_second_extent():
@@ -169,7 +191,8 @@ def test_sketch_curve_pick_validates_against_the_schema():
 
 def _full_extrude(**over):
     attrs = dict(operation=3, extentType=2, hasTwoExtents=False,
-                 extentDefinition=fx.Obj("SymmetricExtentDefinition", distance=param("5 mm", 0.5), isFullLength=True),
+                 extentDefinition=fx.Obj("DistanceExtentDefinition", distance=param("5 mm", 0.5)),
+                 symmetricExtent=fx.Obj("SymmetricExtentDefinition", distance=param("5 mm", 0.5), isFullLength=True),
                  taperAngle=param("0 deg", 0.0),
                  startExtent=fx.Obj("OffsetStartDefinition", offset=param("1 mm", 0.1)),
                  isSolid=True, isThinExtrude=True, thinExtrudeWallThicknessOne=param("0.5 mm", 0.05),
