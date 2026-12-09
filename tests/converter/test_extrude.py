@@ -13,7 +13,7 @@ from fusion2solidcraft.mappers import MAPPERS
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.picks import Unresolved, sketch_point_mm
 from fusion2solidcraft.report import Report
-from fusion2solidcraft.session import open_session
+from fusion2solidcraft.session import StepFailed, open_session
 from scfakes import FakeSession, box_cm, box_mm, box_topology, extrude_feature, live_step, rect_sketch, timeline_item
 
 PARAMS = [
@@ -119,6 +119,7 @@ def test_extrude_one_sided_join(make_bundle):
         "exact_regions": True,
         "operation": "join",
         "distance": "3 mm",
+        "all_bodies_touched": True,
     }
 
 
@@ -145,12 +146,27 @@ def test_participant_not_in_solidcraft_is_unresolved(make_bundle):
         MAPPERS["Extrude"](context(make_bundle, feature, [], bodies))
 
 
+@pytest.mark.parametrize("operation", ["Join", "Cut", "Intersect"])
+def test_without_participants_every_touched_body_takes_part(make_bundle, operation):
+    """Fusion's default participants are the bodies the extrude touches; SolidCraft's all_bodies_touched is the same."""
+    p = mapped(context(make_bundle, extrude_feature(1, "Extrude1", operation), []))
+    assert p["all_bodies_touched"] is True and "targets" not in p
+
+
+def test_participants_replace_all_bodies_touched(make_bundle):
+    bodies = BodyMap()
+    bodies.bind("t1", "Plate")
+    p = mapped(context(make_bundle, extrude_feature(1, "Extrude1", "Cut", picks=[participant("t1", "Plate")]), [],
+                       bodies))
+    assert p["targets"] == ["Plate"] and "all_bodies_touched" not in p
+
+
 def test_new_body_ignores_participants(make_bundle):
     bodies = BodyMap()
     bodies.bind("t1", "Plate")
     feature = extrude_feature(1, "Extrude1", picks=[participant("t1", "Plate")])
     p = mapped(context(make_bundle, feature, [box_cm("t9", "Body2", 0, 0, 0, 1, 1, 1)], bodies))
-    assert "targets" not in p
+    assert "targets" not in p and "all_bodies_touched" not in p
 
 
 def test_extrude_two_sided_cut(make_bundle):
@@ -406,9 +422,10 @@ def test_live_cut_only_cuts_its_participant(make_bundle, solidcraft_cli, tmp_pat
 
 @pytest.mark.solidcraft
 def test_live_task8_extrudes_convert(make_bundle, solidcraft_cli):
-    """The Task 8 records from Fusion, converted in SolidCraft. They predate two add-in fields, and each gap falls back
-    to Fusion's body: the symmetric Extrude2 has no full-length flag, and the Intersect Extrude6 has no participant
-    bodies, so SolidCraft intersects with Body1 and refuses the empty result."""
+    """The Task 8 records from Fusion, converted in SolidCraft. The symmetric Extrude2 has no full-length flag (the
+    add-in wrote it before it read one) and falls back to Fusion's body. The Intersect Extrude6 has no participant
+    picks; with all_bodies_touched SolidCraft also takes Body1, which it does not touch, and refuses the empty result
+    (see test_live_solidcraft_intersect_takes_untouched_bodies), so it falls back too."""
     session = open_session(cli=solidcraft_cli)
     try:
         report = Report()
@@ -418,6 +435,34 @@ def test_live_task8_extrudes_convert(make_bundle, solidcraft_cli):
                             8: "sketch", 9: "converted", 10: "sketch", 11: "fallback"}, report.items
         volumes = {b["name"]: b["volume_mm3"] for b in session.measure()["bodies"]}
         assert volumes == {"Body1": pytest.approx(1052.3, rel=1e-3), "Body2": pytest.approx(293.6, rel=1e-3)}
+    finally:
+        session.close()
+
+
+@pytest.mark.solidcraft
+def test_live_solidcraft_intersect_takes_untouched_bodies(solidcraft_cli):
+    """SolidCraft 0.58: an intersect with all_bodies_touched also takes a body it does not touch, and removes it or
+    refuses the step. Fusion leaves such a body as it is. When this test fails, SolidCraft follows Fusion and an
+    intersect without participant picks can convert."""
+    session = open_session(cli=solidcraft_cli)
+    try:
+        session.batch([
+            {"command": "solid.box", "params": {"length": 25, "width": 10, "height": 5, "corner": [0, 0, 0],
+                                                "body_name": "Far"}},
+            {"command": "solid.cylinder", "params": {"radius": 5, "height": 10, "base": [50, 0, -5],
+                                                     "body_name": "Near", "operation": "new"}},
+            {"command": "sketch.create", "params": {"name": "S", "plane": "XY"}},
+            {"command": "sketch.line", "params": {"points": [[48, -10], [60, -10], [60, 10], [48, 10], [48, -10]]}},
+            {"command": "sketch.finish", "params": {}},
+        ])
+        try:
+            session.batch([{"command": "solid.extrude", "params": {
+                "sketch": "S", "profiles": [0], "exact_regions": True, "operation": "intersect", "distance": "5 mm",
+                "all_bodies_touched": True}}])
+        except StepFailed as err:
+            assert "Far" in err.message
+            return
+        assert "Far" not in session.body_names()
     finally:
         session.close()
 
