@@ -70,7 +70,7 @@ Executors read the spec and this plan in full.
 | 7 Converter: loop, picks, check, fallback, report, CLI, extrude | opus | 6 | Completed |
 | 8 Test fixtures from scripts | sonnet | 3, 4 | Completed |
 | 9 Converter: body operations | sonnet | 7, 8 | In Progress |
-| 10 Converter: face operations | sonnet | 7, 8 | In Progress |
+| 10 Converter: face operations | sonnet | 7, 8 | Completed |
 | 11 Converter: Emboss, Derive, components, plane | sonnet | 7, 8 | In Progress |
 | 12 Acceptance on the police station "Body" | sonnet | 9, 10, 11, user repaired Extrude42 | Blocked |
 
