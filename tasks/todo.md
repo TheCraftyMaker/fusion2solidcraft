@@ -83,7 +83,7 @@ Executors read the spec and this plan in full.
   Task 4 runs after Task 3, because it fills in Task 3's `lib/hooks.py` and uses its fake Fusion objects.
 - Task 7 blocks Tasks 9 to 11, because they plug mappers into its loop and use its pick and check functions.
 - After Task 7 and Task 8: Tasks 9, 10 and 11 run in parallel. Each owns its own mapper file and test file.
-- Task 12 is blocked until the user repairs Extrude42 in Fusion and saves a new version.
+- Task 12 needs no repair: Extrude42 is a linked feature, and the add-in reads it through Extrude16 in Window.
 - Each task ends with a review by a fresh reviewer subagent, given the spec, this plan and the task's diff.
 
 ## File structure
@@ -648,12 +648,12 @@ Report: files changed, pytest output, and each option that became a loss.
 
 ### Task 12: Acceptance on the police station "Body"
 
-**Blocked:** the user must repair Extrude42 in Fusion and save a new version first.
+**Blocked:** none. Extrude42 is a linked feature; the add-in reads it through Extrude16 in Window.
 
 **Files:**
 - Create: `docs/acceptance-v1.md`
 
-- [ ] **Step 1:** Open the repaired police station "Body" design. Confirm no timeline item has an error or a warning.
+- [ ] **Step 1:** The police station "Body" design is open and active. Confirm no timeline item has an error or a warning.
 - [ ] **Step 2:** Export it with the add-in. Record time, bundle size and Fusion's peak memory. Confirm the marker is
   back and `isModified` is `False`. Close without saving.
 - [ ] **Step 3:** Run `fusion2solidcraft convert police-body.fusion-bundle police-body.sc --report

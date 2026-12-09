@@ -130,8 +130,7 @@ These were decided with the user:
 - **A design with errors is repaired first.** The add-in exports only a design whose timeline items all compute
   without an error or a warning. The add-in and the converter report each broken item to the user who started the
   export or the conversion. They do not repair the design, and they do not work around a broken item. The user repairs
-  the design in Fusion. For the police station design, the user repairs Extrude42 and saves a new version before the
-  acceptance export.
+  the design in Fusion.
 - **The acceptance result can be partial.** Version 1 is done when the final geometry agrees with `export.step` and
   each item that did not convert has a named loss.
 - **A script makes the test fixtures.** A Fusion script builds each small test design, and the add-in exports it.
