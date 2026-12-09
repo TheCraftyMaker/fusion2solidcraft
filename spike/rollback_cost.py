@@ -17,7 +17,7 @@ PICK_FIELDS = {
     'ShellFeature': ['inputEntities'],
     'DeleteFaceFeature': ['deletedFaces'],
     'MoveFeature': ['inputEntities'],
-    'OffsetFacesFeature': ['faces'],
+    'OffsetFacesFeature': ['inputFaces'],
     'ExtrudeFeature': ['profile'],
 }
 
@@ -163,7 +163,8 @@ def main(cfg):
             med = rs[len(rs) // 2] if len(rs) % 2 else (rs[len(rs) // 2 - 1] + rs[len(rs) // 2]) / 2
             print(json.dumps({'type': k, 'n': len(v), 'roll_median_s': round(med, 3), 'roll_max_s': rs[-1],
                               'roll_total_s': round(sum(rs), 3), 'cap_median_s': round(sorted(cs)[len(cs) // 2], 3),
-                              'cap_total_s': round(sum(cs), 3), 'errors': sum('err' in r for r in v)}))
+                              'cap_total_s': round(sum(cs), 3), 'errors': sum('err' in r for r in v),
+                              'items_with_no_picks': sum(1 for r in v if r.get('n') == 0)}))
         print(json.dumps({'status': status, 'restore_s': restore_s, 'marker_start': start, 'marker_now': tl.markerPosition,
                           'marker_restored': marker_ok, 'isModified_before': mod0,
                           'isModified_after': design.parentDocument.isModified,

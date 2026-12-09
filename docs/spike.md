@@ -2,56 +2,53 @@
 
 Design: the police station "Body" design (HexFold > Minipolis > 02 - Police Station, lineage
 `urn:adsk.wipprod:dm.lineage:ziHe9JMlSt-eED8tvM3Z1w`), Fusion 2707.1.23, 236 timeline items.
-Scripts in `spike/`: `rollback_cost.py`, `token_stability.py`, `result_step_cost.py`, `design_facts.py`.
+Scripts in `spike/`: `rollback_cost.py`, `token_stability.py`, `body_token_chain.py`, `result_step_cost.py`,
+`design_facts.py`.
 Each script records the marker position at the start and puts it back first in a `finally` block, then checks it.
 None saves the design.
 
 ## Gate verdict
 
-The gate stops the plan. One of its two conditions is met.
-
-- Time: passes. Rollback and capture of all 96 picked items take 3.7 s to 5.8 s in total (limit: 30 minutes).
+- Time: passes. Rollback and capture of all 96 picked items take 3.4 s to 5.8 s in total (limit: 30 minutes).
   The longest single rollback was 0.455 s.
-- Entity tokens: the stop condition is met for faces and edges. The token of a face or edge changes when the marker
-  moves forward over later features, also when its geometry does not change. Between marker positions 190 and 210,
-  404 of 1,173 faces (34 %) and 1,187 of 3,460 edges (34 %) with a unique geometric signature have a different token.
-  Body tokens did not change in any of 20 candidates (see "Entity token stability").
-
-The bundle design in the spec does not use face or edge tokens across marker positions: it records a point, a type and
-a size for each face and edge pick, and uses tokens for bodies only. The plan must still be re-planned with the user,
-as the gate rule says.
+- Face and edge tokens: not stable. The token of a face or edge changes when the marker moves forward over later
+  features, also when its geometry does not change (34 % of faces and edges between positions 190 and 210).
+  The bundle picks faces and edges by world point.
+- Body tokens: stable. 163 of 164 picked-body cases match, 0 changed, 1 has no earlier feature to compare (the derived
+  body "Chassis"). The match needs the token of the native body: a body that is read through an occurrence has a
+  different token (see "Body tokens across modifying features").
 
 ## Rollback time per feature type
 
 Time to set `timeline.markerPosition` to the index of the item, in ascending order of index, starting at the end.
 Capture is the time to read the picks of the item (bodies, faces, edges, profile) with the data the add-in records.
-The first run is the first measurement on this design. The second run was after the design was closed and opened
-again, and is faster.
+The table is the last of several passes. The totals of the 96 rollbacks over all passes were 3.2 s to 5.5 s, and the
+longest single rollback was 0.455 s (Move1).
 
-| Feature type | Items | Median (s) | Max (s) | Total, run 1 (s) | Total, run 2 (s) | Capture total, run 1 (s) |
+| Feature type | Items | Rollback median (s) | Rollback max (s) | Rollback total (s) | Capture total (s) | Items with no picks |
 |---|---:|---:|---:|---:|---:|---:|
-| Split Body | 20 | 0.058 | 0.138 | 1.270 | 0.854 | 0.079 |
-| Remove | 24 | 0.033 | 0.072 | 0.786 | 0.695 | 0.028 |
-| Combine | 7 | 0.115 | 0.172 | 0.684 | 0.391 | 0.037 |
-| Fillet | 11 | 0.039 | 0.116 | 0.621 | 0.373 | 0.054 |
-| Shell | 2 | 0.057 | 0.083 | 0.114 | 0.044 | 0.012 |
-| Delete Face | 13 | 0.036 | 0.091 | 0.579 | 0.463 | 0.034 |
-| Move | 2 | 0.304 | 0.455 | 0.608 | 0.364 | 0.005 |
-| Offset Faces | 17 | 0.036 | 0.133 | 0.852 | 0.565 | 0.013 |
-| All 8 types | 96 | - | 0.455 | 5.514 | 3.749 | 0.262 |
-| Extrude (15 unread profiles) | 15 | 0.036 | 0.078 | 0.641 | 0.425 | 0.093 |
+| Split Body | 20 | 0.023 | 0.079 | 0.657 | 0.049 | 0 |
+| Remove | 24 | 0.021 | 0.054 | 0.623 | 0.026 | 0 |
+| Combine | 7 | 0.048 | 0.075 | 0.339 | 0.019 | 0 |
+| Fillet | 11 | 0.028 | 0.061 | 0.360 | 0.039 | 0 |
+| Shell | 2 | 0.021 | 0.022 | 0.043 | 0.009 | 0 |
+| Delete Face | 13 | 0.023 | 0.054 | 0.358 | 0.023 | 0 |
+| Move | 2 | 0.186 | 0.300 | 0.373 | 0.004 | 0 |
+| Offset Faces | 17 | 0.024 | 0.081 | 0.493 | 0.031 | 0 |
+| All 8 types | 96 | - | 0.300 | 3.246 | 0.200 | 0 |
+| Extrude (15 unread profiles) | 15 | 0.022 | 0.051 | 0.412 | 0.033 | 0 |
 
-Median and maximum are from run 1.
-
+- The picks of Offset Faces are in `OffsetFacesFeature.inputFaces`. The property `faces` holds the result faces and is
+  empty at the marker position before the feature.
 - No pick read failed after a rollback. This includes the 15 extrudes whose profile does not read at the end of the
   timeline. Their profile reads as BRepFace objects after a rollback. Extrude42 (index 187) read 2 picks without an
   error.
 - Without a rollback, all 15 profile reads raise `RuntimeError` with the text `2 : InternalValidationError : res...`.
   `design_facts.py` and `rollback_cost.py` record the exception type.
-- Jumps from the end of the timeline, run 1 / run 2: to item 0 in 0.393 s / 0.278 s, to item 118 in 0.321 s / 0.210 s,
-  to item 6 in 0.363 s / 0.277 s.
-- Return jumps to the end, run 1 / run 2: from item 0 0.721 s / 0.449 s, from item 6 0.624 s / 0.476 s,
-  from item 118 9.288 s / 5.800 s. A forward move over many items recomputes them, so the return from the middle of the
+- Jumps from the end of the timeline (two passes): to item 0 in 0.28 s to 0.39 s, to item 118 in 0.21 s to 0.32 s,
+  to item 6 in 0.28 s to 0.36 s.
+- Return jumps to the end (two passes): from item 0 0.45 s to 0.72 s, from item 6 0.48 s to 0.62 s,
+  from item 118 5.8 s to 9.3 s. A forward move over many items recomputes them, so the return from the middle of the
   timeline is the slowest move.
 
 ## Capture time per state
@@ -111,17 +108,92 @@ Origin 190, later positions 210 and 236:
 
 - Face and edge tokens do change. The changes happen at the features between the two positions: the counts at 210 and
   236 are equal for the candidates of origin 190.
-- Body tokens did not change in 20 candidate bodies (6, 1 and 13 in the three runs). Candidate bodies are bodies whose
-  name, volume and counts do not change between the positions. The runs say nothing about the token of a body that a
-  later feature changed. A first version of the script (a sample of 10 entities at the end of the timeline) saw one
-  body keep its token while its volume changed, and 10 cases where a face or edge signature had a different token.
-- Moving the marker to a position and back to the same position gives the same tokens (30 of 30 in the first
-  version). This shows that the tokens are repeatable. It does not show that they are stable between positions.
+- A move to a position and back to the same position gives the same tokens (30 of 30 sampled entities). This shows
+  that tokens are repeatable. It does not show that they are stable between positions.
 
-Consequence for the bundle: a face or edge token read at one marker position cannot find the same face or edge at
-another position. The add-in must find the picks of a feature at the marker position just before that feature, and must
-record a point, a type and a size for each pick, as the spec says. A bundle that stores face or edge tokens for the
-converter to use across features does not work. A body token links a body across positions when the body does not change.
+### Features that change face and edge tokens between positions 190 and 210
+
+Origin 190, one snapshot at each position from 191 to 210 (1,208 face candidates and 3,511 edge candidates).
+Position p is the state after timeline item p-1. The table lists the positions where the number of changed tokens grows.
+
+| Position | Item that ran last | Faces changed (total) | Edges changed (total) |
+|---:|---|---:|---:|
+| 192 | 191 Extrude43 | 21 | 57 |
+| 193 | 192 OffsetFaces10 | 28 | 81 |
+| 195 | 194 Fillet12 | 31 | 90 |
+| 197 | 196 Extrude45 | 63 | 171 |
+| 210 | 209 Extrude53 | 439 | 1,238 |
+
+The other items between 190 and 209 (Extrude44, 47, 48, 49, 50, 51 and 52, Fillet14, Fillet15, and the sketches) change
+no token of the candidates. Extrude53 changes 376 faces and 1,067 edges, which is most of the 36 % at position 210.
+Body tokens do not change at any of these positions (13 of 13 candidates).
+
+Consequence for the bundle: faces and edges are picked by world point. The add-in records a point, a type and a size
+for each face and edge pick at the marker position just before the feature, and the converter resolves the point in
+SolidCraft. A face or edge token read at one marker position cannot find the same face or edge at another position.
+
+## Body tokens across modifying features
+
+`body_token_chain.py` tests what the converter needs: a picked body keeps the token that the feature that last changed
+it reported.
+
+Method:
+
+- Phase A. For each of the 236 timeline items i, the marker goes to i+1 and the script records result(i): the bodies in
+  `feature.bodies` with token, name, component, volume, face count and edge count. 185 items have a `bodies` property
+  (25 of them return no body, for example Derive and Remove). 51 items have none (sketches, planes, occurrences).
+- Phase B. For each of the 96 picked items k (Split Body, Remove, Combine, Fillet, Shell, Delete Face, Move,
+  Offset Faces), the marker goes to k. The script takes every picked body: targets, tools and the owner bodies of picked
+  faces and edges. T is the token of that body.
+- j is the latest item before k whose result(j) holds a body with the same name and component. Match: T equals the token
+  in result(j). Changed: T is different. Unknown: no such j.
+
+Results for 164 picked-body cases (all 96 items read, 0 read errors):
+
+| Item k | Match | Changed | Unknown |
+|---|---:|---:|---:|
+| Split Body | 50 | 0 | 0 |
+| Remove | 24 | 0 | 0 |
+| Combine | 37 | 0 | 0 |
+| Fillet | 11 | 0 | 0 |
+| Shell | 2 | 0 | 0 |
+| Delete Face | 13 | 0 | 0 |
+| Move | 6 | 0 | 1 |
+| Offset Faces | 20 | 0 | 0 |
+| Total | 163 | 0 | 1 |
+
+| Item j that last changed the body | Match | Changed | Unknown |
+|---|---:|---:|---:|
+| Extrude | 48 | 0 | 0 |
+| Split Body | 64 | 0 | 0 |
+| Combine | 14 | 0 | 0 |
+| Offset Faces | 11 | 0 | 0 |
+| Delete Face | 10 | 0 | 0 |
+| Copy/Paste Body | 6 | 0 | 0 |
+| Move | 6 | 0 | 0 |
+| Fillet | 2 | 0 | 0 |
+| Shell | 1 | 0 | 0 |
+| Emboss | 1 | 0 | 0 |
+| none | 0 | 0 | 1 |
+
+- The unknown case is item 1 (Move1) with the body "Chassis" in the component "Body". `DeriveFeature.bodies` is empty, so
+  no earlier feature reports it. The state holds one token for this body at every position up to k.
+- Occurrence bodies: 37 of the 164 picks are bodies of the sub-components `Supports` and `Window`. The API returns
+  them as proxies in the context of an occurrence, and the proxy token differs from the native token in all 37 cases.
+  Compared with the token of the proxy, these 37 cases are "changed". Compared with the token of `nativeObject`, they
+  match. The native token of such a body does not change between j+1 and k (1 distinct token in the state at each of those
+  positions, 37 of 37). The add-in must record `nativeObject.entityToken` for a body that has an assembly context.
+- Body names are unique per component. At the marker position after each of the 236 items, and at each of the 96 picked
+  positions, the number of component and name pairs that occur more than once is 0.
+- Phase A took 16 s and phase B 8 s for the whole timeline.
+
+Verdict for bodies: stable. 163 of 164 cases match, 0 changed, 1 unknown. The condition is that the add-in records the
+token of the native body.
+
+Consequence for the bundle: the converter can map a Fusion body to a SolidCraft body by the token of the native body.
+The add-in records, in each `results/<index>.json`, the token and the name of every body that the feature reports, and,
+for each pick, the token of the native owner body. For the derived body and for any body that no feature reports, the
+converter falls back to the component and the name, which are unique per component at every position of this design.
 
 ## STEP export of the bodies after one feature
 
@@ -168,11 +240,11 @@ component, and closes the scratch document without saving. The marker is at the 
 
 ## Memory
 
-- Fusion private memory, sampled before and after a full run: 4.11 GB before and 4.26 GB after (second run), 4.13 GB
-  at the start of `design_facts.py`. The research report gives 4.03 GB.
-- The peak private memory of the Fusion process since Fusion started is 6.48 GB (`PeakPagefileUsage`). It was the
-  same before and after the second run, so the runs of this spike did not raise it. It is a ceiling, not a measurement
-  of the add-in. The first run was not sampled before it ran.
+- Fusion private memory, sampled before and after a full `rollback_cost.py` run: 4.11 GB before and 4.26 GB after in
+  one run, 4.38 GB and 4.38 GB in another. At the start of `design_facts.py` it was 4.13 GB. The research report gives
+  4.03 GB.
+- The peak private memory of the Fusion process since Fusion started is 6.48 GB (`PeakPagefileUsage`). It was the same
+  before and after every run, so the runs of this spike did not raise it. It is a ceiling, not a measurement of the add-in.
 
 ## Document state
 
