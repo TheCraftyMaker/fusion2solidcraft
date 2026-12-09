@@ -93,3 +93,38 @@ class FakeWriter:
 
     def abort(self):
         self.aborted = True
+
+
+class MarkerItem(Obj):
+    """A timeline item whose health state is rolled_state while the marker is at or before it."""
+
+    def __init__(self, name, entity, state=0, rolled_state=4, message=""):
+        super().__init__("TimelineObject", name=name, entity=entity, errorOrWarningMessage=message,
+                         isSuppressed=False, parentGroup=None)
+        self.timeline = None
+        self.index = None
+        self._state, self._rolled = state, rolled_state
+
+    @property
+    def healthState(self):
+        return self._rolled if self.timeline.markerPosition <= self.index else self._state
+
+
+class MarkerTimeline(Coll):
+    """A timeline that records every marker move."""
+
+    def __init__(self, items, marker):
+        super().__init__(items)
+        self._marker = marker
+        self.moves = []
+        for i, item in enumerate(items):
+            item.timeline, item.index = self, i
+
+    @property
+    def markerPosition(self):
+        return self._marker
+
+    @markerPosition.setter
+    def markerPosition(self, value):
+        self.moves.append(value)
+        self._marker = value

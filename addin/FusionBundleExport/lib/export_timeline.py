@@ -15,7 +15,21 @@ def item_type(item):
 
 
 def read_timeline(design):
+    """Reads every item with the marker at the end, because Fusion reports items after the marker as rolled back.
+
+    The marker goes back to its first position afterwards, also when a read fails."""
     timeline = design.timeline
+    start = timeline.markerPosition
+    if start != timeline.count:
+        timeline.markerPosition = timeline.count
+    try:
+        return _read_items(timeline)
+    finally:
+        if timeline.markerPosition != start:
+            timeline.markerPosition = start
+
+
+def _read_items(timeline):
     items = []
     for i in range(timeline.count):
         item = timeline.item(i)

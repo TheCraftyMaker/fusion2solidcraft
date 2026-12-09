@@ -10,7 +10,7 @@ from lib.common import member
 from lib.export_components import read_components
 from lib.export_params import read_parameters
 from lib.export_sketches import read_sketch
-from lib.export import UnhealthyDesign, export_design, export_file
+from lib.export import UnhealthyDesign, check_health, export_design, export_file
 from lib.zipwriter import BundleWriter
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "broken_message.txt"
@@ -163,3 +163,35 @@ def test_complete_bundle_loads_back(tmp_path):
     assert bundle.sketch(0)["name"] == "Sketch1"
     assert bundle.parameters()[0]["name"] == "p"
     assert bundle.manifest["fusion_version"] == "2707"
+
+
+def marker_design(items, marker):
+    design = fx.FakeDesign([])
+    design.timeline = fx.MarkerTimeline(items, marker)
+    return design
+
+
+def test_health_gate_reads_at_end_and_restores_marker():
+    items = [fx.MarkerItem("Sketch1", fx.sketch()), fx.MarkerItem("Extrude1", fx.Obj("ExtrudeFeature"))]
+    design = marker_design(items, 1)
+    check_health(design)
+    assert design.timeline.moves == [2, 1]
+
+
+def test_health_gate_reports_state_4_at_end_and_restores_marker():
+    items = [fx.MarkerItem("Sketch1", fx.sketch()),
+             fx.MarkerItem("Extrude42", fx.Obj("ExtrudeFeature"), state=4)]
+    design = marker_design(items, 1)
+    with pytest.raises(UnhealthyDesign) as err:
+        check_health(design)
+    assert str(err.value).splitlines()[-1] == "  1  Extrude42  error  (no message from Fusion)"
+    assert design.timeline.moves == [2, 1]
+
+
+def test_health_gate_restores_marker_when_read_raises():
+    items = [fx.MarkerItem("Sketch1", fx.sketch())]
+    design = marker_design(items, 0)
+    del items[0].__dict__["name"]
+    with pytest.raises(AttributeError):
+        check_health(design)
+    assert design.timeline.moves == [1, 0]
