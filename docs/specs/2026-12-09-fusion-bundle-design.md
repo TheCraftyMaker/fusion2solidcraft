@@ -339,7 +339,8 @@ The converter records named losses in its report, with this prefix:
 
 Version 1 is done when all of these are true:
 
-- The user repaired Extrude42 in the police station "Body" design, and no timeline item has an error or a warning.
+- No timeline item of the police station "Body" design has an error or a warning. The add-in reads a linked feature,
+  such as Extrude42, through its linked features.
 - The add-in exports that design to a bundle, and the add-in does not change or save the design.
 - The add-in refuses a test design that has a broken timeline item. Its message to the user names the item and gives
   the Fusion error text. The design is not changed.
