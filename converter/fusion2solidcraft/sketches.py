@@ -1,0 +1,404 @@
+"""Sketches: one bundle sketch record becomes the SolidCraft steps that draw, constrain and dimension it.
+
+The record shape is defined in schema/sketch.schema.json. A curve whose `projected_from` is null, or that SolidCraft cannot
+project, is drawn and fixed.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from typing import Dict, List, Optional, Set, Tuple
+
+from .params import ParamMap
+from .report import FEATURE_NOT_SUPPORTED, SKETCH_CONSTRAINT_DROPPED, Loss
+from .units import cm_to_mm, is_formula, point_mm, rad_to_deg
+
+Step = Dict[str, object]
+
+_SAFE = re.compile(r"[^A-Za-z0-9_]")
+_LENGTH_DIMENSIONS = ("diameter", "radius", "radial", "linear", "offset", "offsetcurves", "horizontal", "vertical", "aligned", "distance")
+
+
+def _norm(name: str) -> str:
+    text = name.lower().replace("_", "").replace("-", "").replace(" ", "")
+    if text.startswith("sketch"):
+        text = text[len("sketch"):]
+    if text.endswith("constraint"):
+        text = text[: -len("constraint")]
+    if text.endswith("dimension"):
+        text = text[: -len("dimension")]
+    return text
+
+
+def _curve_kind(curve: dict) -> Optional[str]:
+    """The SolidCraft id letter for a curve, or None when it has no mapping."""
+    norm_type = _norm(curve["type"])
+    fixed = {"line": "l", "arc": "a", "circle": "c", "ellipse": "e"}
+    if norm_type in fixed:
+        return fixed[norm_type]
+    g = curve["geometry"]
+    if norm_type in ("ellipticalarc", "text") or "control_points" not in g or "knots" not in g:
+        return None
+    weights = g.get("weights")
+    rational = bool(weights) and any(abs(w - 1.0) > 1e-12 for w in weights)
+    if g.get("periodic") or (rational and g.get("degree") != 2):
+        return None
+    return "s"
+
+
+def _xy(p) -> List[float]:
+    return point_mm(list(p)[:2])
+
+
+def _plane(sketch: dict) -> dict:
+    t = sketch.get("transform") or []
+    if len(t) == 16:
+        # Matrix3D as a row-major array: the columns are the sketch x axis, y axis and origin.
+        return {
+            "origin": point_mm([t[3], t[7], t[11]]),
+            "x_dir": [t[0], t[4], t[8]],
+            "y_dir": [t[1], t[5], t[9]],
+        }
+    raise ValueError(f"sketch {sketch.get('name')!r} has no 16-number transform")
+
+
+def _sample(curve: dict, kind: str) -> List[float]:
+    """A point on the curve, to tell sketch.offset which side to offset to."""
+    g = curve["geometry"]
+    if kind == "l":
+        a, b = g["start"], g["end"]
+        return _xy([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
+    if kind == "c":
+        c = g["center"]
+        return _xy([c[0] + g["radius"], c[1]])
+    if kind == "a":
+        c, s, e = g["center"], g["start"], g["end"]
+        a0 = math.atan2(s[1] - c[1], s[0] - c[0])
+        a1 = math.atan2(e[1] - c[1], e[0] - c[0])
+        clockwise = (g.get("normal") or [0, 0, 1])[2] < 0
+        sweep = (a0 - a1) % (2 * math.pi) if clockwise else (a1 - a0) % (2 * math.pi)
+        mid = a0 + (-sweep if clockwise else sweep) / 2
+        r = math.hypot(s[0] - c[0], s[1] - c[1])
+        return _xy([c[0] + r * math.cos(mid), c[1] + r * math.sin(mid)])
+    pts = g.get("fit_points") or g.get("control_points") or [g.get("center", [0, 0])]
+    return _xy(pts[len(pts) // 2])
+
+
+class _Offset:
+    def __init__(self, parents: List[str], children: List[str], distance: dict, distance_index: int):
+        self.parents, self.children = parents, children
+        self.distance, self.distance_index = distance, distance_index
+        self.tried = False
+        self.ok = False
+
+
+class _Builder:
+    def __init__(self, index: int, sketch: dict, params: ParamMap):
+        self.index, self.sketch, self.params = index, sketch, params
+        self.steps: List[Step] = []
+        self.losses: List[Loss] = []
+        self.ids: Dict[str, str] = {}
+        self.point_ids: Set[str] = set()
+        self.counters = {"l": 0, "c": 0, "a": 0, "e": 0, "s": 0}
+        self.unsure: Set[str] = set()
+        self.projected: Set[Tuple[str, Tuple[float, ...]]] = set()
+        self.curves = {c["id"]: c for c in sketch["curves"]}
+        self.used_dimensions: Set[int] = set()
+        self.offsets = self._find_offsets()
+        self.offset_of = {child: off for off in self.offsets.values() for child in off.children}
+
+    def loss(self, code: str, message: str, suggestion: Optional[str] = None) -> None:
+        self.losses.append(Loss(code, self.index, message, suggestion))
+
+    def _find_offsets(self) -> Dict[int, _Offset]:
+        found: Dict[int, _Offset] = {}
+        for ci, con in enumerate(self.sketch["constraints"]):
+            if _norm(con["type"]) != "offset":
+                continue
+            ents = con["entities"]
+            for di, dim in enumerate(self.sketch["dimensions"]):
+                d = dim["entities"]
+                if _norm(dim["type"]) in ("offset", "offsetcurves") and len(d) >= 2 and d[0] in ents and d[1] in ents:
+                    # The dimension lists [parent, first child]; a dimension that lists every curve splits them in half.
+                    cut = ents.index(d[1]) if len(d) == 2 else len(ents) // 2
+                    if cut > 0:
+                        found[ci] = _Offset(ents[:cut], ents[cut:], dim, di)
+                    break
+        return found
+
+    def build(self) -> None:
+        sketch = self.sketch
+        self.steps.append(
+            {"command": "sketch.create", "params": {"plane": _plane(sketch), "name": sketch["name"]}}
+        )
+        for curve in sketch["curves"]:
+            self._curve(curve)
+        for point in sketch["points"]:
+            self._point(point)
+        for ci, con in enumerate(sketch["constraints"]):
+            self._constraint(ci, con)
+        for di, dim in enumerate(sketch["dimensions"]):
+            if di not in self.used_dimensions:
+                self._dimension(dim)
+        self.steps.append({"command": "sketch.finish", "params": {}})
+
+    def _next_id(self, kind: str) -> Optional[str]:
+        """The id that SolidCraft gives the next curve of this kind, or None when earlier steps made that count unknown."""
+        if kind in self.unsure:
+            return None
+        self.counters[kind] += 1
+        return f"{kind}{self.counters[kind]}"
+
+    def _curve(self, curve: dict) -> None:
+        off = self.offset_of.get(curve["id"])
+        if off is not None:
+            if not off.tried:
+                off.tried = True
+                off.ok = self._offset(off)
+            if off.ok:
+                return
+        kind = _curve_kind(curve)
+        if kind is None:
+            self.loss(
+                FEATURE_NOT_SUPPORTED,
+                f"sketch curve {curve['id']} has type {curve['type']}, which has no SolidCraft sketch command",
+                "Check the features that use this sketch.",
+            )
+            return
+        construction = bool(curve.get("construction"))
+        source = curve.get("projected_from")
+        ref = _project_ref(source)
+        key = ("edge", tuple(ref["edge"])) if ref is not None else None
+        if ref is not None and key not in self.projected:
+            self.projected.add(key)
+            params: Dict[str, object] = {"ref": ref}
+            if construction:
+                params["construction"] = True
+            self.steps.append({"command": "sketch.project", "params": params})
+            self._register(curve["id"], self._next_id(kind))
+            return
+        sid = self._draw(curve, kind, construction)
+        self._register(curve["id"], sid)
+        if sid is not None and (curve.get("reference") or source is not None):
+            self.steps.append(
+                {"command": "sketch.constraint.fix", "params": {"entities": [sid], "fixed": True}}
+            )
+
+    def _register(self, fusion_id: str, sc_id: Optional[str]) -> None:
+        if sc_id is not None:
+            self.ids[fusion_id] = sc_id
+
+    def _draw(self, curve: dict, kind: str, construction: bool) -> Optional[str]:
+        g = curve["geometry"]
+        params: Dict[str, object] = {}
+        if kind == "l":
+            sid = "f_" + _SAFE.sub("_", curve["id"])
+            cmd = "sketch.line"
+            params = {"points": [_xy(g["start"]), _xy(g["end"])], "ids": sid, "connect": False}
+        elif kind == "a":
+            sid = "f_" + _SAFE.sub("_", curve["id"])
+            cmd = "sketch.arc.center_point"
+            params = {"center": _xy(g["center"]), "start": _xy(g["start"]), "end": _xy(g["end"]), "id": sid, "connect": False}
+            if (g.get("normal") or [0, 0, 1])[2] < 0:
+                params["clockwise"] = True
+        else:
+            sid = self._next_id(kind)
+            if kind == "c":
+                cmd = "sketch.circle.center"
+                params = {"center": _xy(g["center"]), "radius": cm_to_mm(g["radius"])}
+            elif kind == "e":
+                cmd = "sketch.ellipse"
+                c, v = g["center"], g["major_axis"]
+                length = math.hypot(v[0], v[1]) or 1.0
+                major = [c[0] + v[0] / length * g["major_radius"], c[1] + v[1] / length * g["major_radius"]]
+                params = {
+                    "center": _xy(c),
+                    "major": _xy(major),
+                    "minor_radius": cm_to_mm(g["minor_radius"]),
+                    "axes": False,
+                }
+            else:
+                cmd = "sketch.spline.control_knots"
+                params = {"points": [_xy(p) for p in g["control_points"]], "degree": g["degree"], "knots": g["knots"]}
+                if g.get("weights"):
+                    params["weights"] = g["weights"]
+        if construction:
+            params["construction"] = True
+        self.steps.append({"command": cmd, "params": params})
+        return sid
+
+    def _point(self, point: dict) -> None:
+        sid = "f_" + _SAFE.sub("_", point["id"])
+        self.steps.append(
+            {"command": "sketch.point", "params": {"point": _xy(point["geometry"]), "id": sid, "connect": False}}
+        )
+        self.ids[point["id"]] = sid
+        self.point_ids.add(point["id"])
+
+    def _offset(self, off: _Offset) -> bool:
+        parents = [self.ids.get(p) for p in off.parents]
+        if any(p is None for p in parents):
+            return False
+        kinds = [_curve_kind(self.curves[c]) for c in off.children if c in self.curves]
+        if len(kinds) != len(off.children) or None in kinds:
+            return False
+        distance = self._dimension_value(off.distance)
+        if distance is None:
+            return False
+        first = self.curves[off.children[0]]
+        self.steps.append(
+            {
+                "command": "sketch.offset",
+                "params": {
+                    "curves": parents,
+                    "distance": distance,
+                    "side": _sample(first, kinds[0]),
+                },
+            }
+        )
+        if len(off.parents) == 1 and len(off.children) == 1:
+            self._register(off.children[0], self._next_id(kinds[0]))
+        else:
+            # A chain or loop can give SolidCraft other curves than Fusion's children, so the child ids stay unknown
+            # and so does every later id of the kinds that the offset may have made.
+            self.unsure |= {"l", "a"} | set(kinds)
+        self.used_dimensions.add(off.distance_index)
+        return True
+
+    def _ref(self, entity: str) -> Optional[Tuple[str, bool]]:
+        """The SolidCraft reference of a bundle entity, and whether it names a point."""
+        if entity == "origin" and entity not in self.ids:
+            return "origin", True
+        base, dot, tail = entity.partition(".")
+        sid = self.ids.get(base)
+        if sid is None:
+            return None
+        if dot:
+            return f"{sid}.{tail}", True
+        return sid, base in self.point_ids
+
+    def _refs(self, entities: List[str]) -> Optional[List[Tuple[str, bool]]]:
+        refs = [self._ref(e) for e in entities]
+        return None if any(r is None for r in refs) else refs  # type: ignore[return-value]
+
+    def _constraint(self, ci: int, con: dict) -> None:
+        norm = _norm(con["type"])
+        ents = con["entities"]
+        if norm == "offset":
+            off = self.offsets.get(ci)
+            if off is None or not off.ok:
+                self._drop(con, "the offset has no distance dimension, or its curves did not map")
+            return
+        refs = self._refs(ents)
+        if refs is None:
+            self._drop(con, "an entity is not in the sketch")
+            return
+        names = [r[0] for r in refs]
+        step = self._constraint_step(norm, refs, names)
+        if step is None:
+            self._drop(con, "SolidCraft has no matching constraint")
+        else:
+            self.steps.append(step)
+
+    def _constraint_step(self, norm: str, refs: List[Tuple[str, bool]], names: List[str]) -> Optional[Step]:
+        n = len(names)
+        if norm in ("horizontal", "vertical"):
+            if n == 1 and not refs[0][1]:
+                return _cmd("sketch.constraint." + norm, {"line": names[0]})
+            if n == 2 and all(r[1] for r in refs):
+                return _cmd("sketch.constraint." + norm, {"points": names})
+            return None
+        pair = {
+            "coincident": "coincident",
+            "perpendicular": "perpendicular",
+            "parallel": "parallel",
+            "tangent": "tangent",
+            "smooth": "tangent",
+            "concentric": "concentric",
+            "collinear": "collinear",
+            "midpoint": "midpoint",
+        }
+        if norm in pair and n == 2:
+            return _cmd("sketch.constraint." + pair[norm], {"a": names[0], "b": names[1]})
+        if norm == "equal" and n >= 2:
+            if n == 2:
+                return _cmd("sketch.constraint.equal", {"a": names[0], "b": names[1]})
+            return _cmd("sketch.constraint.equal", {"curves": names})
+        if norm == "symmetry" and n == 3:
+            return _cmd("sketch.constraint.symmetry", {"a": names[0], "b": names[1], "line": names[2]})
+        if norm == "fix" and n >= 1:
+            return _cmd("sketch.constraint.fix", {"entities": names, "fixed": True})
+        return None
+
+    def _drop(self, con: dict, why: str) -> None:
+        self.loss(
+            SKETCH_CONSTRAINT_DROPPED,
+            f"sketch constraint {con['type']} on {', '.join(con['entities'])} was not mapped: {why}",
+            "Add the constraint in SolidCraft if the sketch must stay constrained.",
+        )
+
+    def _dimension_value(self, dim: dict) -> Optional[object]:
+        expr = dim["expression"].strip()
+        norm = _norm(dim["type"])
+        if is_formula(expr):
+            if "value" not in dim:
+                return None
+            if norm in ("angular", "angle"):
+                return f"{rad_to_deg(dim['value'])} deg"
+            if norm in _LENGTH_DIMENSIONS:
+                return f"{cm_to_mm(dim['value'])} mm"
+            return None
+        return self.params.convert(expr)
+
+    def _dimension(self, dim: dict) -> None:
+        norm = _norm(dim["type"])
+        kinds = {
+            "diameter": "diameter",
+            "radius": "radius",
+            "radial": "radius",
+            "angular": "angle",
+            "angle": "angle",
+            "horizontal": "horizontal",
+            "vertical": "vertical",
+            "linear": "auto",
+            "aligned": "auto",
+            "offset": "auto",
+            "offsetcurves": "auto",
+            "distance": "auto",
+        }
+        refs = self._refs(dim["entities"])
+        value = self._dimension_value(dim) if norm in kinds else None
+        if norm not in kinds or refs is None or value is None:
+            self.loss(
+                SKETCH_CONSTRAINT_DROPPED,
+                f"sketch dimension {dim['type']} on {', '.join(dim['entities'])} was not mapped",
+                "Add the dimension in SolidCraft if the sketch must stay dimensioned.",
+            )
+            return
+        params: Dict[str, object] = {"entities": [r[0] for r in refs], "value": value}
+        if kinds[norm] != "auto":
+            params["type"] = kinds[norm]
+        self.steps.append({"command": "sketch.dimension", "params": params})
+
+
+def _cmd(command: str, params: dict) -> Step:
+    return {"command": command, "params": params}
+
+
+def _project_ref(source) -> Optional[dict]:
+    """The sketch.project reference for an edge source, whose projection is one curve. A face or vertex source gives several
+    curves or a point, so those curves are drawn and fixed. The body token is not a SolidCraft body name: the point picks."""
+    if not isinstance(source, dict) or source.get("kind") != "edge":
+        return None
+    point = source.get("point")
+    if not isinstance(point, (list, tuple)) or len(point) != 3:
+        return None
+    return {source["kind"]: point_mm(list(point))}
+
+
+def sketch_steps(index: int, sketch: dict, params: ParamMap) -> Tuple[List[Step], List[Loss]]:
+    """Steps that build one sketch, and the losses of what they leave out. The sketch always maps."""
+    builder = _Builder(index, sketch, params)
+    builder.build()
+    return builder.steps, builder.losses

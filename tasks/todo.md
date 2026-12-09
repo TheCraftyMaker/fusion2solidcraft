@@ -66,7 +66,7 @@ Executors read the spec and this plan in full.
 | 3 Add-in: health, timeline, sketches, parameters, components, UI | sonnet | 2 | Not Started |
 | 4 Add-in: rollback, picks, results, derived | sonnet | 2, 3 | Not Started |
 | 5 Converter: MCP client and SolidCraft session | sonnet | 0 | Completed |
-| 6 Converter: units, parameters, sketches | sonnet | 2, 5 | Not Started |
+| 6 Converter: units, parameters, sketches | sonnet | 2, 5 | Completed |
 | 7 Converter: loop, picks, check, fallback, report, CLI, extrude | opus | 6 | Not Started |
 | 8 Test fixtures from scripts | sonnet | 3, 4 | Not Started |
 | 9 Converter: body operations | sonnet | 7, 8 | Not Started |

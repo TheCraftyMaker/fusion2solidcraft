@@ -1,35 +1,248 @@
 {
-  "$comment": "designs/<design-id>/sketches/<index>.json. Lengths in cm, angles in rad, sketch space.",
+  "$comment": "designs/<design-id>/sketches/<index>.json. Lengths in cm, angles in rad, sketch space. Vectors and points are [x, y, z].",
   "type": "object",
-  "required": ["index", "name", "plane", "transform", "curves", "points", "constraints", "dimensions"],
+  "required": [
+    "index",
+    "name",
+    "plane",
+    "transform",
+    "curves",
+    "points",
+    "constraints",
+    "dimensions"
+  ],
   "properties": {
-    "index": {"type": "integer"},
-    "name": {"type": "string"},
-    "plane": {"type": "object"},
-    "transform": {"type": "array", "items": {"type": "number"}},
+    "index": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "plane": {
+      "type": "object",
+      "required": [
+        "type",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        }
+      }
+    },
+    "transform": {
+      "$comment": "Matrix3D of the sketch as 16 numbers, row-major: the columns are the sketch x axis, y axis, z axis and origin, in world cm. The converter builds the SolidCraft plane from it.",
+      "type": "array",
+      "minItems": 16,
+      "maxItems": 16,
+      "items": {
+        "type": "number"
+      }
+    },
     "curves": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "type", "construction", "reference", "geometry"],
+        "required": [
+          "id",
+          "type",
+          "construction",
+          "reference",
+          "geometry"
+        ],
         "properties": {
-          "id": {"type": "string"},
-          "type": {"type": "string"},
-          "construction": {"type": "boolean"},
-          "reference": {"type": "boolean"},
-          "geometry": {"type": "object"},
-          "projected_from": {"type": ["object", "null"]}
-        }
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "construction": {
+            "type": "boolean"
+          },
+          "reference": {
+            "type": "boolean"
+          },
+          "geometry": {
+            "type": "object"
+          },
+          "projected_from": {
+            "$comment": "null for a drawn curve. For a projected or reference curve, the picked source in world cm: kind is the source type, point a world point on that edge, face or vertex, body the native token of its body or null, token the entity token for diagnostics only. The converter projects only when SolidCraft resolves the point. Otherwise it draws the curve and fixes it.",
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "point",
+                  "body"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "edge",
+                      "face",
+                      "vertex"
+                    ]
+                  },
+                  "point": {
+                    "$ref": "#/definitions/vector"
+                  },
+                  "body": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "token": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "$comment": "The geometry follows the curve type: SketchLine, SketchArc, SketchCircle, SketchEllipse, SketchEllipticalArc and SketchText have their own members. Every other curve type, the splines, is a NURBS curve. Members that are not listed are allowed.",
+        "anyOf": [
+          {
+            "required": [
+              "geometry"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "SketchLine"
+                ]
+              },
+              "geometry": {
+                "$ref": "#/definitions/line"
+              }
+            }
+          },
+          {
+            "required": [
+              "geometry"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "SketchArc"
+                ]
+              },
+              "geometry": {
+                "$ref": "#/definitions/arc"
+              }
+            }
+          },
+          {
+            "required": [
+              "geometry"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "SketchCircle"
+                ]
+              },
+              "geometry": {
+                "$ref": "#/definitions/circle"
+              }
+            }
+          },
+          {
+            "required": [
+              "geometry"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "SketchEllipse"
+                ]
+              },
+              "geometry": {
+                "$ref": "#/definitions/ellipse"
+              }
+            }
+          },
+          {
+            "required": [
+              "geometry"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "SketchEllipticalArc"
+                ]
+              },
+              "geometry": {
+                "$ref": "#/definitions/ellipticalArc"
+              }
+            }
+          },
+          {
+            "required": [
+              "geometry"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "SketchText"
+                ]
+              },
+              "geometry": {
+                "$ref": "#/definitions/text"
+              }
+            }
+          },
+          {
+            "required": [
+              "geometry"
+            ],
+            "properties": {
+              "type": {
+                "not": {
+                  "enum": [
+                    "SketchLine",
+                    "SketchArc",
+                    "SketchCircle",
+                    "SketchEllipse",
+                    "SketchEllipticalArc",
+                    "SketchText"
+                  ]
+                }
+              },
+              "geometry": {
+                "$ref": "#/definitions/nurbs"
+              }
+            }
+          }
+        ]
       }
     },
     "points": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "geometry"],
+        "required": [
+          "id",
+          "geometry"
+        ],
         "properties": {
-          "id": {"type": "string"},
-          "geometry": {"type": "array", "items": {"type": "number"}}
+          "id": {
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/definitions/vector"
+          }
         }
       }
     },
@@ -37,10 +250,21 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["type", "entities"],
+        "required": [
+          "type",
+          "entities"
+        ],
         "properties": {
-          "type": {"type": "string"},
-          "entities": {"type": "array", "items": {"type": "string"}}
+          "type": {
+            "type": "string"
+          },
+          "entities": {
+            "$comment": "Ids of curves (c<n>) and points (p<n>) of this sketch. An end of a curve is <curve id>.start, .end or .center, and the sketch origin is origin. An Offset constraint lists its parent curves, then its child curves. The offset distance is the Offset or OffsetCurves dimension whose entities are the first parent and the first child.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -48,12 +272,253 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["type", "entities", "expression"],
+        "required": [
+          "type",
+          "entities",
+          "expression"
+        ],
         "properties": {
-          "type": {"type": "string"},
-          "entities": {"type": "array", "items": {"type": "string"}},
-          "expression": {"type": "string"},
-          "value": {"type": "number"}
+          "type": {
+            "type": "string"
+          },
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expression": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "vector": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "line": {
+      "$comment": "SketchLine",
+      "type": "object",
+      "required": [
+        "start",
+        "end"
+      ],
+      "properties": {
+        "start": {
+          "$ref": "#/definitions/vector"
+        },
+        "end": {
+          "$ref": "#/definitions/vector"
+        }
+      }
+    },
+    "arc": {
+      "$comment": "SketchArc",
+      "type": "object",
+      "required": [
+        "center",
+        "normal",
+        "radius",
+        "start_angle",
+        "end_angle",
+        "reference_vector",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "center": {
+          "$ref": "#/definitions/vector"
+        },
+        "normal": {
+          "$ref": "#/definitions/vector"
+        },
+        "radius": {
+          "type": "number"
+        },
+        "start_angle": {
+          "type": "number"
+        },
+        "end_angle": {
+          "type": "number"
+        },
+        "reference_vector": {
+          "$ref": "#/definitions/vector"
+        },
+        "start": {
+          "$ref": "#/definitions/vector"
+        },
+        "end": {
+          "$ref": "#/definitions/vector"
+        }
+      }
+    },
+    "circle": {
+      "$comment": "SketchCircle",
+      "type": "object",
+      "required": [
+        "center",
+        "normal",
+        "radius"
+      ],
+      "properties": {
+        "center": {
+          "$ref": "#/definitions/vector"
+        },
+        "normal": {
+          "$ref": "#/definitions/vector"
+        },
+        "radius": {
+          "type": "number"
+        }
+      }
+    },
+    "ellipse": {
+      "$comment": "SketchEllipse",
+      "type": "object",
+      "required": [
+        "center",
+        "normal",
+        "major_axis",
+        "major_radius",
+        "minor_radius"
+      ],
+      "properties": {
+        "center": {
+          "$ref": "#/definitions/vector"
+        },
+        "normal": {
+          "$ref": "#/definitions/vector"
+        },
+        "major_axis": {
+          "$ref": "#/definitions/vector"
+        },
+        "major_radius": {
+          "type": "number"
+        },
+        "minor_radius": {
+          "type": "number"
+        }
+      }
+    },
+    "ellipticalArc": {
+      "$comment": "SketchEllipticalArc: the ellipse members and the arc ends",
+      "type": "object",
+      "required": [
+        "center",
+        "normal",
+        "major_axis",
+        "major_radius",
+        "minor_radius",
+        "start_angle",
+        "end_angle",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "center": {
+          "$ref": "#/definitions/vector"
+        },
+        "normal": {
+          "$ref": "#/definitions/vector"
+        },
+        "major_axis": {
+          "$ref": "#/definitions/vector"
+        },
+        "major_radius": {
+          "type": "number"
+        },
+        "minor_radius": {
+          "type": "number"
+        },
+        "start_angle": {
+          "type": "number"
+        },
+        "end_angle": {
+          "type": "number"
+        },
+        "start": {
+          "$ref": "#/definitions/vector"
+        },
+        "end": {
+          "$ref": "#/definitions/vector"
+        }
+      }
+    },
+    "text": {
+      "$comment": "SketchText",
+      "type": "object",
+      "required": [
+        "text",
+        "height",
+        "angle",
+        "font"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "height": {
+          "type": "number"
+        },
+        "angle": {
+          "type": "number"
+        },
+        "font": {
+          "type": "string"
+        }
+      }
+    },
+    "nurbs": {
+      "$comment": "NURBS. weights is null when the curve is not rational.",
+      "type": "object",
+      "required": [
+        "degree",
+        "control_points",
+        "knots",
+        "weights",
+        "periodic",
+        "closed"
+      ],
+      "properties": {
+        "degree": {
+          "type": "integer"
+        },
+        "control_points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/vector"
+          }
+        },
+        "knots": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "weights": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          }
+        },
+        "periodic": {
+          "type": "boolean"
+        },
+        "closed": {
+          "type": "boolean"
         }
       }
     }
