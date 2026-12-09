@@ -1,5 +1,5 @@
 {
-  "$comment": "designs/<design-id>/features/<index>.json. properties holds the Fusion API properties of the feature type and stays open. The properties of an Extrude are pinned by extrude_properties. Other types stay open.",
+  "$comment": "designs/<design-id>/features/<index>.json. properties holds the Fusion API properties of the feature type and stays open. Each type that has a definition is pinned by its own anyOf branch, and the first branch lets every other type pass.",
   "type": "object",
   "required": [
     "index",
@@ -857,7 +857,20 @@
         "type": {
           "not": {
             "enum": [
-              "Extrude"
+              "Extrude",
+              "Fillet",
+              "Shell",
+              "OffsetFaces",
+              "DeleteFace",
+              "SplitBody",
+              "Combine",
+              "Move",
+              "Remove",
+              "CopyPasteBody",
+              "Emboss",
+              "Derive",
+              "Occurrence",
+              "ConstructionPlane"
             ]
           }
         }

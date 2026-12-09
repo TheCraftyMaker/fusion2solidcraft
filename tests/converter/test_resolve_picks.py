@@ -121,7 +121,8 @@ def test_face_pick_type_mismatch(make_bundle, monkeypatch):
     path = make_bundle(
         timeline,
         features={0: {"index": 0, "name": "Base1", "type": "Mystery", "properties": {}, "picks": []},
-                  1: {"index": 1, "name": "Pull1", "type": "OffsetFaces", "properties": {},
+                  1: {"index": 1, "name": "Pull1", "type": "OffsetFaces",
+                      "properties": {"distance": {"expression": "1 mm", "value": 0.1}},
                       "picks": [face([10, 5, 5])]}},
         results={0: [first], 1: [after]},
         steps={0: b"STEP-0", 1: b"STEP-1"},

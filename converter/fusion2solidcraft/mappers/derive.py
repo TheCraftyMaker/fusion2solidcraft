@@ -3,7 +3,8 @@
 DeriveFeature.bodies is empty in the API, so the record lists the derived bodies by component and name. The bodies are
 imported in that order and take those names. The API gives no transform, so a null transform means the identity; a
 recorded transform moves the bodies with solid.move. The import runs in the mapper, because the STEP file must be in
-the session's folder. The fallback of a Derive uses import_derived too. A Derive item has no results/<index>.json, so it has no feature check.
+the session's folder. The fallback of a Derive uses import_derived too. A Derive item has no results/<index>.json, so it has no
+feature check.
 """
 
 from __future__ import annotations
