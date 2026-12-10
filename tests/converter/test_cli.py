@@ -151,3 +151,26 @@ def test_cli_summary_when_no_final_compare_ran(make_bundle, tmp_path, monkeypatc
     out = capsys.readouterr()
     assert "final compare with export.step: not run" in out.out.splitlines()[-1]
     assert "differs" not in out.out + out.err
+
+
+def test_python_m_fusion2solidcraft_runs_the_cli(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    converter = Path(__file__).resolve().parents[2] / "converter"
+    env = dict(os.environ, PYTHONPATH=str(converter))
+    missing = tmp_path / "missing.fusion-bundle"
+    done = subprocess.run([sys.executable, "-m", "fusion2solidcraft", "convert", str(missing), str(tmp_path / "o.sc")],
+                          capture_output=True, text=True, env=env, cwd=str(tmp_path))
+    assert done.returncode == 1
+    assert "There is no bundle file at" in done.stderr
+
+
+def test_importing_main_does_not_run_the_cli(monkeypatch):
+    import importlib
+    import sys
+
+    monkeypatch.setattr(cli, "main", lambda: pytest.fail("the CLI ran on import"))
+    sys.modules.pop("fusion2solidcraft.__main__", None)
+    importlib.import_module("fusion2solidcraft.__main__")

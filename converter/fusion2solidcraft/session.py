@@ -94,18 +94,13 @@ class SolidCraftSession:
 
         On any failure the design goes back to its state before the call.
         """
-        self._import_count += 1
-        path = os.path.join(self._workdir, f"import{self._import_count}.step")
-        with open(path, "wb") as handle:
-            handle.write(data)
         taken = sorted(set(names) & set(self.body_names()))
         if taken or len(set(names)) != len(names):
             raise ValueError(f"body names already in use or repeated: {taken or list(names)}")
         self._command(CMD_CHECKPOINT, {})
         guard = self._last_checkpoint_id
         try:
-            self.activate(component)
-            created = self._command(CMD_IMPORT_STEP, {"path": path, "flatten": True}).get("created_bodies", [])
+            created = self.insert_step(data, component)
             if len(created) != len(names):
                 raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")
             # Two phases through unique temporary names, so a swap such as [A, B] -> [B, A] cannot collide.
@@ -123,6 +118,16 @@ class SolidCraftSession:
             raise
         self._command(CMD_RESTORE, {"checkpoint": guard, "forget": True})
         return list(names)
+
+    def insert_step(self, data, component=0):
+        """Import STEP bytes as bodies into a component and return the names that SolidCraft gives them. Nothing is
+        renamed: body.rename also renames a removed body of the same name in the features that use it."""
+        self._import_count += 1
+        path = os.path.join(self._workdir, f"import{self._import_count}.step")
+        with open(path, "wb") as handle:
+            handle.write(data)
+        self.activate(component)
+        return self._command(CMD_IMPORT_STEP, {"path": path, "flatten": True}).get("created_bodies", [])
 
     def remove_bodies(self, names):
         self.batch([{"command": CMD_REMOVE_BODY, "params": {"bodies": list(names)}}])

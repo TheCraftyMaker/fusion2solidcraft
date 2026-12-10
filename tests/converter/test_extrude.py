@@ -8,7 +8,7 @@ import pytest
 
 from fusion2solidcraft.bundle import _load_schema, load_bundle, validate
 from fusion2solidcraft.context import BodyMap, FeatureContext, NotMapped
-from fusion2solidcraft.convert import convert
+from fusion2solidcraft.convert import _final_compare, convert
 from fusion2solidcraft.mappers import MAPPERS
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.picks import Unresolved, sketch_point_mm
@@ -488,6 +488,58 @@ def test_live_fallback_imports_fusion_bodies(make_bundle, solidcraft_cli, tmp_pa
         assert [b["name"] for b in bodies] == ["Body1"]
         assert bodies[0]["volume_mm3"] == pytest.approx(1075.0)
         assert report.final_check == {"ok": True, "reasons": []}
+    finally:
+        session.close()
+
+
+@pytest.mark.solidcraft
+def test_live_fallback_removes_a_merged_join_participant(make_bundle, solidcraft_cli, tmp_path):
+    """Two plates side by side, then an item with no mapping that joins both (as Extrude57 in the police station
+    design). Fusion merges Body2 into Body1, so components.json lists only Body1 and the result only Body1."""
+    merged_step = live_step(solidcraft_cli, tmp_path, [PLATE_BOX, [20, 10, 5, [20, 0, 0]]])
+    second = rect_sketch(2, "Sketch2")
+    second["transform"] = [1, 0, 0, 2.0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
+                timeline_item(2, "Sketch2", "Sketch"), timeline_item(3, "Extrude2", "Extrude"),
+                timeline_item(4, "Mystery1", "Mystery")]
+    features = {1: extrude_feature(1, "Extrude1"), 3: extrude_feature(3, "Extrude2", sketch=2, point=(3.0, 0.5, 0.0)),
+                4: {"index": 4, "name": "Mystery1", "type": "Mystery", "properties": {},
+                    "picks": [participant("t1", "Body1"), participant("t2", "Body2")]}}
+    merged = box_cm("t1", "Body1", 0, 0, 0, 40, 10, 5)
+    components = [{"id": "c1", "name": "Body", "bodies": [{"token": "t1", "name": "Body1"}]}]
+    path = make_bundle(timeline, features=features, sketches={0: rect_sketch(0), 2: second},
+                       results={1: [box_cm("t1", "Body1", 0, 0, 0, 20, 10, 5)],
+                                3: [box_cm("t2", "Body2", 20, 0, 0, 40, 10, 5)], 4: [merged]},
+                       steps={4: merged_step}, export=merged_step, components=components)
+    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+    try:
+        report = Report()
+        convert(load_bundle(path), session, report, lambda *a: None)
+        assert [i["status"] for i in report.items] == ["sketch", "converted"] * 2 + ["fallback"], report.items
+        bodies = session.measure()["bodies"]
+        assert [b["name"] for b in bodies] == ["Body1"]
+        assert bodies[0]["volume_mm3"] == pytest.approx(2000.0)
+        assert report.final_check == {"ok": True, "reasons": []}
+    finally:
+        session.close()
+
+
+@pytest.mark.solidcraft
+def test_live_final_compare_leaves_earlier_features_alone(make_bundle, solidcraft_cli, tmp_path):
+    """SolidCraft 0.58: body.rename also renames the body that an earlier feature names, when that body is gone. The
+    export.step body B takes the name of the removed body B, as `Window (2)` did in the police station design, so the
+    final compare must not rename what it imports."""
+    export = live_step(solidcraft_cli, tmp_path, [[20, 10, 5, [0, 0, 0]]])
+    path = make_bundle([timeline_item(0, "Sketch1", "Sketch")], export=export)
+    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+    try:
+        session.batch([
+            {"command": "solid.box", "params": {"length": 1, "width": 1, "height": 1, "body_name": "B"}},
+            {"command": "solid.remove", "params": {"bodies": ["B"]}},
+            {"command": "solid.box", "params": {"length": 20, "width": 10, "height": 5, "body_name": "Plate"}},
+        ])
+        assert _final_compare(load_bundle(path), session) == {"ok": True, "reasons": []}
+        assert session.body_names() == ["Plate"]
     finally:
         session.close()
 

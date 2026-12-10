@@ -174,8 +174,8 @@ def test_final_compare_with_export_step(make_bundle):
     session = fake()
     report, _ = run(plate_bundle(make_bundle, second="Extrude"), session)
     assert report.final_check == {"ok": True, "reasons": []}
-    imported = session.calls("import_step")[-1]
-    assert imported[1] == b"STEP-ALL" and imported[2] == ["__f2s_final_0"]
+    assert session.calls("insert_step") == [("insert_step", b"STEP-ALL")]
+    assert session.calls("measure")[-1] == ("measure", ["step:1"])
     assert session.log[-1] == ("restore", "final-compare")
     assert list(session.bodies) == ["Body1"]
 
@@ -195,6 +195,36 @@ def test_final_compare_body_count_mismatch(make_bundle):
     assert report.final_check["ok"] is False
     assert "body count" in report.final_check["reasons"][0]
     assert list(session.bodies) == ["Body1"]
+
+
+def test_final_compare_body_count_mismatch_names_the_bodies(make_bundle):
+    """As in the police station design: SolidCraft has the body Chassis, and export.step leaves it out."""
+    export = b"#10=MANIFOLD_SOLID_BREP('Body1',#11);\n#20=MANIFOLD_SOLID_BREP('Fusion''s body',#21);\n"
+    session = fake()
+    session.step_bodies[export] = [box_mm(*TALLER), box_mm(*PLATE)]
+    session.bodies["Chassis"] = box_mm(*PLATE)
+    session.bodies["Extra"] = box_mm(*PLATE)
+    report, _ = run(plate_bundle(make_bundle, second="Extrude", export=export), session)
+    assert report.final_check == {"ok": False, "reasons": [
+        "body count 3 in SolidCraft, 2 in export.step; only in SolidCraft: Chassis, Extra; "
+        "only in export.step: Fusion's body"]}
+
+
+GONE_RULE_OFF = ("components.json does not list the bodies of each component, so the fallback does not remove "
+                 "picked bodies that Fusion no longer has: that rule is off")
+
+
+def test_report_warns_when_components_list_no_bodies(make_bundle):
+    report, _ = run(plate_bundle(make_bundle), fake())
+    assert report.warnings == [GONE_RULE_OFF]
+    assert report.to_json()["warnings"] == [GONE_RULE_OFF]
+
+
+def test_report_has_no_warning_when_components_list_their_bodies(make_bundle):
+    components = [{"id": "c1", "name": "Body", "bodies": [{"token": "t1", "name": "Body1"}]}]
+    report, _ = run(plate_bundle(make_bundle, components=components), fake())
+    assert report.warnings == []
+    assert report.to_json()["warnings"] == []
 
 
 def test_mapper_crash_falls_back_and_names_the_exception(make_bundle, monkeypatch):
