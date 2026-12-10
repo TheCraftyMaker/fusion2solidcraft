@@ -492,6 +492,38 @@ def test_live_fallback_imports_fusion_bodies(make_bundle, solidcraft_cli, tmp_pa
         session.close()
 
 
+@pytest.mark.solidcraft
+def test_live_fallback_removes_a_merged_join_participant(make_bundle, solidcraft_cli, tmp_path):
+    """Two plates side by side, then an item with no mapping that joins both (as Extrude57 in the police station
+    design). Fusion merges Body2 into Body1, so components.json lists only Body1 and the result only Body1."""
+    merged_step = live_step(solidcraft_cli, tmp_path, [PLATE_BOX, [20, 10, 5, [20, 0, 0]]])
+    second = rect_sketch(2, "Sketch2")
+    second["transform"] = [1, 0, 0, 2.0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
+                timeline_item(2, "Sketch2", "Sketch"), timeline_item(3, "Extrude2", "Extrude"),
+                timeline_item(4, "Mystery1", "Mystery")]
+    features = {1: extrude_feature(1, "Extrude1"), 3: extrude_feature(3, "Extrude2", sketch=2, point=(3.0, 0.5, 0.0)),
+                4: {"index": 4, "name": "Mystery1", "type": "Mystery", "properties": {},
+                    "picks": [participant("t1", "Body1"), participant("t2", "Body2")]}}
+    merged = box_cm("t1", "Body1", 0, 0, 0, 40, 10, 5)
+    components = [{"id": "c1", "name": "Body", "bodies": [{"token": "t1", "name": "Body1"}]}]
+    path = make_bundle(timeline, features=features, sketches={0: rect_sketch(0), 2: second},
+                       results={1: [box_cm("t1", "Body1", 0, 0, 0, 20, 10, 5)],
+                                3: [box_cm("t2", "Body2", 20, 0, 0, 40, 10, 5)], 4: [merged]},
+                       steps={4: merged_step}, export=merged_step, components=components)
+    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+    try:
+        report = Report()
+        convert(load_bundle(path), session, report, lambda *a: None)
+        assert [i["status"] for i in report.items] == ["sketch", "converted"] * 2 + ["fallback"], report.items
+        bodies = session.measure()["bodies"]
+        assert [b["name"] for b in bodies] == ["Body1"]
+        assert bodies[0]["volume_mm3"] == pytest.approx(2000.0)
+        assert report.final_check == {"ok": True, "reasons": []}
+    finally:
+        session.close()
+
+
 def _tree_memory_mb(pid):
     """(private, working set) memory in MB of a process and its child processes (Windows), or None elsewhere."""
     if sys.platform != "win32":
