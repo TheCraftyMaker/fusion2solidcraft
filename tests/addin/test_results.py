@@ -5,9 +5,9 @@ import pytest
 
 import fusion as fx
 from fusion2solidcraft.bundle import validate
-from lib import export_results
-from lib.export_features import export_features
-from lib.export_results import body_record, export_results as run_results
+from fusion_bundle_export import export_results
+from fusion_bundle_export.export_features import export_features
+from fusion_bundle_export.export_results import body_record, export_results as run_results
 
 SCHEMA = Path(__file__).resolve().parents[2] / "converter" / "fusion2solidcraft" / "schema" / "result.schema.json"
 
@@ -117,8 +117,8 @@ def test_derive_writes_final_step(step):
 
 def test_full_export_loads_without_a_test_helper(tmp_path, step):
     from fusion2solidcraft.bundle import load_bundle
-    from lib.export import export_design
-    from lib.zipwriter import BundleWriter
+    from fusion_bundle_export.export import export_design
+    from fusion_bundle_export.zipwriter import BundleWriter
     design = fx.open_design([("Sketch1", fx.sketch()), ("Extrude1", extrude([fx.body("B")]))])
     path = str(tmp_path / "full.fusion-bundle")
     assert export_design(design, BundleWriter(path), lambda *a: True, "2707") is True

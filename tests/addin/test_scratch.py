@@ -54,7 +54,7 @@ def adsk_fakes(monkeypatch):
 
 
 def test_origin_is_active_again_after_each_scratch_export(adsk_fakes):
-    from lib.export_results import ScratchStepExporter
+    from fusion_bundle_export.export_results import ScratchStepExporter
     app, origin, scratch = adsk_fakes
     exporter = ScratchStepExporter()
     for _ in range(2):
@@ -64,7 +64,7 @@ def test_origin_is_active_again_after_each_scratch_export(adsk_fakes):
 
 
 def test_close_activates_the_origin_even_when_close_raises(adsk_fakes):
-    from lib.export_results import ScratchStepExporter
+    from fusion_bundle_export.export_results import ScratchStepExporter
     app, origin, scratch = adsk_fakes
     exporter = ScratchStepExporter()
     exporter.export([fx.body()])
@@ -76,7 +76,7 @@ def test_close_activates_the_origin_even_when_close_raises(adsk_fakes):
 
 
 def test_a_failing_close_does_not_hide_the_export_error(adsk_fakes, monkeypatch):
-    from lib import export_results
+    from fusion_bundle_export import export_results
     app, origin, scratch = adsk_fakes
     scratch.fail_close = True
     design = fx.open_design([("Extrude1", fx.Obj("ExtrudeFeature", bodies=fx.Coll([fx.body()])))])

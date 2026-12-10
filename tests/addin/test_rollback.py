@@ -1,10 +1,10 @@
 import pytest
 
 import fusion as fx
-from lib import export_results
-from lib.export import export_design
-from lib.export_features import export_features
-from lib.rollback import RollbackGuard
+from fusion_bundle_export import export_results
+from fusion_bundle_export.export import export_design
+from fusion_bundle_export.export_features import export_features
+from fusion_bundle_export.rollback import RollbackGuard
 
 
 def three_features(marker=3):

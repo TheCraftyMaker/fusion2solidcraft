@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from lib.health import BrokenItem, broken_items, broken_message
+from fusion_bundle_export.health import BrokenItem, broken_items, broken_message
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "broken_message.txt"
 

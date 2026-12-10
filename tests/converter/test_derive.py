@@ -7,7 +7,7 @@ from fusion2solidcraft.mappers import MAPPERS
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import Report
 from fusion2solidcraft.session import open_session
-from lib.zipwriter import BundleWriter
+from fusion_bundle_export.zipwriter import BundleWriter
 from scfakes import FIELDS, FakeSession, box_cm, box_mm, live_step
 
 TRANSLATE = [1, 0, 0, 5.0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]

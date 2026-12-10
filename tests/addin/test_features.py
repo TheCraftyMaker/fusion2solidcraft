@@ -5,7 +5,7 @@ import pytest
 
 import fusion as fx
 from fusion2solidcraft.bundle import validate
-from lib.export_features import export_features, read_feature
+from fusion_bundle_export.export_features import export_features, read_feature
 
 SCHEMA = Path(__file__).resolve().parents[2] / "converter" / "fusion2solidcraft" / "schema" / "feature.schema.json"
 

@@ -6,7 +6,7 @@ import pytest
 
 from fusion2solidcraft.mcp_client import McpServerExited
 from fusion2solidcraft.session import StepFailed, open_session
-from lib.zipwriter import BundleWriter
+from fusion_bundle_export.zipwriter import BundleWriter
 
 FIELDS = {
     "root_design_id": "d1",
