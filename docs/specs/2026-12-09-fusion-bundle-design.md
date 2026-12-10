@@ -221,6 +221,8 @@ Delete Face, Offset Faces, Fillet and Combine. Of all the parts of this design, 
   recorded as parameter expressions.
 - The converter maps a sketch that is not fully constrained as it is. It does not add constraints.
 - A constraint that the converter cannot map is a sketch loss. It does not stop the conversion.
+- An elliptical arc is drawn as one exact rational quadratic spline (sketch.spline.control_knots, degree 2, weights), with one
+  span for each 90 degrees of sweep. A constraint on its center point is a sketch loss, because the spline has no center point.
 
 ### Parameters
 
