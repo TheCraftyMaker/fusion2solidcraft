@@ -1,5 +1,6 @@
 {
-  "$comment": "designs/<design-id>/sketches/<index>.json. Lengths in cm, angles in rad, sketch space. Vectors and points are [x, y, z].",
+  "$comment": "designs/<design-id>/sketches/<index>.json. Lengths in cm, angles in rad, sketch space. Vectors and",
+  "$comment2": "points are [x, y, z].",
   "type": "object",
   "required": [
     "index",
@@ -37,7 +38,8 @@
       }
     },
     "transform": {
-      "$comment": "Matrix3D of the sketch as 16 numbers, row-major: the columns are the sketch x axis, y axis, z axis and origin, in world cm. The converter builds the SolidCraft plane from it.",
+      "$comment": "Matrix3D of the sketch as 16 numbers, row-major: the columns are the sketch x axis, y axis, z",
+      "$comment2": "axis and origin, in world cm. The converter builds the SolidCraft plane from it.",
       "type": "array",
       "minItems": 16,
       "maxItems": 16,
@@ -73,7 +75,11 @@
             "type": "object"
           },
           "projected_from": {
-            "$comment": "null for a drawn curve. For a projected or reference curve, the picked source in world cm: kind is the source type, point a world point on that edge, face or vertex, body the native token of its body or null, token the entity token for diagnostics only. The converter projects only when SolidCraft resolves the point. Otherwise it draws the curve and fixes it.",
+            "$comment": "null for a drawn curve. For a projected or reference curve, the picked source in world",
+            "$comment2": "cm: kind is the source type, point a world point on that edge, face or vertex, body the",
+            "$comment3": "native token of its body or null, token the entity token for diagnostics only. The",
+            "$comment4": "converter projects only when SolidCraft resolves the point. Otherwise it draws the curve",
+            "$comment5": "and fixes it.",
             "anyOf": [
               {
                 "type": "null"
@@ -111,7 +117,9 @@
             ]
           }
         },
-        "$comment": "The geometry follows the curve type: SketchLine, SketchArc, SketchCircle, SketchEllipse, SketchEllipticalArc and SketchText have their own members. Every other curve type, the splines, is a NURBS curve. Members that are not listed are allowed.",
+        "$comment": "The geometry follows the curve type: SketchLine, SketchArc, SketchCircle, SketchEllipse,",
+        "$comment2": "SketchEllipticalArc and SketchText have their own members. Every other curve type, the",
+        "$comment3": "splines, is a NURBS curve. Members that are not listed are allowed.",
         "anyOf": [
           {
             "required": [
@@ -259,7 +267,10 @@
             "type": "string"
           },
           "entities": {
-            "$comment": "Ids of curves (c<n>) and points (p<n>) of this sketch. An end of a curve is <curve id>.start, .end or .center, and the sketch origin is origin. An Offset constraint lists its parent curves, then its child curves. The offset distance is the Offset or OffsetCurves dimension whose entities are the first parent and the first child.",
+            "$comment": "Ids of curves (c<n>) and points (p<n>) of this sketch. An end of a curve is <curve",
+            "$comment2": "id>.start, .end or .center, and the sketch origin is origin. An Offset constraint lists",
+            "$comment3": "its parent curves, then its child curves. The offset distance is the Offset or",
+            "$comment4": "OffsetCurves dimension whose entities are the first parent and the first child.",
             "type": "array",
             "items": {
               "type": "string"

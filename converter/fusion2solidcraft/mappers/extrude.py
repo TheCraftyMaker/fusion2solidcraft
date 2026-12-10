@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Dict, List
 
-from ..context import FeatureContext, NotMapped, ensure_complete
+from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
 from ..picks import resolve_body, resolve_face, resolve_profile
 
 SUGGESTION = "solid.extrude"
@@ -75,6 +75,7 @@ def map_extrude(ctx: FeatureContext) -> List[dict]:
     props = ctx.feature.get("properties", {})
     ensure_complete(ctx, "extrude")
     operation = _required(props, "operation", "operation")
+    ensure_named("operation", operation, SUGGESTION)
     op = OPERATIONS.get(operation)
     if op is None:
         raise NotMapped(f"the operation {operation} has no mapping", "solid.extrude with operation new_component")
@@ -83,6 +84,7 @@ def map_extrude(ctx: FeatureContext) -> List[dict]:
     if not _required(props, "is_solid", "solid flag"):
         raise NotMapped("a surface extrude has no mapping yet", "surface.extrude")
     extent_type = _required(props, "extent_type", "extent type")
+    ensure_named("extent_type", extent_type, SUGGESTION)
     one = _required(props, "extent_one", "first extent")
     start = _required(props, "start_extent", "start").get("type")
     if start not in STARTS:

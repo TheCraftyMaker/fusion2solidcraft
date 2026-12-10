@@ -12,7 +12,7 @@ import math
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from ..check import _flat_bbox
-from ..context import FeatureContext, NotMapped, ensure_complete
+from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
 from ..picks import POINT_TOL_MM, resolve_body, resolve_face, surface_kind
 from ..units import cm_to_mm, point_mm
 
@@ -181,6 +181,7 @@ def map_split_body(ctx: FeatureContext) -> List[dict]:
 def map_combine(ctx: FeatureContext) -> List[dict]:
     ensure_complete(ctx, "combine")
     props = _props(ctx)
+    ensure_named("operation", props.get("operation"), "solid.combine")
     operation = COMBINE_OPERATIONS.get(props.get("operation"))
     if operation is None:
         raise NotMapped(f"the combine operation {props.get('operation')} has no mapping", "solid.combine")
