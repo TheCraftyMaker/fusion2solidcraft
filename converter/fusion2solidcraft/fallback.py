@@ -22,8 +22,9 @@ def _picked_token(ctx, pick: dict) -> Optional[str]:
     return ctx.bodies.find(pick.get("component"), pick["name"]) if pick.get("name") else None
 
 
-# The pick role of the bodies that a feature type uses up, as the add-in's PICK_FIELDS names it.
 DERIVE_CHECKPOINT = "derive-fallback"
+
+# The pick role of the bodies that a feature type uses up, as the add-in's PICK_FIELDS names it.
 USED_UP_ROLES = {"Remove": "item", "Combine": "tools"}
 
 
