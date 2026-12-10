@@ -72,7 +72,7 @@ Executors read the spec and this plan in full.
 | 9 Converter: body operations | sonnet | 7, 8 | Completed |
 | 10 Converter: face operations | sonnet | 7, 8 | Completed |
 | 11 Converter: Emboss, Derive, components, plane | sonnet | 7, 8 | Completed |
-| 12 Acceptance on the police station "Body" | sonnet | 9, 10, 11, linked-feature fix | In Progress |
+| 12 Acceptance on the police station "Body" | sonnet | 9, 10, 11, linked-feature fix | Completed |
 
 **Parallel groups and gates:**
 
