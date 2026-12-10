@@ -19,6 +19,18 @@ class NotMapped(Exception):
         self.suggestion = suggestion
 
 
+def ensure_complete(ctx: "FeatureContext", kind: str) -> None:
+    """Raise NotMapped when the record lacks part of its selection: the add-in could not read a field, or a picked
+    entity has no record kind."""
+    props = ctx.feature.get("properties", {})
+    if props.get("unreadable_picks"):
+        raise NotMapped(f"the {kind} picks an entity that the bundle does not record: "
+                        f"{', '.join(props['unreadable_picks'])}", "the same feature in SolidCraft")
+    if props.get("read_errors"):
+        raise NotMapped(f"the add-in could not read {', '.join(props['read_errors'])} of the {kind}",
+                        "the same feature in SolidCraft")
+
+
 class BodyMap:
     """Fusion native body tokens to SolidCraft body names.
 

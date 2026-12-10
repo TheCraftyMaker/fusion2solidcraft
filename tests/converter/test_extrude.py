@@ -615,3 +615,14 @@ def test_live_long_conversion(make_bundle, solidcraft_cli, tmp_path):
         assert report.final_check["ok"] is True, report.final_check
     finally:
         session.close()
+
+
+@pytest.mark.parametrize("extra", [{"read_errors": ["picks participant: RuntimeError"]},
+                                   {"unreadable_picks": ["ConstructionPlane"]}])
+@pytest.mark.parametrize("operation", ["Join", "Cut", "Intersect", "NewBody"])
+def test_an_extrude_whose_selection_was_not_read_completely_does_not_map(make_bundle, operation, extra):
+    """A failed read of participantBodies must not turn into all_bodies_touched."""
+    feature = extrude_feature(1, "Extrude1", operation, **extra)
+    with pytest.raises(NotMapped, match="could not read|does not record") as err:
+        MAPPERS["Extrude"](context(make_bundle, feature, []))
+    assert err.value.suggestion

@@ -12,7 +12,7 @@ import math
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from ..check import _flat_bbox
-from ..context import FeatureContext, NotMapped
+from ..context import FeatureContext, NotMapped, ensure_complete
 from ..picks import POINT_TOL_MM, resolve_body, resolve_face, surface_kind
 from ..units import cm_to_mm, point_mm
 
@@ -23,16 +23,6 @@ PARALLEL_TOL = 1e-9
 def _props(ctx: FeatureContext) -> dict:
     return ctx.feature.get("properties", {})
 
-
-def _complete(ctx: FeatureContext, kind: str) -> None:
-    """Raise NotMapped when the record lacks part of its selection."""
-    props = _props(ctx)
-    if props.get("unreadable_picks"):
-        raise NotMapped(f"the {kind} picks an entity that the bundle does not record: "
-                        f"{', '.join(props['unreadable_picks'])}", "the same feature in SolidCraft")
-    if props.get("read_errors"):
-        raise NotMapped(f"the add-in could not read {', '.join(props['read_errors'])} of the {kind}",
-                        "the same feature in SolidCraft")
 
 
 def _bodies(ctx: FeatureContext, role: str) -> List[dict]:
@@ -64,7 +54,7 @@ def _clean(v: float) -> float:
 
 
 def map_remove(ctx: FeatureContext) -> List[dict]:
-    _complete(ctx, "remove")
+    ensure_complete(ctx, "remove")
     picks = _bodies(ctx, "item")
     if not picks:
         raise NotMapped("the remove records no body", "solid.remove")
@@ -141,7 +131,7 @@ def _line_plane(ctx: FeatureContext, pick: dict) -> dict:
 
 
 def map_split_body(ctx: FeatureContext) -> List[dict]:
-    _complete(ctx, "split body")
+    ensure_complete(ctx, "split body")
     extended = _props(ctx).get("is_splitting_tool_extended")
     if extended is None:
         raise NotMapped("Fusion did not give whether the splitting tool is extended", "solid.split_body")
@@ -189,7 +179,7 @@ def map_split_body(ctx: FeatureContext) -> List[dict]:
 
 
 def map_combine(ctx: FeatureContext) -> List[dict]:
-    _complete(ctx, "combine")
+    ensure_complete(ctx, "combine")
     props = _props(ctx)
     operation = COMBINE_OPERATIONS.get(props.get("operation"))
     if operation is None:
@@ -210,7 +200,7 @@ def map_combine(ctx: FeatureContext) -> List[dict]:
 
 
 def map_move(ctx: FeatureContext) -> List[dict]:
-    _complete(ctx, "move")
+    ensure_complete(ctx, "move")
     m = _props(ctx).get("transform")
     if m is None:
         raise NotMapped("Fusion did not give the transform of the move", "solid.move")
@@ -228,7 +218,7 @@ def map_move(ctx: FeatureContext) -> List[dict]:
 
 
 def map_copy_paste_body(ctx: FeatureContext) -> List[dict]:
-    _complete(ctx, "copy and paste")
+    ensure_complete(ctx, "copy and paste")
     picks = _bodies(ctx, "source")
     if not picks:
         raise NotMapped("the copy and paste records no source body", "solid.move with copy")

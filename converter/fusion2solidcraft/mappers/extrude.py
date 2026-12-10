@@ -5,14 +5,15 @@ are the picks of kind `profile` (a sketch region) or `face` (a planar body face)
 `participant` are the targets of a join, cut or intersect. With none, every body the extrude touches takes part, as
 in Fusion (all_bodies_touched). A property that is null, because Fusion did not give it, makes the feature fall
 back. Distances come from the model parameters with the roles `AlongDistance` and `AgainstDistance` when the bundle
-has them.
+has them. A record with read_errors or unreadable_picks makes the feature fall back, as for the body operations,
+because a failed read of the participants must not become all_bodies_touched.
 """
 
 from __future__ import annotations
 
 from typing import Dict, List
 
-from ..context import FeatureContext, NotMapped
+from ..context import FeatureContext, NotMapped, ensure_complete
 from ..picks import resolve_body, resolve_face, resolve_profile
 
 SUGGESTION = "solid.extrude"
@@ -72,6 +73,7 @@ def _profiles(ctx: FeatureContext) -> Dict[str, object]:
 
 def map_extrude(ctx: FeatureContext) -> List[dict]:
     props = ctx.feature.get("properties", {})
+    ensure_complete(ctx, "extrude")
     operation = _required(props, "operation", "operation")
     op = OPERATIONS.get(operation)
     if op is None:

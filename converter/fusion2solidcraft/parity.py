@@ -33,9 +33,9 @@ def _thickness(body: dict) -> float:
     plate and is small for a thin piece that lies at an angle, where the bounding box is thick."""
     bbox = body["bbox"]
     low, high = (bbox["min"], bbox["max"]) if isinstance(bbox, dict) else (bbox[:3], bbox[3:])
-    extent = min(float(h) - float(l) for l, h in zip(low, high))
     if len(low) != 3 or len(high) != 3:
         raise ValueError("a bounding box has 3 corner coordinates")
+    extent = min(float(h) - float(l) for l, h in zip(low, high))
     area = body.get("area_mm2")
     return min(extent, 2 * body["volume_mm3"] / area) if isinstance(area, (int, float)) and area > 0 else extent
 
