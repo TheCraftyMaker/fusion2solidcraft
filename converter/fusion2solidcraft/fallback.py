@@ -33,12 +33,19 @@ def _uses_up(ctx, pick: dict) -> bool:
     return not (kind == "Combine" and ctx.feature.get("properties", {}).get("is_keep_tool_bodies"))
 
 
+def _gone_after(ctx, pick: dict) -> bool:
+    """True for a picked body that Fusion no longer has after this feature, such as a join participant that Fusion
+    merged into the result body."""
+    token = pick.get("token")
+    return bool(token) and ctx.bundle is not None and ctx.bundle.body_gone_after(token, ctx.index)
+
+
 def _consumed_tokens(ctx, result_bodies: List[dict]) -> List[str]:
     """Tokens of the bodies that the feature changed or used up in Fusion: its result bodies, and the picked bodies
-    that it uses up. A body that the result does not list and that the feature does not use up stays as it is."""
+    that it uses up or that Fusion no longer has after it. Any other picked body stays as it is."""
     tokens = [b["token"] for b in result_bodies]
     for pick in ctx.feature.get("picks", []):
-        if pick.get("kind") == "body" and _uses_up(ctx, pick):
+        if pick.get("kind") == "body" and (_uses_up(ctx, pick) or _gone_after(ctx, pick)):
             tokens.append(_picked_token(ctx, pick))
     return [t for i, t in enumerate(tokens) if t and t not in tokens[:i]]
 

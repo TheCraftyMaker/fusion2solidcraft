@@ -105,12 +105,30 @@ def _load_schema(name):
     return json.loads(resources.files(__package__).joinpath("schema", "%s.schema.json" % name).read_text(encoding="utf-8"))
 
 
+_TOKEN_KEYS = ("token", "body_token", "body")
+
+
+def _body_tokens(value):
+    """Every string under a token key in a bundle JSON value. Face and edge tokens come too; they match no body."""
+    if isinstance(value, dict):
+        for key, sub in value.items():
+            if key in _TOKEN_KEYS and isinstance(sub, str):
+                yield sub
+            else:
+                yield from _body_tokens(sub)
+    elif isinstance(value, list):
+        for sub in value:
+            yield from _body_tokens(sub)
+
+
 class Bundle:
     def __init__(self, manifest, members):
         self.manifest = manifest
         self.design_id = manifest["root_design_id"]
         self._members = members
-        timeline = self._json("designs/%s/timeline.json" % self.design_id)
+        self._last_use = None
+        self._final_tokens = None
+        timeline =self._json("designs/%s/timeline.json" % self.design_id)
         self.timeline = [TimelineItem(**{f: i[f] for f in TimelineItem._fields}) for i in timeline["items"]]
 
     def _json(self, member):
@@ -143,6 +161,26 @@ class Bundle:
 
     def export_step(self):
         return self._members["export.step"]
+
+    def body_gone_after(self, token, index):
+        """True when Fusion no longer has the body after timeline item `index`: components.json does not list its
+        token, and no later feature, sketch or result names it. False when components.json does not list the bodies
+        of its components, because the final bodies are then unknown."""
+        if self._last_use is None:
+            components = self.components()["components"]
+            self._final_tokens = None
+            if all("bodies" in c for c in components):
+                self._final_tokens = {b["token"] for c in components for b in c["bodies"]}
+            self._last_use = {}
+            for item in self.timeline:
+                for kind in ("features", "sketches", "results"):
+                    member = "designs/%s/%s/%d.json" % (self.design_id, kind, item.index)
+                    if member in self._members:
+                        for found in _body_tokens(self._json(member)):
+                            self._last_use[found] = item.index
+        if self._final_tokens is None or token in self._final_tokens:
+            return False
+        return self._last_use.get(token, -1) <= index
 
     def derived_step(self, design_id):
         member = "derived/%s/final.step" % design_id

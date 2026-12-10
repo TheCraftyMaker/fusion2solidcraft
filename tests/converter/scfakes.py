@@ -245,7 +245,7 @@ def make_bundle(tmp_path):
     count = [0]
 
     def make(timeline, features=None, sketches=None, results=None, steps=None, parameters=None,
-             export=b"STEP-ALL", complete=True):
+             export=b"STEP-ALL", complete=True, components=None):
         count[0] += 1
         path = tmp_path / ("b%d.fusion-bundle" % count[0])
         writer = BundleWriter(str(path))
@@ -259,7 +259,8 @@ def make_bundle(tmp_path):
         for i, data in (steps or {}).items():
             writer.add_bytes("designs/d1/results/%d.step" % i, data)
         writer.add_json("designs/d1/parameters.json", {"parameters": parameters or []})
-        writer.add_json("designs/d1/components.json", {"components": [{"id": "c1", "name": "Body"}], "occurrences": []})
+        writer.add_json("designs/d1/components.json",
+                        {"components": components or [{"id": "c1", "name": "Body"}], "occurrences": []})
         writer.add_bytes("export.step", export)
         return writer.finish(complete, FIELDS)
 
