@@ -210,6 +210,23 @@ def test_final_compare_body_count_mismatch_names_the_bodies(make_bundle):
         "only in export.step: Fusion's body"]}
 
 
+GONE_RULE_OFF = ("components.json does not list the bodies of each component, so the fallback does not remove "
+                 "picked bodies that Fusion no longer has: that rule is off")
+
+
+def test_report_warns_when_components_list_no_bodies(make_bundle):
+    report, _ = run(plate_bundle(make_bundle), fake())
+    assert report.warnings == [GONE_RULE_OFF]
+    assert report.to_json()["warnings"] == [GONE_RULE_OFF]
+
+
+def test_report_has_no_warning_when_components_list_their_bodies(make_bundle):
+    components = [{"id": "c1", "name": "Body", "bodies": [{"token": "t1", "name": "Body1"}]}]
+    report, _ = run(plate_bundle(make_bundle, components=components), fake())
+    assert report.warnings == []
+    assert report.to_json()["warnings"] == []
+
+
 def test_mapper_crash_falls_back_and_names_the_exception(make_bundle, monkeypatch):
     from fusion2solidcraft.mappers import MAPPERS
 

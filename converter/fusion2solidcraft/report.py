@@ -34,12 +34,14 @@ STATUSES = (CONVERTED, FALLBACK, SKETCH)
 
 class Report:
     """One entry per timeline item: `converted` (rebuilt and its check passed), `fallback` (Fusion's bodies were
-    imported) or `sketch`. `final_check` holds the compare with export.step."""
+    imported) or `sketch`. `final_check` holds the compare with export.step. `warnings` names conversion rules that the
+    bundle turned off."""
 
     def __init__(self) -> None:
         self.items: List[dict] = []
         self.final_check: Optional[dict] = None
         self.error: Optional[str] = None
+        self.warnings: List[str] = []
 
     def item(self, index: int, name: str, status: str, losses: List[Loss]) -> None:
         if status not in STATUSES:
@@ -66,6 +68,7 @@ class Report:
             "efficiency": self.efficiency(),
             "solid_efficiency": self.solid_efficiency(),
             "final_check": self.final_check,
+            "warnings": list(self.warnings),
         }
         if self.error is not None:
             data["error"] = self.error

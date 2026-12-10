@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
+from dataclasses import replace
+from typing import List, Optional, Set, Tuple
 
 from .context import NotMapped, sc_component, type_key
 from .report import Loss
@@ -33,40 +34,54 @@ def _uses_up(ctx, pick: dict) -> bool:
     return not (kind == "Combine" and ctx.feature.get("properties", {}).get("is_keep_tool_bodies"))
 
 
-def _gone_after(ctx, pick: dict) -> bool:
+def _gone_after(ctx, pick: dict, mapped: Optional[str]) -> bool:
     """True for a picked body that Fusion no longer has after this feature, such as a join participant that Fusion
-    merged into the result body."""
-    token = pick.get("token")
+    merged into the result body. A pick without a token (a derived body) uses the token that the map found by
+    component and name: the map holds Fusion tokens, so the bundle can judge it too."""
+    token = pick.get("token") or mapped
     return bool(token) and ctx.bundle is not None and ctx.bundle.body_gone_after(token, ctx.index)
 
 
-def _consumed_tokens(ctx, result_bodies: List[dict]) -> List[str]:
+def _consumed_tokens(ctx, result_bodies: List[dict]) -> Tuple[List[str], Set[str]]:
     """Tokens of the bodies that the feature changed or used up in Fusion: its result bodies, and the picked bodies
-    that it uses up or that Fusion no longer has after it. Any other picked body stays as it is."""
+    that it uses up or that Fusion no longer has after it. Any other picked body stays as it is. The set holds the
+    tokens that only the second rule (Fusion no longer has the body) adds."""
     tokens = [b["token"] for b in result_bodies]
+    gone: Set[str] = set()
     for pick in ctx.feature.get("picks", []):
-        if pick.get("kind") == "body" and (_uses_up(ctx, pick) or _gone_after(ctx, pick)):
-            tokens.append(_picked_token(ctx, pick))
-    return [t for i, t in enumerate(tokens) if t and t not in tokens[:i]]
+        if pick.get("kind") != "body":
+            continue
+        token = _picked_token(ctx, pick)
+        if _uses_up(ctx, pick):
+            tokens.append(token)
+        elif _gone_after(ctx, pick, token):
+            tokens.append(token)
+            gone.add(token)
+    tokens = [t for i, t in enumerate(tokens) if t and t not in tokens[:i]]
+    return tokens, gone - {b["token"] for b in result_bodies}
 
 
 def apply_fallback(ctx, checkpoint: str, loss: Loss) -> None:
     """Restore the checkpoint from before the feature, remove the bodies that the feature changed or consumed, import
-    results/<index>.step with the Fusion names and bind the Fusion tokens to them. Records the loss in ctx.losses."""
+    results/<index>.step with the Fusion names and bind the Fusion tokens to them. Records the loss in ctx.losses,
+    with the bodies removed only because Fusion no longer has them."""
     ctx.session.restore(checkpoint)
     ctx.bodies.restore(checkpoint)
-    ctx.losses.append(loss)
     result_bodies = ctx.result_bodies()
 
-    remove = []
-    for token in _consumed_tokens(ctx, result_bodies):
-        if ctx.bodies.has(token):
-            remove.append(ctx.bodies.sc_name(token))
-            ctx.bodies.drop(token)
+    consumed, gone = _consumed_tokens(ctx, result_bodies)
+    found = [(t, ctx.bodies.sc_name(t)) for t in consumed if ctx.bodies.has(t)]
+    for token, _ in found:
+        ctx.bodies.drop(token)
     present = set(ctx.session.body_names())
-    remove = [n for n in remove if n in present]
-    if remove:
-        ctx.session.remove_bodies(remove)
+    found = [(t, n) for t, n in found if n in present]
+    noted = [f"{n} (token {t})" for t, n in found if t in gone]
+    if noted:
+        loss = replace(loss, message=f"{loss.message}; removed because Fusion no longer has them after this item: "
+                                     + ", ".join(noted))
+    ctx.losses.append(loss)
+    if found:
+        ctx.session.remove_bodies([n for _, n in found])
 
     if not result_bodies:
         if type_key(ctx.feature.get("type", "")) == "Derive":

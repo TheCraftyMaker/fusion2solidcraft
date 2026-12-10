@@ -165,3 +165,12 @@ def test_python_m_fusion2solidcraft_runs_the_cli(tmp_path):
                           capture_output=True, text=True, env=env, cwd=str(tmp_path))
     assert done.returncode == 1
     assert "There is no bundle file at" in done.stderr
+
+
+def test_importing_main_does_not_run_the_cli(monkeypatch):
+    import importlib
+    import sys
+
+    monkeypatch.setattr(cli, "main", lambda: pytest.fail("the CLI ran on import"))
+    sys.modules.pop("fusion2solidcraft.__main__", None)
+    importlib.import_module("fusion2solidcraft.__main__")

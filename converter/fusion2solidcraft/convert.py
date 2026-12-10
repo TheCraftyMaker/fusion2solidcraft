@@ -31,6 +31,8 @@ from .sketches import sketch_steps
 from .units import point_mm
 
 Progress = Callable[[int, int, str], None]
+GONE_RULE_OFF = ("components.json does not list the bodies of each component, so the fallback does not remove "
+                 "picked bodies that Fusion no longer has: that rule is off")
 
 
 class ConversionError(Exception):
@@ -134,6 +136,8 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
         params = write_parameters(bundle, session)
     except Exception as err:
         raise ConversionError(None, None, f"the user parameters could not be written: {err}") from err
+    if not bundle.lists_bodies():
+        report.warnings.append(GONE_RULE_OFF)
     state = _State(bundle, session, params)
     total = len(bundle.timeline)
     for item in bundle.timeline:
