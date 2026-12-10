@@ -83,6 +83,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if final == "differs":
         print("The final design differs from export.step: " + "; ".join(report.final_check["reasons"]),
               file=sys.stderr)
+    for warning in report.warnings:
+        print("Warning: " + warning, file=sys.stderr)
     for note in (report.final_check or {}).get("notes", []):
         print("Note: " + note)
     return 0

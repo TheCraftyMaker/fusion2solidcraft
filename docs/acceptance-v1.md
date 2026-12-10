@@ -37,7 +37,7 @@ linked feature. The add-in reads its health through Extrude16 in Window, so the 
 
 ### The add-in refuses a test design: pass (unit tests)
 
-I did not build a broken design in Fusion. The unit tests use a fake design with a broken item (36 tests in the four files
+I did not build a broken design in Fusion. The unit tests use a fake design with a broken item (the 9 tests in the two files
 below passed):
 
 - `tests/addin/test_allow_broken.py::test_gate_still_refuses_without_the_flag` (four cases). The export raises
