@@ -681,4 +681,20 @@ Report: each acceptance line as pass or fail with its evidence, then the efficie
 
 ## Review
 
-(Filled in when the work is done.)
+- All tasks are complete. The suite gives 653 passed and 3 skipped. The skipped tests need Fusion.
+- Each task had its own review. A final review of the whole branch found 4 Important items. One fix wave fixed them, and a
+  scoped re-review found no new Critical or Important item.
+- Acceptance on the police station "Body" design is partial. See `docs/acceptance-v1.md`.
+  - 62 items convert, 126 fall back and 48 are sketches. That is 33% of the solid items, against 1.1% for Dutchman 0.5.1.
+  - The final compare proves 42 of 43 bodies equal to `export.step`. One pair is undecided, because a SolidCraft boolean
+    fails on two coincident edges.
+  - `body_wall_thickness` and `detail_depth` do not drive the converted geometry.
+- Extrude42 is a linked feature, not a broken item. The add-in reads it through Extrude16 in the component Window.
+- Open items:
+  - Use the shape-parity rule in the check after each feature too. 15 fallbacks differ only in the edge count.
+  - Parked minor items: one token lookup helper, body names that collide on import, a sketch error that stops the run,
+    test-only add-in code and repeated Derive losses.
+  - Fitted splines fall back.
+  - A Move loses its link to a parameter.
+  - A candidate upstream issue: in SolidCraft 0.58, an intersect with all_bodies_touched consumes untouched bodies. It is
+    filed only with the user's approval.
