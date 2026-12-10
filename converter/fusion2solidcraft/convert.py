@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import re
+from collections import Counter
 from typing import Callable, Dict, List, Optional, Set
 
 from .check import CheckOutcome, check_result, compare, sc_body
@@ -334,11 +336,32 @@ def _final_compare(bundle, session) -> dict:
     return outcome
 
 
+_STEP_BODY = re.compile(rb"(?:MANIFOLD_SOLID_BREP|BREP_WITH_VOIDS)\s*\(\s*'((?:[^']|'')*)'")
+
+
+def _step_body_names(data: bytes) -> List[str]:
+    return [m.group(1).replace(b"''", b"'").decode("latin-1") for m in _STEP_BODY.finditer(data)]
+
+
+def _count_reason(current: List[dict], data: bytes, err: ValueError) -> str:
+    """The body count difference, with the names that only one side has when export.step names its bodies."""
+    step_names = _step_body_names(data)
+    if not step_names or len(step_names) == len(current):
+        return f"body count differs from export.step: {err}"
+    ours = Counter(b["name"] for b in current)
+    theirs = Counter(step_names)
+    reason = f"body count {len(current)} in SolidCraft, {len(step_names)} in export.step"
+    for side, names in (("SolidCraft", ours - theirs), ("export.step", theirs - ours)):
+        if names:
+            reason += f"; only in {side}: " + ", ".join(sorted(names.elements()))
+    return reason
+
+
 def _compare_with_export(bundle, session, current: List[dict], names: List[str]) -> dict:
     try:
         session.import_step(bundle.export_step(), names)
     except ValueError as err:
-        return {"ok": False, "reasons": [f"body count differs from export.step: {err}"]}
+        return {"ok": False, "reasons": [_count_reason(current, bundle.export_step(), err)]}
     except (McpServerExited, McpTimeout):
         raise
     except McpError as err:

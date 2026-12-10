@@ -197,6 +197,19 @@ def test_final_compare_body_count_mismatch(make_bundle):
     assert list(session.bodies) == ["Body1"]
 
 
+def test_final_compare_body_count_mismatch_names_the_bodies(make_bundle):
+    """As in the police station design: SolidCraft has the body Chassis, and export.step leaves it out."""
+    export = b"#10=MANIFOLD_SOLID_BREP('Body1',#11);\n#20=MANIFOLD_SOLID_BREP('Fusion''s body',#21);\n"
+    session = fake()
+    session.step_bodies[export] = [box_mm(*TALLER), box_mm(*PLATE)]
+    session.bodies["Chassis"] = box_mm(*PLATE)
+    session.bodies["Extra"] = box_mm(*PLATE)
+    report, _ = run(plate_bundle(make_bundle, second="Extrude", export=export), session)
+    assert report.final_check == {"ok": False, "reasons": [
+        "body count 3 in SolidCraft, 2 in export.step; only in SolidCraft: Chassis, Extra; "
+        "only in export.step: Fusion's body"]}
+
+
 def test_mapper_crash_falls_back_and_names_the_exception(make_bundle, monkeypatch):
     from fusion2solidcraft.mappers import MAPPERS
 
