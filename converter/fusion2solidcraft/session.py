@@ -17,6 +17,7 @@ CMD_MEASURE = "inspect.measure"
 CMD_SKETCH_INSPECT = "sketch.inspect"
 CMD_ACTIVATE = "component.activate"
 CMD_COMPONENTS = "component.list"
+CMD_VISIBILITY = "browser.visibility"
 
 CONNECT_ENV = "SOLIDCRAFT_CONNECT"
 TOKEN_ENV = "SOLIDCRAFT_TOKEN"
@@ -131,6 +132,12 @@ class SolidCraftSession:
 
     def remove_bodies(self, names):
         self.batch([{"command": CMD_REMOVE_BODY, "params": {"bodies": list(names)}}])
+
+    def hide_bodies(self, names):
+        """Hide bodies in the design, as the light bulb does in Fusion. Returns the names that are hidden."""
+        reply = self.batch([{"command": CMD_VISIBILITY, "params": {"visible": False, "items": list(names)}}])
+        hidden = (reply[0] if reply and isinstance(reply[0], dict) else {}).get("visibility", {})
+        return list(hidden.get("hidden_bodies", []))
 
     def body_names(self):
         reply = self._client.call(

@@ -246,6 +246,11 @@ The police station design has 2 occurrences. The add-in records components and o
 The converter makes a SolidCraft component for each component and places each occurrence. The Fusion spike checks if
 bodies of the "Body" design are in sub-components.
 
+The add-in records the visibility of each body and each occurrence. `visible` is the light bulb (`isLightBulbOn`).
+`is_visible` is the effective visibility (`isVisible`). Both keys are optional, so a bundle from an older add-in
+still loads. Fusion leaves a hidden body out of `export.step`. The root body "Chassis" of the police station design
+is hidden.
+
 ## Spike results
 
 These results from `docs/spike.md` bind the add-in:
@@ -274,6 +279,15 @@ The converter reads its values with `measure` and `body_topology`. A feature tha
 Its loss is `fusion/feature.geometry-differs`, and the fallback applies.
 
 After the last feature, the converter compares the whole design with `export.step` with the same tolerances.
+
+`export.step` does not hold the bodies that Fusion hides. The converter leaves them out of this compare. A body is
+hidden when `is_visible` is false. When `is_visible` is missing, it is hidden when `visible` is false. A bundle with
+neither key has no hidden body, and the compare is the same as before.
+
+The converter then hides these bodies in the SolidCraft design with `browser.visibility`, so the design shows what
+Fusion shows. It adds a note to `final_check.notes`, for example "hidden in Fusion, not in export.step: Chassis".
+The CLI prints each note. If SolidCraft refuses the command, the converter adds a second note and the compare result
+stays the same.
 
 ## Fallback
 

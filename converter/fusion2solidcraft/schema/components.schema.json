@@ -1,5 +1,5 @@
 {
-  "$comment": "designs/<design-id>/components.json. transform is a 16 number matrix, row major, translation in cm.",
+  "$comment": "designs/<design-id>/components.json. transform is a 16 number matrix, row major, translation in cm. visible is the light bulb, is_visible the effective visibility; both are optional.",
   "type": "object",
   "required": ["components", "occurrences"],
   "properties": {
@@ -8,7 +8,23 @@
       "items": {
         "type": "object",
         "required": ["id", "name"],
-        "properties": {"id": {"type": "string"}, "name": {"type": "string"}}
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "bodies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["token", "name"],
+              "properties": {
+                "token": {"type": "string"},
+                "name": {"type": "string"},
+                "visible": {"type": "boolean"},
+                "is_visible": {"type": "boolean"}
+              }
+            }
+          }
+        }
       }
     },
     "occurrences": {
@@ -20,7 +36,9 @@
           "name": {"type": "string"},
           "component": {"type": "string"},
           "parent": {"type": ["string", "null"]},
-          "transform": {"type": "array", "items": {"type": "number"}}
+          "transform": {"type": "array", "items": {"type": "number"}},
+          "visible": {"type": "boolean"},
+          "is_visible": {"type": "boolean"}
         }
       }
     }

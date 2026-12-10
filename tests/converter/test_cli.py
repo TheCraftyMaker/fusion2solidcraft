@@ -153,6 +153,16 @@ def test_cli_summary_when_no_final_compare_ran(make_bundle, tmp_path, monkeypatc
     assert "differs" not in out.out + out.err
 
 
+def test_cli_prints_the_notes_of_the_final_check(make_bundle, tmp_path, monkeypatch, capsys):
+    def convert_with_note(bundle, session, report, progress):
+        report.final_check = {"ok": True, "reasons": [], "notes": ["hidden in Fusion, not in export.step: Chassis"]}
+
+    fake_open(monkeypatch, fake())
+    monkeypatch.setattr(cli, "convert", convert_with_note)
+    assert cli.main(["convert", plate(make_bundle), str(tmp_path / "out.sc")]) == 0
+    assert "Note: hidden in Fusion, not in export.step: Chassis" in capsys.readouterr().out
+
+
 def test_python_m_fusion2solidcraft_runs_the_cli(tmp_path):
     import os
     import subprocess

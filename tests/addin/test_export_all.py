@@ -153,18 +153,31 @@ def test_parameters_owner_and_role():
 
 
 def test_components_transforms():
-    body = fx.Obj("BRepBody", name="Body1", entityToken="native")
-    proxy = fx.Obj("BRepBody", name="Body1", entityToken="proxy", nativeObject=body)
+    body = fx.Obj("BRepBody", name="Body1", entityToken="native", isLightBulbOn=True, isVisible=True)
+    proxy = fx.Obj("BRepBody", name="Body1", entityToken="proxy", nativeObject=body, isLightBulbOn=True, isVisible=True)
     comp = fx.Obj("Component", id="c1", name="Supports", bRepBodies=fx.Coll([proxy]))
     root = fx.Obj("Component", id="c0", name="Body", bRepBodies=fx.Coll([]))
     occ1 = fx.Obj("Occurrence", fullPathName="Supports:1", component=comp, assemblyContext=None,
-                  transform2=fx.Matrix(1, 2, 3))
+                  transform2=fx.Matrix(1, 2, 3), isLightBulbOn=True, isVisible=True)
     occ2 = fx.Obj("Occurrence", fullPathName="Window:1", component=comp, assemblyContext=occ1,
-                  transform2=fx.Matrix(4, 5, 6))
+                  transform2=fx.Matrix(4, 5, 6), isLightBulbOn=True, isVisible=True)
     data = read_components(fx.FakeDesign([], components=[root, comp], occurrences=[occ1, occ2]))
-    assert data["components"][1] == {"id": "c1", "name": "Supports", "bodies": [{"token": "native", "name": "Body1"}]}
+    assert data["components"][1] == {"id": "c1", "name": "Supports", "bodies": [
+        {"token": "native", "name": "Body1", "visible": True, "is_visible": True}]}
     assert [(o["name"], o["parent"], o["transform"][3], o["transform"][11]) for o in data["occurrences"]] == [
         ("Supports:1", None, 1, 3), ("Window:1", "Supports:1", 4, 6)]
+
+
+def test_components_record_visibility_of_bodies_and_occurrences():
+    shown = fx.Obj("BRepBody", name="Plate", isLightBulbOn=True, isVisible=True)
+    hidden = fx.Obj("BRepBody", name="Chassis", isLightBulbOn=False, isVisible=False)
+    root = fx.Obj("Component", id="c0", name="Body", bRepBodies=fx.Coll([shown, hidden]))
+    occ = fx.Obj("Occurrence", fullPathName="Window:1", component=root, assemblyContext=None,
+                 transform2=fx.Matrix(), isLightBulbOn=True, isVisible=False)
+    data = read_components(fx.FakeDesign([], components=[root], occurrences=[occ]))
+    assert [(b["name"], b["visible"], b["is_visible"]) for b in data["components"][0]["bodies"]] == [
+        ("Plate", True, True), ("Chassis", False, False)]
+    assert (data["occurrences"][0]["visible"], data["occurrences"][0]["is_visible"]) == (True, False)
 
 
 def test_stop_marks_incomplete(tmp_path):

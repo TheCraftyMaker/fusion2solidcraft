@@ -87,6 +87,8 @@ class FakeSession:
         self.restore_error = None
         self.import_error = None
         self.components = []
+        self.hidden = []
+        self.hide_error = None
         self._snapshots = {}
         self._batches = 0
 
@@ -200,6 +202,12 @@ class FakeSession:
 
     def body_names(self):
         return list(self.bodies)
+
+    def hide_bodies(self, names):
+        self.log.append(("hide_bodies", list(names)))
+        if self.hide_error is not None:
+            raise self.hide_error
+        self.hidden.extend(names)
 
     def save(self, path):
         self.log.append(("save", path))

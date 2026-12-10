@@ -166,6 +166,13 @@ class Bundle:
         """True when components.json lists the bodies of each component, so the final bodies are known."""
         return all("bodies" in c for c in self.components()["components"])
 
+    def hidden_body_tokens(self):
+        """The tokens of the bodies that Fusion hides, so its STEP export leaves them out. A body is hidden when
+        `is_visible` is false, or when `is_visible` is missing and its light bulb (`visible`) is off. An older bundle has
+        neither key, so no body is hidden."""
+        return [b["token"] for c in self.components()["components"] for b in c.get("bodies", [])
+                if not b.get("is_visible", b.get("visible", True))]
+
     def body_gone_after(self, token, index):
         """True when Fusion no longer has the body after timeline item `index`: components.json does not list its
         token, and no later feature, sketch or result names it. False when components.json does not list the bodies
