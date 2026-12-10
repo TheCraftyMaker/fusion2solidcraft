@@ -90,6 +90,7 @@ class FakeSession:
         self.hidden = []
         self.hide_error = None
         self.leftovers = {}
+        self.import_names = None
         self.effects["solid.combine"] = lambda _session, params: self._cut(params)
         self._snapshots = {}
         self._batches = 0
@@ -207,8 +208,8 @@ class FakeSession:
         if self.import_error is not None:
             raise self.import_error
         names = []
-        for body in self.step_bodies[data]:
-            name = "step:%d" % len(self.bodies)
+        for n, body in enumerate(self.step_bodies[data]):
+            name = self.import_names[n] if self.import_names else "step:%d" % len(self.bodies)
             self.bodies[name] = copy.deepcopy(body)
             names.append(name)
         return names

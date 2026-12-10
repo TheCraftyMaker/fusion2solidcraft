@@ -1,16 +1,17 @@
 """Shape parity for the final compare: two paired bodies agree when what only one of them has is below the tolerance.
 
-Volume, area and bounding box only pair the bodies. SolidCraft cuts each body by the other, measures what is left and
-restores the design, so neither input changes. SolidCraft has no query for the distance from a point to a body, so the
-bounding box of the left-over pieces stands in for it: a piece that is thicker than THIN_MM is a real difference.
+Volume, area and bounding box only pair the bodies. SolidCraft cuts each body by the other inside a checkpoint,
+measures what is left and restores the checkpoint, so neither input changes. SolidCraft has no query for the distance from a point to a
+body, so the thickness of the left-over pieces stands in for it: a piece that is thicker than THIN_MM is a real
+difference. A needle or fin with a volume under the limit passes.
 """
 
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from .check import VOLUME_REL, count_differences, differences, geometry_partners
-from .mcp_client import McpError, McpServerExited
+from .mcp_client import McpError, McpServerExited, McpTimeout
 from .session import StepFailed
 
 ABSOLUTE_MM3 = 1e-3
@@ -28,32 +29,92 @@ def volume_limit(fusion_volume: float) -> float:
 
 
 def _thickness(body: dict) -> float:
+    """The thickness of a piece: the smaller of its thinnest bounding box extent and 2 V / A, which is the thickness of a
+    plate and is small for a thin piece that lies at an angle, where the bounding box is thick."""
     bbox = body["bbox"]
     low, high = (bbox["min"], bbox["max"]) if isinstance(bbox, dict) else (bbox[:3], bbox[3:])
-    return min(h - l for l, h in zip(low, high))
+    extent = min(float(h) - float(l) for l, h in zip(low, high))
+    if len(low) != 3 or len(high) != 3:
+        raise ValueError("a bounding box has 3 corner coordinates")
+    area = body.get("area_mm2")
+    return min(extent, 2 * body["volume_mm3"] / area) if isinstance(area, (int, float)) and area > 0 else extent
+
+
+class ParityStopped(Exception):
+    """The design may hold a half-cut body, so the final compare cannot go on."""
+
+
+def _stopped(why: str) -> ParityStopped:
+    return ParityStopped(f"the design may hold a half-cut body ({why})")
 
 
 def only_in(session, target: str, tool: str) -> Tuple[float, float]:
     """The volume (mm3) and the largest thickness (mm) of what `target` has and `tool` does not.
-    The cut runs on the design and the design goes back to its state before it. Raises Undecided."""
-    session.checkpoint(CHECKPOINT)
+    The cut runs on the live bodies inside a checkpoint, and the design goes back to its state before it.
+    Raises Undecided when SolidCraft cannot say, and ParityStopped when the design cannot be put back."""
     try:
+        session.checkpoint(CHECKPOINT)
+    except McpServerExited:
+        raise
+    except McpTimeout as err:
+        raise _stopped(f"no checkpoint: {err}") from err
+    except McpError as err:
+        raise Undecided(str(err)) from err
+    failure: Optional[Exception] = None
+    result = (0.0, 0.0)
+    try:
+        result = _measure_cut(session, target, tool)
+    except McpTimeout as err:
+        raise _stopped(f"the cut of {target} did not answer: {err}") from err
+    except Undecided as err:
+        failure = err
+    finally:
         try:
-            step = {"command": "solid.combine",
-                    "params": {"target": target, "tools": [tool], "operation": "cut", "keep_tools": True}}
-            reply = session.batch([step])[0]
-            reply = reply if isinstance(reply, dict) else {}
-            left = list(reply.get("changed_bodies") or []) + list(reply.get("created_bodies") or [])
-            pieces = session.measure(left)["bodies"] if left else []
+            session.restore(CHECKPOINT)
         except McpServerExited:
             raise
-        except (StepFailed, McpError) as err:
-            raise Undecided(str(err)) from err
-        if any(b.get("volume_mm3") is None for b in pieces):
-            raise Undecided("the difference is not a closed body")
-        return sum(b["volume_mm3"] for b in pieces), max((_thickness(b) for b in pieces), default=0.0)
-    finally:
-        session.restore(CHECKPOINT)
+        except Exception as err:
+            raise _stopped(f"the checkpoint could not be restored: {err}") from err
+    if failure is not None:
+        raise failure
+    return result
+
+
+def _is_gone(session, reply: dict, target: str) -> bool:
+    """Whether the cut removed the target. A body that several placements share is cut as an independent copy, which
+    the reply names in `independent`, and that copy is the body that goes."""
+    copies = {c.get("body"): c.get("copy") for c in reply.get("independent") or [] if isinstance(c, dict)}
+    cut = copies.get(target, target)
+    if cut in (reply.get("removed_bodies") or []):
+        return True
+    return cut == target and target not in session.body_names()
+
+
+def _measure_cut(session, target: str, tool: str) -> Tuple[float, float]:
+    step = {"command": "solid.combine",
+            "params": {"target": target, "tools": [tool], "operation": "cut", "keep_tools": True}}
+    try:
+        reply = session.batch([step])[0]
+        keys = ("changed_bodies", "created_bodies", "removed_bodies")
+        if not isinstance(reply, dict) or not any(isinstance(reply.get(k), list) for k in keys):
+            raise Undecided("SolidCraft did not say which bodies the cut changed")
+        left = list(reply.get("changed_bodies") or []) + list(reply.get("created_bodies") or [])
+        if not left and not _is_gone(session, reply, target):
+            raise Undecided(f"the cut left no piece but {target} is not reported as removed")
+        pieces = session.measure(left)["bodies"] if left else []
+    except McpServerExited:
+        raise
+    except McpTimeout:
+        raise
+    except (StepFailed, McpError) as err:
+        raise Undecided(str(err)) from err
+    if any(not isinstance(b.get("volume_mm3"), (int, float)) for b in pieces):
+        raise Undecided("the difference is not a closed body")
+    try:
+        thickness = max((_thickness(b) for b in pieces), default=0.0)
+    except (KeyError, TypeError, ValueError, IndexError):
+        raise Undecided("a piece of the difference has no valid bounding box") from None
+    return sum(b["volume_mm3"] for b in pieces), thickness
 
 
 def judge(session, ours: dict, theirs: dict) -> dict:

@@ -13,7 +13,7 @@ from .fallback import FallbackError, apply_fallback
 from .mappers import mapper_for
 from .mappers.components import moved_placement
 from .mcp_client import McpError, McpServerExited, McpTimeout
-from .parity import final_check
+from .parity import ParityStopped, final_check
 from .params import ParamMap, write_parameters
 from .picks import Unresolved, edge_at, is_seam
 from .report import (
@@ -155,7 +155,7 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
         report.final_check = _final_compare(bundle, session, hidden)
         if hidden:
             _hide_in_design(session, hidden, report.final_check)
-    except (McpServerExited, McpTimeout) as err:
+    except (McpServerExited, McpTimeout, ParityStopped) as err:
         raise ConversionError(None, None, f"the final compare with export.step stopped: {err}") from err
 
 
@@ -386,12 +386,16 @@ def _count_reason(current: List[dict], data: bytes, imported: int) -> str:
 
 def _compare_with_export(bundle, session, current: List[dict]) -> dict:
     data = bundle.export_step()
+    taken = set(session.body_names())
     try:
         created = session.insert_step(data)
     except (McpServerExited, McpTimeout):
         raise
     except McpError as err:
         return {"ok": False, "reasons": [f"export.step could not be imported: {err}"]}
+    if taken & set(created):
+        return {"ok": False, "reasons": [f"export.step bodies took names already in use: "
+                                         f"{', '.join(sorted(taken & set(created)))}"]}
     if len(created) != len(current):
         return {"ok": False, "reasons": [_count_reason(current, data, len(created))]}
     imported = session.measure(created)["bodies"]
