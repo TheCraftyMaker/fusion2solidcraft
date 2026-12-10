@@ -383,3 +383,84 @@ def test_a_failed_restore_after_a_final_compare_error_stops_the_conversion(make_
     _failing(session, "restore", McpError("no restore"), lambda name: name == "final-compare")
     with pytest.raises(ConversionError, match="no restore"):
         run(plate_bundle(make_bundle, second="Extrude"), session)
+
+
+# --- shape compare in the per-feature check -------------------------------------------------------------------------
+
+def counts_only(session, gap, edges=14):
+    """SolidCraft builds the plate with `edges` edges where Fusion has 12, and inspect.compare finds `gap` mm."""
+
+    def build(s, params):
+        s.bodies[params["body_name"]] = dict(box_mm(*PLATE, edges=edges), shape="sc")
+        return {"created_bodies": [params["body_name"]], "changed_bodies": []}
+
+    session.effects["solid.extrude"] = build
+    session.step_bodies[b"STEP-1"] = [dict(box_mm(*PLATE), shape="fusion")]
+    session.deviations[("sc", "fusion")] = gap
+    return session
+
+
+def test_feature_check_counts_only_uses_compare(make_bundle):
+    session = counts_only(fake(), 0.001)
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "converted"
+    assert report.items[1]["losses"] == []
+    assert [w for w in report.warnings if "edges 14, Fusion 12" in w] == [
+        "timeline item 1 (Extrude1): Body1: edges 14, Fusion 12"]
+    (_, mine, theirs, tolerance), = session.calls("compare")[:1]
+    assert (mine, tolerance) == ("Body1", 0.01) and theirs.startswith("step:")
+    assert session.calls("import_step") == []
+
+
+def test_feature_check_counts_only_fails_over_tolerance(make_bundle):
+    session = counts_only(fake(), 0.5)
+    report, _ = run(plate_bundle(make_bundle), session)
+    item = report.items[1]
+    assert item["status"] == "fallback"
+    assert [loss.code for loss in item["losses"]] == [FEATURE_GEOMETRY_DIFFERS]
+    assert "edges 14, Fusion 12" in item["losses"][0].message
+    assert "deviate by up to 0.5 mm" in item["losses"][0].message
+    assert session.bodies["Body1"]["shape"] == "fusion"
+
+
+def test_feature_check_undecided_compare_falls_back(make_bundle):
+    session = counts_only(fake(), 0.0)
+    session.effects["inspect.compare"] = lambda s, params: {"identical": True}
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "fallback"
+    assert "could not compare" in report.items[1]["losses"][0].message
+
+
+def test_feature_compare_runs_only_when_counts_are_the_only_difference(make_bundle):
+    session = counts_only(fake(), 0.0)
+    build = session.effects["solid.extrude"]
+
+    def off(s, params):
+        result = build(s, params)
+        s.bodies[params["body_name"]]["volume_mm3"] *= 1.001
+        return result
+
+    session.effects["solid.extrude"] = off
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "fallback"
+    assert "volume" in report.items[1]["losses"][0].message
+    assert session.calls("compare") == []
+
+
+def test_feature_compare_leaves_no_bodies(make_bundle, monkeypatch):
+    from fusion2solidcraft import convert as convert_module
+
+    session = counts_only(fake(), 0.001)
+    real, seen = convert_module._check, []
+
+    def spy(ctx, before, results, expected):
+        names = sorted(ctx.session.body_names())
+        outcome = real(ctx, before, results, expected)
+        seen.append((names, sorted(ctx.session.body_names()), outcome.ok))
+        return outcome
+
+    monkeypatch.setattr(convert_module, "_check", spy)
+    run(plate_bundle(make_bundle), session)
+    assert seen == [(["Body1"], ["Body1"], True)]
+    assert len(session.calls("compare")) == 1
+    assert ("restore", "shape") in session.log

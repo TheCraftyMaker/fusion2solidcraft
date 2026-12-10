@@ -1,12 +1,16 @@
 """A SolidCraft session: one `solidcraft-cli mcp` server that builds the whole design."""
 
 import os
+import re
 import shutil
+import subprocess
 import tempfile
 
 from .mcp_client import McpClient, McpError
 
-# SolidCraft 0.58 command ids, found with find_commands.
+MIN_VERSION = (0, 60, 1)
+
+# SolidCraft command ids, found with find_commands.
 CMD_CHECKPOINT = "edit.checkpoint"
 CMD_RESTORE = "edit.restore_checkpoint"
 CMD_IMPORT_STEP = "file.insert_step"
@@ -14,6 +18,7 @@ CMD_REMOVE_BODY = "solid.remove"
 CMD_RENAME = "body.rename"
 CMD_SAVE = "file.save"
 CMD_MEASURE = "inspect.measure"
+CMD_COMPARE = "inspect.compare"
 CMD_SKETCH_INSPECT = "sketch.inspect"
 CMD_ACTIVATE = "component.activate"
 CMD_COMPONENTS = "component.list"
@@ -71,6 +76,10 @@ class SolidCraftSession:
         if bodies is None:
             return self._client.call("measure", {}, self._timeout_s)
         return self._command(CMD_MEASURE, {"bodies": list(bodies)})
+
+    def compare(self, a, b, tolerance_mm):
+        """The raw reply of inspect.compare for the bodies `a` and `b`: the surface deviation both ways."""
+        return self._command(CMD_COMPARE, {"a": a, "b": b, "tolerance": tolerance_mm})
 
     def topology(self, body):
         return self._client.call("body_topology", {"body": body}, self._timeout_s)
@@ -159,6 +168,22 @@ class SolidCraftSession:
         return reply
 
 
+def check_version(text):
+    """Raise McpError unless `solidcraft-cli --version` output names a version of at least MIN_VERSION."""
+    found = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
+    if found is None or tuple(int(n) for n in found.groups()) < MIN_VERSION:
+        needed = ".".join(str(n) for n in MIN_VERSION)
+        raise McpError(f"SolidCraft {needed} or later is required, but the CLI says {text.strip()!r}")
+
+
+def _cli_version(cli):
+    try:
+        done = subprocess.run([cli, "--version"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as err:
+        raise McpError(f"{cli} --version failed: {err}") from err
+    return done.stdout + done.stderr
+
+
 def open_session(connect=False, cli="solidcraft-cli", allow_paths=()):
     """Start a SolidCraft MCP server and return a session.
 
@@ -166,6 +191,7 @@ def open_session(connect=False, cli="solidcraft-cli", allow_paths=()):
     needs one). Otherwise a headless server runs. The server may read and write only the session's temp folder and
     `allow_paths`.
     """
+    check_version(_cli_version(cli))
     workdir = tempfile.mkdtemp(prefix="f2s-")
     argv = [cli, "mcp", "--structured"]
     if connect:

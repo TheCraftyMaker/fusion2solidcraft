@@ -53,7 +53,10 @@ itself, through the Fusion API, and builds each feature with a SolidCraft comman
   JSON-RPC. One session builds the whole design. `batch` runs the steps of one feature as one unit, and
   `edit.checkpoint` and `edit.restore_checkpoint` undo a feature that fails. With `--connect`, the converter uses the
   SolidCraft app, so the user can watch the build.
-- **SolidCraft coverage.** SolidCraft 0.58 has a command for each feature type in the inventory (research report,
+- **SolidCraft version.** SolidCraft 0.60.1 is the floor. The converter reads `solidcraft-cli --version` when it
+  opens a session and refuses an older version with a message that names 0.60.1. The shape compare needs
+  `inspect.compare`.
+- **SolidCraft coverage.** SolidCraft has a command for each feature type in the inventory (research report,
   section 1). `solidcraft-cli script` refuses designs with nested components (issue 886). The converter does not use
   `script`.
 - **Fusion add-in platform.** The add-in is written in Python, the default language for Fusion add-ins, with only the
@@ -61,7 +64,7 @@ itself, through the Fusion API, and builds each feature with a SolidCraft comman
 - **Converter platform.** The converter is Python 3.9 or newer with only the standard library. It has its own small
   MCP client. Python 3.9.13 is installed on the reference machine.
 - **Machine.** The reference machine has 16 GB of RAM and 8 logical CPUs. Fusion, the add-in, SolidCraft and the
-  converter must not need more. SolidCraft and `solidcraft-cli` 0.58 are in `C:\Program Files\SolidCraft`.
+  converter must not need more. SolidCraft and `solidcraft-cli` 0.60.1 are in `C:\Program Files\SolidCraft`.
 
 ## Feature inventory (version 1 scope)
 
@@ -275,6 +278,14 @@ The check passes when all of these are true. The final compare uses other rules 
 - each body has a partner with the same face count and edge count.
 - the volumes agree to a relative 1e-4, the areas to a relative 1e-3 and the bounding boxes to 0.01 mm.
 
+Fusion can write the same shape with other face and edge counts. When the counts are the only reason for a failure
+(the body count, the volumes, the areas and the bounding boxes agree), the converter compares the shape. It imports
+`results/<index>.step` into the same component as the fallback does, inside the checkpoint `shape`, runs
+`inspect.compare` on each pair (the SolidCraft body and Fusion's body), and restores the checkpoint, so the design holds
+the same bodies as before. The check passes when every pair has a surface deviation of at most 0.01 mm. The count
+differences go into the report `warnings`, for example "timeline item 33 (Extrude): Body1: edges 14, Fusion 12". A
+deviation over 0.01 mm, or a compare that SolidCraft cannot compute, keeps the failure.
+
 The converter reads its values with `measure` and `body_topology`. A feature that fails its check is not kept.
 Its loss is `fusion/feature.geometry-differs`, and the fallback applies.
 
@@ -285,46 +296,30 @@ design, compares, and restores the checkpoint `final-compare`, so the design is 
 
 Volume, area and bounding box only pair the bodies. They use the tolerances above. The face and edge counts do not
 decide a pair, because Fusion can write the same shape with different counts. The final compare passes on shape
-parity: a symmetric difference proves that the two bodies are the same shape.
+parity: the surfaces of the two bodies must lie within 0.01 mm of each other.
 
-For each pair (our body A, Fusion's body F), the converter:
-
-1. Sets a checkpoint, cuts F from A on the live bodies with `solid.combine` (`operation: cut`, `keep_tools: true`),
-   and measures what is left. It then restores the checkpoint. It does the same for A cut from F. After the
-   restore, neither input has changed.
-2. Adds the volumes of the pieces that are left. An empty result is 0. The converter accepts "nothing left" only when
-   SolidCraft reports the cut body as removed, or the body is gone from the design. A reply that says nothing about
-   the bodies leaves the pair undecided.
-3. Compares each volume with the limit `max(1e-4 * V, 1e-3 mm3)`, where V is the volume of F.
-4. Measures the thickness of each piece that is left: the smaller of its thinnest bounding box extent and 2V/A (A is
-   the area of the piece). A piece that is thicker than 0.01 mm fails the pair.
-
-The pair passes when both volumes are at most the limit and no piece is too thick. If more than one body has the same
-volume, area and bounding box, the converter tries each of them against F and keeps the first that passes.
-
-SolidCraft has no query for the distance from a point to a body, so step 4 takes its place. It has two limits:
-
-- A thin sliver on a curved face can still fail when it has real thickness.
-- A thin needle or fin passes when its volume is under the limit and its thinnest extent is under 0.01 mm. A point
-  distance check would find it.
+For each pair (our body A, Fusion's body F), the converter calls `inspect.compare` on A and F with the tolerance 0.01 mm.
+The command samples both surfaces and reports the largest distance from either surface to the other (`deviation.max_mm`).
+It runs no boolean, so it also gives an answer for bodies on which a boolean fails, and it changes neither body.
+The pair passes when `max_mm` is at most 0.01 mm. If more than one body has the same volume, area and bounding box, the
+converter tries each of them against F and keeps the first that passes.
 
 The converter names the imported `export.step` bodies with the names that `file.insert_step` returns. If one of these
 names is already in use, the final check fails with that reason.
 
-When SolidCraft returns an error on a boolean, or on the checkpoint before it, the pair is undecided and never passes.
+When SolidCraft returns an error for the compare, or its reply has no `max_mm`, the pair is undecided and never passes.
 The final check has `ok: false` and the reason `<body>: SolidCraft could not compute the difference (<error>)`.
 
-A timeout, a server that exits, or a checkpoint that cannot be restored stops the conversion with an error that says the
-design may hold a half-cut body. A piece without a valid bounding box makes the pair undecided.
+A timeout or a server that exits stops the conversion. A checkpoint that cannot be restored stops it with an error that
+says the design may hold the bodies of `export.step`.
 
 A difference in the face or edge count is a note, for example "Window (2): edges 109, Fusion 111". It does not
 change `ok`.
 
 `final_check` keeps `ok` and `reasons`. It also has:
 
-- `pairs`: for each pair, `body`, `result` (`pass`, `fail` or `undecided`), `only_in_solidcraft_mm3`,
-  `only_in_fusion_mm3`, `max_thickness_mm`, `max_deviation_mm` and `notes`. `max_deviation_mm` is null, because
-  SolidCraft has no point distance query. A pair that is undecided has null for the three measured values.
+- `pairs`: for each pair, `body`, `result` (`pass`, `fail` or `undecided`), `max_deviation_mm` and `notes`.
+  `max_deviation_mm` is null for a pair that is undecided.
 - `notes`: the notes of all pairs, and the note about hidden bodies.
 
 `export.step` does not hold the bodies that Fusion hides. The converter leaves them out of this compare. A body is
