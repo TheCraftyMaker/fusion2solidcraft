@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from fusion2solidcraft.params import ParamMap
@@ -86,12 +88,99 @@ def test_construction_clockwise_and_unsupported_curves():
         curve("a", "SketchLine", {"start": [0, 0, 0], "end": [1, 0, 0]}, construction=True),
         curve("b", "SketchArc", {"center": [0, 0, 0], "start": [1, 0, 0], "end": [0, 1, 0], "normal": [0, 0, -1]}),
         curve("t", "SketchText", {"text": "x"}),
-        curve("u", "SketchEllipticalArc", {"center": [0, 0, 0]}),
     ]
     steps, losses = sketch_steps(7, sketch(curves), PMAP)
     assert steps[1]["params"]["construction"] is True
     assert steps[2]["params"]["clockwise"] is True
-    assert [(l.code, l.index) for l in losses] == [("fusion/feature.not-supported", 7)] * 2
+    assert [(l.code, l.index) for l in losses] == [("fusion/feature.not-supported", 7)]
+
+
+def elliptical_arc(start, end, center=(1.0, 2.0), major=(1.0, 0.0), a=2.0, b=1.0, normal=(0, 0, 1)):
+    """A SketchEllipticalArc record in cm, with the recorded start and end points computed from the angles."""
+    cx, cy = center
+    ux, uy = major
+    sign = 1.0 if normal[2] >= 0 else -1.0
+    vx, vy = -uy * sign, ux * sign
+
+    def at(t):
+        return [cx + a * math.cos(t) * ux + b * math.sin(t) * vx, cy + a * math.cos(t) * uy + b * math.sin(t) * vy, 0.0]
+
+    geometry = {
+        "center": [cx, cy, 0.0], "normal": list(normal), "major_axis": [ux, uy, 0.0], "major_radius": a,
+        "minor_radius": b, "start_angle": start, "end_angle": end, "start": at(start), "end": at(end),
+    }
+    return curve("ea", "SketchEllipticalArc", geometry), at
+
+
+def arc_step(record):
+    steps, losses = sketch_steps(2, sketch([record]), PMAP)
+    assert losses == []
+    assert commands(steps) == ["sketch.create", "sketch.spline.control_knots", "sketch.finish"]
+    return steps[1]["params"]
+
+
+def mm(point):
+    return [point[0] * 10, point[1] * 10]
+
+
+def test_elliptical_arc_is_rational_quadratic():
+    record, at = elliptical_arc(0.0, math.pi / 2)
+    params = arc_step(record)
+    assert params["degree"] == 2
+    assert len(params["points"]) == 3
+    assert params["weights"] == pytest.approx([1, math.cos(math.pi / 4), 1])
+    assert params["knots"] == [0, 0, 0, 1, 1, 1]
+    assert params["points"][0] == pytest.approx(mm(at(0.0)), abs=1e-9)
+    assert params["points"][2] == pytest.approx(mm(at(math.pi / 2)), abs=1e-9)
+
+
+def test_elliptical_arc_spans_at_most_90_degrees():
+    record, _ = elliptical_arc(0.0, math.radians(200))
+    params = arc_step(record)
+    mid = math.cos(math.radians(200) / 3 / 2)
+    assert len(params["points"]) == 7
+    assert params["knots"] == [0, 0, 0, 1, 1, 2, 2, 3, 3, 3]
+    assert params["weights"] == pytest.approx([1, mid, 1, mid, 1, mid, 1])
+
+
+def test_elliptical_arc_wraps_two_pi():
+    record, _ = elliptical_arc(
+        5.963557816826171, 7.418917746441992, center=(0.9532790149701179, -0.58386840337352),
+        major=(-0.9309575239014576, -0.3651274964875519), a=0.03554998117390791, b=0.03,
+    )
+    g = record["geometry"]
+    params = arc_step(record)
+    assert params["points"][0] == pytest.approx(mm(g["start"]), abs=1e-6)
+    assert params["points"][-1] == pytest.approx(mm(g["end"]), abs=1e-6)
+
+
+def test_elliptical_arc_with_downward_normal_runs_the_recorded_way():
+    record, _ = elliptical_arc(0.5, 2.0, normal=(0, 0, -1))
+    g = record["geometry"]
+    params = arc_step(record)
+    assert params["points"][0] == pytest.approx(mm(g["start"]), abs=1e-6)
+    assert params["points"][-1] == pytest.approx(mm(g["end"]), abs=1e-6)
+
+
+def test_elliptical_arc_center_constraint_is_dropped_and_end_constraint_kept():
+    record, _ = elliptical_arc(0.0, math.pi / 2)
+    line = curve("l1", "SketchLine", {"start": [3, 2, 0], "end": [4, 2, 0]})
+    constraints = [
+        {"type": "CoincidentConstraint", "entities": ["ea.center", "l1.start"]},
+        {"type": "CoincidentConstraint", "entities": ["ea.end", "l1.start"]},
+    ]
+    steps, losses = sketch_steps(2, sketch([record, line], constraints=constraints), PMAP)
+    coincident = [s["params"] for s in steps if s["command"] == "sketch.constraint.coincident"]
+    assert len(coincident) == 1 and coincident[0]["a"] == "s1.end"
+    assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]
+
+
+def test_full_ellipse_is_closed():
+    record, _ = elliptical_arc(0.0, 2 * math.pi)
+    params = arc_step(record)
+    assert len(params["points"]) == 9
+    assert params["points"][0] == pytest.approx(params["points"][-1], abs=1e-9)
+    assert params["knots"] == [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4]
 
 
 def two_lines():
@@ -349,3 +438,33 @@ def test_live_sketch_dof(solidcraft_cli):
         session.close()
     solved = results[-1]
     assert solved.get("dof") == 0, solved
+
+
+def first_dimension(steps):
+    return next((i for i, s in enumerate(steps) if s["command"] == "sketch.dimension"), len(steps))
+
+
+POLICE_BUNDLE = r"C:\source\personal\fusion2solidcraft-acceptance\rerun2\police-body.fusion-bundle"
+
+
+@pytest.mark.solidcraft
+def test_live_police_sketch_37_builds_without_loss(solidcraft_cli):
+    """Sketch 37 of the police bundle has elliptical arcs: it builds with no loss and solves."""
+    import json
+    import os
+    import zipfile
+
+    if not os.path.exists(POLICE_BUNDLE):
+        pytest.skip("police bundle not found")
+    with zipfile.ZipFile(POLICE_BUNDLE) as bundle:
+        record = json.loads(bundle.read("designs/root/sketches/37.json"))
+    arcs = [c for c in record["curves"] if c["type"] == "SketchEllipticalArc"]
+    assert len(arcs) == 8
+    steps, losses = sketch_steps(37, record, PMAP)
+    assert [l for l in losses if l.code == "fusion/feature.not-supported"] == []
+    session = open_session(cli=solidcraft_cli)
+    try:
+        results = session.batch(steps[:first_dimension(steps)] + [{"command": "sketch.solve", "params": {}}])
+    finally:
+        session.close()
+    assert results[-1].get("status", "ok") != "failed"

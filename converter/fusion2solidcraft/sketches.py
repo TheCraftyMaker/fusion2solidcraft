@@ -37,8 +37,10 @@ def _curve_kind(curve: dict) -> Optional[str]:
     fixed = {"line": "l", "arc": "a", "circle": "c", "ellipse": "e"}
     if norm_type in fixed:
         return fixed[norm_type]
+    if norm_type == "ellipticalarc":
+        return "s"
     g = curve["geometry"]
-    if norm_type in ("ellipticalarc", "text") or "control_points" not in g or "knots" not in g:
+    if norm_type == "text" or "control_points" not in g or "knots" not in g:
         return None
     weights = g.get("weights")
     rational = bool(weights) and any(abs(w - 1.0) > 1e-12 for w in weights)
@@ -49,6 +51,43 @@ def _curve_kind(curve: dict) -> Optional[str]:
 
 def _xy(p) -> List[float]:
     return point_mm(list(p)[:2])
+
+
+def _elliptical_arc(g: dict) -> Tuple[List[List[float]], List[float], List[float]]:
+    """Control points (cm), knots and weights of an elliptical arc as an exact rational quadratic B-spline.
+
+    The angles run from the major axis, counterclockwise about `normal`. The sweep splits into spans of at most 90 degrees.
+    Each span has the circle's quadratic control points on the unit circle, with the middle weight cos(span / 2), and is
+    then scaled by the radii and placed on the major and minor axes.
+    """
+    cx, cy = g["center"][0], g["center"][1]
+    ux, uy = g["major_axis"][0], g["major_axis"][1]
+    length = math.hypot(ux, uy) or 1.0
+    ux, uy = ux / length, uy / length
+    side = -1.0 if (g.get("normal") or [0, 0, 1])[2] < 0 else 1.0
+    vx, vy = -uy * side, ux * side
+    a, b = g["major_radius"], g["minor_radius"]
+
+    def place(x: float, y: float) -> List[float]:
+        return [cx + a * x * ux + b * y * vx, cy + a * x * uy + b * y * vy]
+
+    start = g["start_angle"]
+    sweep = g["end_angle"] - start
+    if sweep < 1e-9 or sweep > 2 * math.pi + 1e-9:
+        sweep = sweep % (2 * math.pi) or 2 * math.pi
+    spans = max(1, math.ceil(sweep / (math.pi / 2) - 1e-9))
+    step = sweep / spans
+    weight = math.cos(step / 2)
+    points = [place(math.cos(start), math.sin(start))]
+    weights = [1.0]
+    for i in range(spans):
+        mid = start + (i + 0.5) * step
+        end = start + (i + 1) * step
+        points.append(place(math.cos(mid) / weight, math.sin(mid) / weight))
+        points.append(place(math.cos(end), math.sin(end)))
+        weights += [weight, 1.0]
+    knots = [0.0] * 3 + [float(k) for i in range(1, spans) for k in (i, i)] + [float(spans)] * 3
+    return points, knots, weights
 
 
 def _plane(sketch: dict) -> dict:
@@ -218,6 +257,10 @@ class _Builder:
                     "minor_radius": cm_to_mm(g["minor_radius"]),
                     "axes": False,
                 }
+            elif _norm(curve["type"]) == "ellipticalarc":
+                cmd = "sketch.spline.control_knots"
+                points, knots, weights = _elliptical_arc(g)
+                params = {"points": [_xy(p) for p in points], "degree": 2, "knots": knots, "weights": weights}
             else:
                 cmd = "sketch.spline.control_knots"
                 params = {"points": [_xy(p) for p in g["control_points"]], "degree": g["degree"], "knots": g["knots"]}
@@ -274,6 +317,8 @@ class _Builder:
         sid = self.ids.get(base)
         if sid is None:
             return None
+        if dot and tail == "center" and sid.startswith("s") and _norm(self.curves[base]["type"]) == "ellipticalarc":
+            return None  # the spline that draws an elliptical arc has no center point
         if dot:
             return f"{sid}.{tail}", True
         return sid, base in self.point_ids
