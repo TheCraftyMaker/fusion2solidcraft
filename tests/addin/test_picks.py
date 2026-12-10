@@ -1,5 +1,5 @@
 import fusion as fx
-from lib.export_picks import body_pick, edge_pick, face_pick, read_picks
+from fusion_bundle_export.export_picks import body_pick, edge_pick, face_pick, read_picks
 
 
 def test_face_pick_point_on_face():
@@ -65,7 +65,7 @@ def _sketch_with_curves(timeline_index):
 
 def test_sketch_curve_pick_uses_the_sketch_record_ids():
     line, arc, text = _sketch_with_curves(7)
-    from lib.export_picks import sketch_curve_pick
+    from fusion_bundle_export.export_picks import sketch_curve_pick
     assert sketch_curve_pick(arc, "tool") == {"kind": "sketch_curve", "sketch_index": 7, "curve_id": "c1",
                                               "point": [2.0, 5.0, 6.0], "role": "tool"}
     assert sketch_curve_pick(line)["curve_id"] == "c0"
@@ -88,7 +88,7 @@ def _profile(sketch_index=5, centroid=(2.0, 1.5, 0.0), area=3.0):
 
 
 def test_profile_pick_maps_the_sketch_space_centroid_to_world():
-    from lib.export_picks import profile_pick
+    from fusion_bundle_export.export_picks import profile_pick
     assert profile_pick(_profile(), "profile") == {"kind": "profile", "sketch_index": 5, "point_cm": [102.0, 201.5, 300.0],
                                                    "area_cm2": 3.0, "role": "profile"}
 

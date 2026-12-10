@@ -19,6 +19,24 @@ class NotMapped(Exception):
         self.suggestion = suggestion
 
 
+def ensure_named(field: str, value, suggestion: Optional[str] = None) -> None:
+    """Raise NotMapped for a number where the add-in writes the name of a Fusion enum: its table did not know the value."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        raise NotMapped(f"unknown {field} value {value}", suggestion)
+
+
+def ensure_complete(ctx: "FeatureContext", kind: str) -> None:
+    """Raise NotMapped when the record lacks part of its selection: the add-in could not read a field, or a picked
+    entity has no record kind."""
+    props = ctx.feature.get("properties", {})
+    if props.get("unreadable_picks"):
+        raise NotMapped(f"the {kind} picks an entity that the bundle does not record: "
+                        f"{', '.join(props['unreadable_picks'])}", "the same feature in SolidCraft")
+    if props.get("read_errors"):
+        raise NotMapped(f"the add-in could not read {', '.join(props['read_errors'])} of the {kind}",
+                        "the same feature in SolidCraft")
+
+
 class BodyMap:
     """Fusion native body tokens to SolidCraft body names.
 
@@ -83,7 +101,7 @@ class BodyMap:
 @dataclass
 class FeatureContext:
     """One timeline item for a mapper. `sketches` maps a sketch's timeline index to its SolidCraft name, or to None
-    when the sketch could not be built. Losses that a mapper records go to `losses`."""
+    when the sketch could not be built. Losses that a mapper records go to `losses`, notes for the whole report to `warnings`."""
 
     bundle: Any
     index: int
@@ -93,6 +111,7 @@ class FeatureContext:
     session: Any
     sketches: Dict[int, Optional[str]] = field(default_factory=dict)
     losses: List[Loss] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
     _topology: Dict[str, dict] = field(default_factory=dict, repr=False)
 
     def topology(self, body: str) -> dict:

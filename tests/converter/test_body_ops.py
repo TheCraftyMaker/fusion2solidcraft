@@ -469,7 +469,7 @@ def test_split_of_two_bodies_splits_each(make_bundle):
 def test_used_up_roles_follow_the_pick_fields():
     """Remove uses up its item and Combine its tools. The other three types change bodies that their result lists."""
     from fusion2solidcraft.fallback import USED_UP_ROLES
-    from lib.export_features import PICK_FIELDS
+    from fusion_bundle_export.export_features import PICK_FIELDS
 
     assert USED_UP_ROLES["Remove"] == "item" and USED_UP_ROLES["Combine"] == "tools"
     for kind in ("Remove", "Combine"):
@@ -550,3 +550,11 @@ def test_live_copy_paste_body(solidcraft_cli, tmp_path):
     assert dict(statuses(report))["CopyPasteBodies1"] == "converted", report.items
     assert sorted(bodies) == ["Body1", "Body2"]
     assert report.final_check["ok"] is True, report.final_check
+
+
+def test_an_integer_combine_operation_matches_the_schema_and_falls_back(make_bundle):
+    rec = combine(operation=7)
+    assert check_properties(rec) == []
+    with pytest.raises(NotMapped, match="unknown operation value 7"):
+        mapped(context(make_bundle, rec, bodies=bodymap("t1", "t2")), "Combine")
+    assert check_properties(combine(operation=True)) != []

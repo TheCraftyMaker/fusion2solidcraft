@@ -264,3 +264,11 @@ def test_a_shared_body_is_cut_as_an_independent_copy_and_that_copy_is_the_one_re
     session.effects["solid.combine"] = cut
     check, _ = run_with(make_bundle, box_mm(*TALLER), session)
     assert check["ok"] is True, check
+
+
+@pytest.mark.parametrize("bbox", [{"min": [0, 0, 0], "max": []}, {"min": [0, 0], "max": [1, 1]}, [0, 0, 0, 1], []])
+def test_a_bbox_that_is_not_three_corner_coordinates_is_refused_before_it_is_used(bbox):
+    from fusion2solidcraft.parity import _thickness
+
+    with pytest.raises(ValueError, match="3 corner coordinates"):
+        _thickness({"bbox": bbox, "volume_mm3": 1.0})

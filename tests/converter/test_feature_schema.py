@@ -78,3 +78,19 @@ def test_pinned_type_enforces_its_definition(kind):
 def test_unpinned_type_passes_through():
     record = {"index": 1, "name": "X", "type": "Loft", "properties": {"anything": 1}, "picks": []}
     assert validate(record, SCHEMA) == []
+
+
+def test_schema_files_are_valid_json_with_lines_under_140_characters():
+    """The wrapped $comment keys are ignored by validate, which reads only the keywords that it knows."""
+    import json
+    from pathlib import Path
+
+    import fusion2solidcraft
+
+    for path in (Path(fusion2solidcraft.__file__).parent / "schema").glob("*.json"):
+        text = path.read_text(encoding="utf-8")
+        json.loads(text)
+        assert max(len(line) for line in text.splitlines()) < 140, path.name
+    schema = _load_schema("components")
+    assert "$comment2" in schema
+    assert validate({"components": [], "occurrences": []}, schema) == []

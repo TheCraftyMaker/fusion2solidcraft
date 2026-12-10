@@ -615,3 +615,32 @@ def test_live_long_conversion(make_bundle, solidcraft_cli, tmp_path):
         assert report.final_check["ok"] is True, report.final_check
     finally:
         session.close()
+
+
+@pytest.mark.parametrize("extra", [{"read_errors": ["picks participant: RuntimeError"]},
+                                   {"unreadable_picks": ["ConstructionPlane"]}])
+@pytest.mark.parametrize("operation", ["Join", "Cut", "Intersect", "NewBody"])
+def test_an_extrude_whose_selection_was_not_read_completely_does_not_map(make_bundle, operation, extra):
+    """A failed read of participantBodies must not turn into all_bodies_touched."""
+    feature = extrude_feature(1, "Extrude1", operation, **extra)
+    with pytest.raises(NotMapped, match="could not read|does not record") as err:
+        MAPPERS["Extrude"](context(make_bundle, feature, []))
+    assert err.value.suggestion
+
+
+def test_integer_operation_and_extent_type_match_the_schema(make_bundle):
+    """The add-in's _enum writes the number for a value that its table does not know."""
+    schema = _load_schema("feature")
+    assert validate(extrude_feature(1, "A", operation=7), schema) == []
+    assert validate(extrude_feature(1, "A", extent=9), schema) == []
+    assert validate(extrude_feature(1, "A", extent_one={"type": "AllExtentDefinition", "direction": 3}), schema) == []
+    assert validate(extrude_feature(1, "A", operation=True), schema) != []
+    assert validate(extrude_feature(1, "A", operation=1.5), schema) != []
+
+
+@pytest.mark.parametrize("kwargs, message", [({"operation": 7}, "unknown operation value 7"),
+                                             ({"extent": 9}, "unknown extent_type value 9")])
+def test_an_integer_enum_falls_back_and_does_not_refuse_the_bundle(make_bundle, kwargs, message):
+    feature = extrude_feature(1, "Extrude1", **kwargs)
+    with pytest.raises(NotMapped, match=message):
+        MAPPERS["Extrude"](context(make_bundle, feature, []))

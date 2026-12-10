@@ -3,7 +3,7 @@ import pytest
 
 import fusion as fx
 from fusion2solidcraft.bundle import BundleRefused, load_bundle
-from lib.export import UnhealthyDesign, export_file
+from fusion_bundle_export.export import UnhealthyDesign, export_file
 
 
 def broken_design():

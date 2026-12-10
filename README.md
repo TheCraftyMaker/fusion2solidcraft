@@ -10,9 +10,64 @@ A Fusion add-in that exports a design as a `fusion-bundle/1` file, and a Python 
 - `docs/specs/` - the bundle design. `docs/research/` - the options study.
 - `tasks/` - the task plan and lessons.
 
+## Install the add-in in Fusion
+
+1. Open Fusion. Press Shift+S to open Scripts and Add-Ins.
+2. Open the Add-Ins tab. Click the green plus icon and choose "Script or add-in from device".
+3. Select the folder `addin/FusionBundleExport`.
+4. Select the add-in in the list and click Run. Select "Run on Startup" to load it each time Fusion starts.
+
+The command "Export Fusion bundle" is now in the Scripts and Add-Ins panel of the Design workspace.
+
+## Export a bundle from Fusion
+
+1. Open the design. Fix each timeline item that shows an error or a warning. The add-in refuses a design with a broken item.
+2. Run "Export Fusion bundle".
+3. Choose a file name. The file ends with `.fusion-bundle`.
+4. Wait for the progress dialog to close. Click Cancel to stop. A stopped export is incomplete, and the converter refuses it.
+
+After an export, Fusion shows the design as modified, because the add-in moved the timeline marker.
+Close the design and click "Don't save".
+
+## Convert a bundle
+
+```powershell
+python -m fusion2solidcraft convert <bundle> <out.sc> --report <report.json>
+```
+
+Run the command from the `converter` folder, or add that folder to `PYTHONPATH`. The default report is `<out>.report.json`.
+The converter starts a headless `solidcraft-cli`. Use `--cli <program>` to name a different program.
+
+To use the running SolidCraft app, set `SOLIDCRAFT_CONNECT` to the host and port of the app, then add `--connect`:
+
+```powershell
+$env:SOLIDCRAFT_CONNECT = "localhost:<port>"
+python -m fusion2solidcraft convert <bundle> <out.sc> --connect
+```
+
+If the app needs a token, set `SOLIDCRAFT_TOKEN`. The converter passes the token to `solidcraft-cli` as `--token`.
+Other processes on the computer can read a `--token` value on a command line. Use the variable on a computer that you trust.
+
+### Exit codes
+
+- 0: done. The code is also 0 when the final compare with `export.step` differs. The console and the report show the difference.
+- 2: the converter refused the bundle (a broken item, an incomplete export, an unknown format, or an invalid file).
+- 1: any other error. The converter writes no `<out.sc>` file in this case.
+
+### The report
+
+The report is a JSON file. It holds these keys:
+
+- `items`: one entry for each timeline item, with its index, name, and status (`converted`, `fallback`, or `sketch`).
+  Each entry has its losses. A loss has a code, a message, and a suggestion.
+- `counts`, `efficiency`, and `solid_efficiency`: the number of items for each status, and the share of items that converted.
+- `final_check`: the compare with `export.step`, with `ok`, `reasons`, and `notes`.
+- `warnings`: the conversion rules that the converter turned off, and the items where the fallback imported nothing.
+- `error`: the reason, when the conversion stopped.
+
 ## Tests
 
-Run from the repository root. No install is needed; `pyproject.toml` sets the import paths.
+Run from the repository root. No install is needed. The file `pyproject.toml` sets the import paths.
 
 ```powershell
 python -m pip install pytest

@@ -1,5 +1,7 @@
 {
-  "$comment": "designs/<design-id>/features/<index>.json. properties holds the Fusion API properties of the feature type and stays open. Each type that has a definition is pinned by its own anyOf branch, and the first branch lets every other type pass.",
+  "$comment": "designs/<design-id>/features/<index>.json. properties holds the Fusion API properties of the",
+  "$comment2": "feature type and stays open. Each type that has a definition is pinned by its own anyOf branch,",
+  "$comment3": "and the first branch lets every other type pass.",
   "type": "object",
   "required": [
     "index",
@@ -22,7 +24,9 @@
       "type": "object"
     },
     "linked_from": {
-      "$comment": "Present when the item is the Body-side view of a linked feature. properties and picks were read from that feature in its own component: one {name, component} object, or a list of them when several features are linked.",
+      "$comment": "Present when the item is the Body-side view of a linked feature. properties and picks were",
+      "$comment2": "read from that feature in its own component: one {name, component} object, or a list of them",
+      "$comment3": "when several features are linked.",
       "anyOf": [
         {
           "$ref": "#/definitions/linked_feature"
@@ -153,13 +157,23 @@
           "type": "boolean"
         },
         "direction": {
-          "$comment": "AllExtentDefinition: Positive, Negative or Symmetric, the name of Fusion's ExtentDirections.",
-          "type": "string"
+          "$comment": "AllExtentDefinition: Positive, Negative or Symmetric, the name of Fusion's",
+          "$comment2": "ExtentDirections, or its number when the add-in's table does not know it.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ]
         }
       }
     },
     "extrude_properties": {
-      "$comment": "The properties of an Extrude feature, as export_features.py writes them. null where a read failed (see read_errors). operation, extent_type and extent_one are always written (null when the read failed).",
+      "$comment": "The properties of an Extrude feature, as export_features.py writes them. null where a read",
+      "$comment2": "failed (see read_errors). operation, extent_type and extent_one are always written (null when",
+      "$comment3": "the read failed).",
       "type": "object",
       "properties": {
         "operation": {
@@ -168,13 +182,20 @@
               "type": "null"
             },
             {
-              "type": "string",
-              "enum": [
-                "Join",
-                "Cut",
-                "Intersect",
-                "NewBody",
-                "NewComponent"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "Join",
+                    "Cut",
+                    "Intersect",
+                    "NewBody",
+                    "NewComponent"
+                  ]
+                },
+                {
+                  "type": "integer"
+                }
               ]
             }
           ]
@@ -185,11 +206,18 @@
               "type": "null"
             },
             {
-              "type": "string",
-              "enum": [
-                "OneSide",
-                "TwoSides",
-                "Symmetric"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "OneSide",
+                    "TwoSides",
+                    "Symmetric"
+                  ]
+                },
+                {
+                  "type": "integer"
+                }
               ]
             }
           ]
@@ -318,7 +346,10 @@
       ]
     },
     "fillet_properties": {
-      "$comment": "The properties of a Fillet feature, as export_features.py writes them. All five keys are always written. A failed read gives null (see read_errors). fillet_feature_type is the name of Fusion's FilletTypes value, or its number when the name is not in the add-in's table. Each edge set has its class name and a radius, which is null for a set that has no constant radius.",
+      "$comment": "The properties of a Fillet feature, as export_features.py writes them. All five keys are",
+      "$comment2": "always written. A failed read gives null (see read_errors). fillet_feature_type is the name of",
+      "$comment3": "Fusion's FilletTypes value, or its number when the name is not in the add-in's table. Each",
+      "$comment4": "edge set has its class name and a radius, which is null for a set that has no constant radius.",
       "type": "object",
       "properties": {
         "fillet_feature_type": {
@@ -422,7 +453,9 @@
       ]
     },
     "shell_properties": {
-      "$comment": "The properties of a Shell feature, as export_features.py writes them. All four keys are always written. outside_thickness is null when Fusion gives none. A failed read gives null too (see read_errors).",
+      "$comment": "The properties of a Shell feature, as export_features.py writes them. All four keys are always",
+      "$comment2": "written. outside_thickness is null when Fusion gives none. A failed read gives null too (see",
+      "$comment3": "read_errors).",
       "type": "object",
       "properties": {
         "shell_type": {
@@ -497,7 +530,8 @@
       ]
     },
     "offset_faces_properties": {
-      "$comment": "The properties of an OffsetFaces (Press Pull) feature, as export_features.py writes them. distance is always written, in cm (null when the read failed).",
+      "$comment": "The properties of an OffsetFaces (Press Pull) feature, as export_features.py writes them.",
+      "$comment2": "distance is always written, in cm (null when the read failed).",
       "type": "object",
       "properties": {
         "distance": {
@@ -528,7 +562,8 @@
       ]
     },
     "delete_face_properties": {
-      "$comment": "The properties of a DeleteFace feature. The add-in records no option for it, so only the error lists can be present.",
+      "$comment": "The properties of a DeleteFace feature. The add-in records no option for it, so only the error",
+      "$comment2": "lists can be present.",
       "type": "object",
       "properties": {
         "read_errors": {
@@ -546,7 +581,10 @@
       }
     },
     "split_body_properties": {
-      "$comment": "The properties of a SplitBody feature, as export_features.py writes them. is_splitting_tool_extended is always written (null when the read failed). The picks have the roles bodies (bodies) and tool (a body, a face or a sketch curve). A construction plane as the tool is not recorded: it is listed in unreadable_picks.",
+      "$comment": "The properties of a SplitBody feature, as export_features.py writes them.",
+      "$comment2": "is_splitting_tool_extended is always written (null when the read failed). The picks have the",
+      "$comment3": "roles bodies (bodies) and tool (a body, a face or a sketch curve). A construction plane as the",
+      "$comment4": "tool is not recorded: it is listed in unreadable_picks.",
       "type": "object",
       "properties": {
         "is_splitting_tool_extended": {
@@ -577,7 +615,8 @@
       ]
     },
     "combine_properties": {
-      "$comment": "The properties of a Combine feature, as export_features.py writes them. All three are always written (null when the read failed). The picks have the roles target (one body) and tools.",
+      "$comment": "The properties of a Combine feature, as export_features.py writes them. All three are always",
+      "$comment2": "written (null when the read failed). The picks have the roles target (one body) and tools.",
       "type": "object",
       "properties": {
         "operation": {
@@ -586,13 +625,20 @@
               "type": "null"
             },
             {
-              "type": "string",
-              "enum": [
-                "Join",
-                "Cut",
-                "Intersect",
-                "NewBody",
-                "NewComponent"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "Join",
+                    "Cut",
+                    "Intersect",
+                    "NewBody",
+                    "NewComponent"
+                  ]
+                },
+                {
+                  "type": "integer"
+                }
               ]
             }
           ]
@@ -637,7 +683,9 @@
       ]
     },
     "move_properties": {
-      "$comment": "The properties of a Move feature, as export_features.py writes them. transform is always written: the 16 numbers of the 4 x 4 matrix, row major, translation in elements 3, 7 and 11 (cm), or null when the read failed. The picks have the role inputs.",
+      "$comment": "The properties of a Move feature, as export_features.py writes them. transform is always",
+      "$comment2": "written: the 16 numbers of the 4 x 4 matrix, row major, translation in elements 3, 7 and 11",
+      "$comment3": "(cm), or null when the read failed. The picks have the role inputs.",
       "type": "object",
       "properties": {
         "transform": {
@@ -709,7 +757,9 @@
       }
     },
     "emboss_properties": {
-      "$comment": "The properties of an Emboss feature, as _emboss in export_features.py writes them. Every key is always written, null where the read failed (see read_errors). The record has no emboss or deboss flag.",
+      "$comment": "The properties of an Emboss feature, as _emboss in export_features.py writes them. Every key",
+      "$comment2": "is always written, null where the read failed (see read_errors). The record has no emboss or",
+      "$comment3": "deboss flag.",
       "type": "object",
       "properties": {
         "depth": {
@@ -784,7 +834,10 @@
       ]
     },
     "derive_properties": {
-      "$comment": "The properties of a Derive feature, as DerivedExporter.export in export_derived.py writes them. bodies holds the bodies that appear in the design after the feature (DeriveFeature.bodies is empty in the API). transform is null because the API gives none, and null means the identity.",
+      "$comment": "The properties of a Derive feature, as DerivedExporter.export in export_derived.py writes",
+      "$comment2": "them. bodies holds the bodies that appear in the design after the feature",
+      "$comment3": "(DeriveFeature.bodies is empty in the API). transform is null because the API gives none, and",
+      "$comment4": "null means the identity.",
       "type": "object",
       "properties": {
         "source": {
@@ -877,7 +930,8 @@
       "type": "object"
     },
     "construction_plane_properties": {
-      "$comment": "A Construction Plane item writes no properties and no picks. Its distances are model parameters with the roles AlongDistance and ExtraOffset.",
+      "$comment": "A Construction Plane item writes no properties and no picks. Its distances are model",
+      "$comment2": "parameters with the roles AlongDistance and ExtraOffset.",
       "type": "object"
     }
   },

@@ -54,8 +54,9 @@ class _Failed(Exception):
 
 
 class _State:
-    def __init__(self, bundle, session, params: ParamMap):
+    def __init__(self, bundle, session, params: ParamMap, warnings: Optional[List[str]] = None):
         self.bundle = bundle
+        self.warnings = [] if warnings is None else warnings
         self.session = session
         self.params = params
         self.bodies = BodyMap()
@@ -66,7 +67,7 @@ class _State:
 
     def context(self, index: int, feature: dict) -> FeatureContext:
         return FeatureContext(bundle=self.bundle, index=index, feature=feature, bodies=self.bodies, params=self.params,
-                              session=self.session, sketches=self.sketches)
+                              session=self.session, sketches=self.sketches, warnings=self.warnings)
 
 
 def _result_component(bundle, index: int) -> Optional[str]:
@@ -139,7 +140,7 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
         raise ConversionError(None, None, f"the user parameters could not be written: {err}") from err
     if not bundle.lists_bodies():
         report.warnings.append(GONE_RULE_OFF)
-    state = _State(bundle, session, params)
+    state = _State(bundle, session, params, report.warnings)
     total = len(bundle.timeline)
     for item in bundle.timeline:
         try:
@@ -155,7 +156,7 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
         report.final_check = _final_compare(bundle, session, hidden)
         if hidden:
             _hide_in_design(session, hidden, report.final_check)
-    except (McpServerExited, McpTimeout, ParityStopped) as err:
+    except FATAL_ERRORS as err:
         raise ConversionError(None, None, f"the final compare with export.step stopped: {err}") from err
 
 
@@ -345,21 +346,44 @@ def _hide_in_design(session, names: List[str], check: dict) -> None:
         notes.append(f"SolidCraft could not hide these bodies: {', '.join(names)} ({err})")
 
 
+FATAL_ERRORS = (McpServerExited, McpTimeout, ParityStopped)
+
+
 def _final_compare(bundle, session, hidden=()) -> dict:
     """Compare the bodies of the design with the bodies of export.step: pair them by volume, area and bounding box, then
     prove the shape of each pair with a symmetric difference (see parity.py). The bodies in `hidden` are not in
-    export.step, so the compare leaves them out."""
+    export.step, so the compare leaves them out. A SolidCraft error or bad measure data that stops only the compare
+    gives a failed compare, so the finished design is kept; the errors in FATAL_ERRORS go on."""
+    try:
+        return _compare_in_checkpoint(bundle, session, hidden)
+    except FATAL_ERRORS:
+        raise
+    except McpError as err:
+        return {"ok": False, "reasons": [f"the final compare could not run: {err}"]}
+    except (ValueError, KeyError, TypeError) as err:
+        return {"ok": False, "reasons": [f"the final compare could not run: {type(err).__name__}: {err}"]}
+
+
+def _compare_in_checkpoint(bundle, session, hidden) -> dict:
     current = [b for b in session.measure()["bodies"] if b["name"] not in hidden]
     session.checkpoint("final-compare")
     try:
         outcome = _compare_with_export(bundle, session, current)
-    except BaseException:
+    except BaseException as first:
         try:
             session.restore("final-compare")
-        except Exception:
-            pass  # the first error says more than a failed restore after it
+        except Exception as err:
+            if isinstance(first, FATAL_ERRORS) or not isinstance(first, Exception):
+                raise first  # the first error says more than a failed restore after it
+            raise ParityStopped(f"the design may hold the bodies of export.step: {first}; "
+                                f"the checkpoint could not be restored: {err}") from first
         raise
-    session.restore("final-compare")
+    try:
+        session.restore("final-compare")
+    except FATAL_ERRORS:
+        raise
+    except McpError as err:
+        raise ParityStopped(f"the design may hold the bodies of export.step: the checkpoint could not be restored: {err}") from err
     return outcome
 
 

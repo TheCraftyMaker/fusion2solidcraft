@@ -184,3 +184,13 @@ def test_importing_main_does_not_run_the_cli(monkeypatch):
     monkeypatch.setattr(cli, "main", lambda: pytest.fail("the CLI ran on import"))
     sys.modules.pop("fusion2solidcraft.__main__", None)
     importlib.import_module("fusion2solidcraft.__main__")
+
+
+def test_cli_prints_the_report_warnings_to_stderr(make_bundle, tmp_path, monkeypatch, capsys):
+    from fusion2solidcraft.convert import GONE_RULE_OFF
+
+    fake_open(monkeypatch, fake())
+    assert cli.main(["convert", plate(make_bundle), str(tmp_path / "out.sc")]) == 0
+    captured = capsys.readouterr()
+    assert f"Warning: {GONE_RULE_OFF}" in captured.err.splitlines()
+    assert "Warning" not in captured.out

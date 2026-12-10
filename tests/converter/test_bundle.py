@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from fusion2solidcraft.bundle import BrokenItem, BundleRefused, broken_message, load_bundle
-from lib.zipwriter import BundleWriter
+from fusion_bundle_export.zipwriter import BundleWriter
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "broken_message.txt"
 MIB = 1024 * 1024

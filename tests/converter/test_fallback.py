@@ -196,7 +196,7 @@ def test_fallback_keeps_a_join_participant_that_a_later_item_picks(make_bundle):
 
 def test_used_up_roles_are_the_add_in_pick_roles():
     """The roles that fallback treats as used up are the roles the add-in writes for those feature types."""
-    from lib.export_features import PICK_FIELDS
+    from fusion_bundle_export.export_features import PICK_FIELDS
     from fusion2solidcraft.fallback import USED_UP_ROLES
 
     for kind, role in USED_UP_ROLES.items():

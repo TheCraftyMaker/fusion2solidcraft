@@ -5,6 +5,8 @@ import zipfile
 from collections import namedtuple
 from importlib import resources
 
+from .report import BUNDLE_INCOMPLETE, BUNDLE_UNHEALTHY
+
 FORMAT = "fusion-bundle/1"
 MAX_MEMBER = 32 * 1024 * 1024
 MAX_EXPANDED = 256 * 1024 * 1024
@@ -236,7 +238,7 @@ def load_bundle(path):
         raise BundleRefused("bundle.format", "Unsupported bundle format %r. This converter reads %s." % (found, FORMAT))
     if manifest.get("complete") is False:
         raise BundleRefused(
-            "fusion/bundle.incomplete",
+            BUNDLE_INCOMPLETE,
             "The export was stopped before it finished. Export the design again and let it complete.",
         )
     _check(manifest, "manifest.json")
@@ -255,7 +257,7 @@ def load_bundle(path):
     bundle = Bundle(manifest, members)
     broken = _broken_items(bundle.timeline)
     if broken:
-        raise BundleRefused("fusion/bundle.unhealthy", broken_message(broken), broken)
+        raise BundleRefused(BUNDLE_UNHEALTHY, broken_message(broken), broken)
     return bundle
 
 

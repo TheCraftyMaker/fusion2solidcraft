@@ -6,7 +6,8 @@ from dataclasses import replace
 from typing import List, Optional, Set, Tuple
 
 from .context import NotMapped, sc_component, type_key
-from .report import Loss
+from .mcp_client import McpServerExited, McpTimeout
+from .report import DERIVE_BASE_BODY, Loss
 
 
 class FallbackError(Exception):
@@ -20,6 +21,8 @@ def _picked_token(ctx, pick: dict) -> Optional[str]:
         return token
     return ctx.bodies.find(pick.get("component"), pick["name"]) if pick.get("name") else None
 
+
+DERIVE_CHECKPOINT = "derive-fallback"
 
 # The pick role of the bodies that a feature type uses up, as the add-in's PICK_FIELDS names it.
 USED_UP_ROLES = {"Remove": "item", "Combine": "tools"}
@@ -79,13 +82,22 @@ def apply_fallback(ctx, checkpoint: str, loss: Loss) -> None:
     if noted:
         loss = replace(loss, message=f"{loss.message}; removed because Fusion no longer has them after this item: "
                                      + ", ".join(noted))
+    if type_key(ctx.feature.get("type", "")) == "Derive":
+        # The mapper may have recorded the base-body loss before its move failed. The fallback imports again, so it
+        # records the loss again when that works.
+        ctx.losses[:] = [l for l in ctx.losses if l.code != DERIVE_BASE_BODY]
     ctx.losses.append(loss)
     if found:
         ctx.session.remove_bodies([n for _, n in found])
 
     if not result_bodies:
         if type_key(ctx.feature.get("type", "")) == "Derive":
-            _derive_fallback(ctx)
+            reason = _derive_fallback(ctx)
+            if reason:
+                ctx.losses[-1] = replace(ctx.losses[-1], message=f"{ctx.losses[-1].message}; "
+                                                                 f"the fallback imported nothing: {reason}")
+                ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature.get('name')}): "
+                                    f"the fallback imported nothing: {reason}")
         return
     data = ctx.bundle.result_step(ctx.index)
     if data is None:
@@ -98,17 +110,26 @@ def apply_fallback(ctx, checkpoint: str, loss: Loss) -> None:
         raise FallbackError(f"Fusion's bodies could not be imported: {err}") from err
 
 
-def _derive_fallback(ctx) -> None:
+def _derive_fallback(ctx) -> Optional[str]:
     """A Derive has no results/<index>.step. Its source's final geometry goes in at the Fusion transform. When the
-    source cannot give the recorded bodies, the loss stays and nothing is imported."""
+    source cannot give the recorded bodies, or the move fails, nothing stays imported. Returns that reason, or None."""
     from .mappers.derive import import_derived
 
+    ctx.session.checkpoint(DERIVE_CHECKPOINT)
+    ctx.bodies.checkpoint(DERIVE_CHECKPOINT)
     try:
         steps = import_derived(ctx)
-    except NotMapped:
-        return
-    if steps:
-        try:
+        if steps:
             ctx.session.batch(steps)
-        except Exception as err:
-            raise FallbackError(f"the derived bodies could not be moved to the Fusion transform: {err}") from err
+    except NotMapped as err:
+        ctx.session.forget(DERIVE_CHECKPOINT)
+        return err.reason
+    except (McpServerExited, McpTimeout):
+        raise
+    except Exception as err:
+        ctx.session.restore(DERIVE_CHECKPOINT)
+        ctx.bodies.restore(DERIVE_CHECKPOINT)
+        ctx.losses[:] = [l for l in ctx.losses if l.code != DERIVE_BASE_BODY]
+        return f"the derived bodies could not be moved to the Fusion transform: {err}"
+    ctx.session.forget(DERIVE_CHECKPOINT)
+    return None

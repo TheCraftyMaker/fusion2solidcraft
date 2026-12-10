@@ -8,12 +8,12 @@ import fusion as fx
 from fusion2solidcraft.bundle import load_bundle, validate
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.sketches import _curve_kind, sketch_steps
-from lib.common import member
-from lib.export_components import read_components
-from lib.export_params import read_parameters
-from lib.export_sketches import read_sketch
-from lib.export import UnhealthyDesign, check_health, export_design, export_file
-from lib.zipwriter import BundleWriter
+from fusion_bundle_export.common import member
+from fusion_bundle_export.export_components import read_components
+from fusion_bundle_export.export_params import read_parameters
+from fusion_bundle_export.export_sketches import read_sketch
+from fusion_bundle_export.export import UnhealthyDesign, check_health, export_design, export_file
+from fusion_bundle_export.zipwriter import BundleWriter
 
 SKETCH_SCHEMA = Path(__file__).resolve().parents[2] / "converter" / "fusion2solidcraft" / "schema" / "sketch.schema.json"
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "broken_message.txt"

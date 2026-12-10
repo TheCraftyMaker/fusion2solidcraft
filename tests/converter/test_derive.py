@@ -7,7 +7,7 @@ from fusion2solidcraft.mappers import MAPPERS
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import Report
 from fusion2solidcraft.session import open_session
-from lib.zipwriter import BundleWriter
+from fusion_bundle_export.zipwriter import BundleWriter
 from scfakes import FIELDS, FakeSession, box_cm, box_mm, live_step
 
 TRANSLATE = [1, 0, 0, 5.0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -258,3 +258,34 @@ def test_live_hidden_body_is_left_out_of_the_compare_and_hidden_in_the_design(so
         assert _final_compare(bundle, session)["ok"] is False
     finally:
         session.close()
+
+
+def test_derive_fallback_that_imports_nothing_says_why_in_the_loss_and_the_warnings(tmp_path):
+    session = FakeSession()
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 1, 1, 1), box_mm(0, 0, 0, 1, 1, 1)]
+    session.step_bodies[b"STEP-ALL"] = []
+    report = Report()
+    convert(derive_bundle(tmp_path, feature=derive_feature(at_origin=True)), session, report, lambda *a: None)
+    item = report.items[0]
+    assert item["status"] == "fallback"
+    (loss,) = item["losses"]
+    assert loss.code == "fusion/feature.not-supported"
+    assert "; the fallback imported nothing: the derive source could not be imported as the recorded bodies" in loss.message
+    assert any("timeline item 0 (Derived from Chassis v26)" in w and "imported nothing" in w for w in report.warnings)
+
+
+def test_a_failed_move_of_the_derived_bodies_does_not_repeat_in_the_fallback(tmp_path):
+    """The mapper imports and records the loss, then solid.move fails. The fallback must not add the loss again, and
+    must not stop the run when the same move fails again."""
+    session = FakeSession()
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 20, 10, 10)]
+    session.step_bodies[b"STEP-ALL"] = []
+    session.fail["solid.move"] = lambda params: True
+    report = Report()
+    convert(derive_bundle(tmp_path, feature=derive_feature(transform=TRANSLATE)), session, report, lambda *a: None)
+    item = report.items[0]
+    assert item["status"] == "fallback"
+    assert [loss.code for loss in item["losses"]].count("fusion/derive.base-body") <= 1
+    assert "the fallback imported nothing" in item["losses"][-1].message
+    assert session.body_names() == []
+    assert report.warnings

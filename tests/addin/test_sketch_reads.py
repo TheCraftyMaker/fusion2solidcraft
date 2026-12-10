@@ -4,7 +4,7 @@ from pathlib import Path
 
 import fusion as fx
 from fusion2solidcraft.bundle import validate
-from lib.export_sketches import read_sketch
+from fusion_bundle_export.export_sketches import read_sketch
 
 SCHEMA = json.loads((Path(__file__).resolve().parents[2] / "converter" / "fusion2solidcraft" / "schema"
                      / "sketch.schema.json").read_text(encoding="utf-8"))
@@ -68,7 +68,7 @@ def test_unreadable_constraint_and_dimension_do_not_fail_the_sketch():
 
 
 def test_text_parameter_without_a_numeric_value_is_skipped_and_recorded():
-    from lib.export_params import read_parameters
+    from fusion_bundle_export.export_params import read_parameters
     text = fx.Param("TextParam", "'NEW'", 0.0, "", created_by=None)
     text.__class__ = type("Obj", (type(text),), {"value": property(fx.Raises("3 : Parameter is not numeric type").read)})
     design = fx.FakeDesign([], params=[fx.Param("w", "2 mm", 0.2, "mm", user=True), text])

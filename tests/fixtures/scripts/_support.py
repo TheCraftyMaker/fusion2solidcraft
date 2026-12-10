@@ -14,12 +14,12 @@ ADDIN = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "a
 
 
 def _load_addin_export():
-    """Imports lib.export from this repository's add-in folder, fresh, so an edited file is used."""
-    for name in [n for n in sys.modules if n == "lib" or n.startswith("lib.")]:
+    """Imports fusion_bundle_export.export from this repository's add-in folder, fresh, so an edited file is used."""
+    for name in [n for n in sys.modules if n == "fusion_bundle_export" or n.startswith("fusion_bundle_export.")]:
         del sys.modules[name]
     if ADDIN not in sys.path:
         sys.path.insert(0, ADDIN)
-    from lib import export
+    from fusion_bundle_export import export
     return export
 
 

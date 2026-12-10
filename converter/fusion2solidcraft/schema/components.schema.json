@@ -1,5 +1,6 @@
 {
-  "$comment": "designs/<design-id>/components.json. transform is a 16 number matrix, row major, translation in cm. visible is the light bulb, is_visible the effective visibility; both are optional.",
+  "$comment": "designs/<design-id>/components.json. transform is a 16 number matrix, row major, translation in",
+  "$comment2": "cm. visible is the light bulb, is_visible the effective visibility; both are optional.",
   "type": "object",
   "required": ["components", "occurrences"],
   "properties": {
