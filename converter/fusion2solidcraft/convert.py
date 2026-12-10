@@ -7,7 +7,7 @@ import re
 from collections import Counter
 from typing import Callable, Dict, List, Optional, Set
 
-from .check import CheckOutcome, check_result, sc_body
+from .check import CheckOutcome, check_result, count_differences, fusion_body, sc_body
 from .context import BodyMap, FeatureContext, NotMapped, sc_component, type_key
 from .fallback import FallbackError, apply_fallback
 from .mappers import mapper_for
@@ -28,9 +28,11 @@ from .report import (
     Report,
 )
 from .session import StepFailed
+from .shape import TOLERANCE_MM, Undecided, deviation
 from .sketches import sketch_steps
 from .units import point_mm
 
+SHAPE_CHECKPOINT = "shape"
 Progress = Callable[[int, int, str], None]
 GONE_RULE_OFF = ("components.json does not list the bodies of each component, so the fallback does not remove "
                  "picked bodies that Fusion no longer has: that rule is off")
@@ -274,6 +276,7 @@ def _feature(state: _State, item):
             outcome = _check(ctx, before, results, expected)
             if not outcome.ok:
                 raise _Failed(FEATURE_GEOMETRY_DIFFERS, "; ".join(outcome.reasons), _suggestion(steps))
+            ctx.warnings.extend(f"timeline item {item.index} ({item.name}): {note}" for note in outcome.notes)
     except _Failed as failed:
         apply_fallback(ctx, checkpoint, Loss(failed.code, item.index, failed.message, failed.suggestion))
         return FALLBACK, ctx.losses
@@ -308,6 +311,8 @@ def _check(ctx: FeatureContext, before: Set[str], results: list, expected: dict)
     measured = ctx.session.measure(sorted(touched))["bodies"] if touched else []
     subset = [dict(b, edges=b["edges"] - _seams(ctx.session, b)) for b in measured]
     outcome = check_result({"bodies": subset}, expected, mapped)
+    if not outcome.ok:
+        outcome = _check_shape(ctx, subset, expected, mapped, outcome)
     if outcome.ok:
         fusion = {b["token"]: b for b in expected["bodies"]}
         for token, sc_name in outcome.pairs.items():
@@ -317,6 +322,45 @@ def _check(ctx: FeatureContext, before: Set[str], results: list, expected: dict)
             if sc_name not in names:
                 ctx.bodies.drop(token)
     return outcome
+
+
+def _check_shape(ctx: FeatureContext, subset: List[dict], expected: dict, hints: Dict[str, str],
+                 counted: CheckOutcome) -> CheckOutcome:
+    """The check again for a feature that failed on the face or edge counts alone: the bodies must agree in volume,
+    area and bounding box, and each SolidCraft body must lie within TOLERANCE_MM of Fusion's body from
+    results/<index>.step. The count differences go into `notes`. Any other outcome is `counted` with the reasons
+    that the shape compare adds."""
+    geometry = check_result({"bodies": subset}, expected, hints, counts=False)
+    data = ctx.bundle.result_step(ctx.index)
+    if not geometry.ok or data is None:
+        return counted
+    bodies = expected["bodies"]
+    session = ctx.session
+    session.checkpoint(SHAPE_CHECKPOINT)
+    try:
+        taken = set(session.body_names())
+        created = session.insert_step(data, sc_component(session, bodies[0].get("component")))
+        if len(created) != len(bodies) or taken & set(created):
+            return counted
+        found = {b["token"]: name for b, name in zip(bodies, created)}
+        reasons = []
+        for token, partner in geometry.pairs.items():
+            try:
+                largest = deviation(session, partner, found[token]).max_mm
+            except Undecided as err:
+                reasons.append(f"{partner}: SolidCraft could not compare the shape with Fusion's body ({err})")
+                continue
+            if largest > TOLERANCE_MM:
+                reasons.append(f"{partner}: shape differs from Fusion's body: the surfaces deviate by up to "
+                               f"{largest:.4g} mm (limit {TOLERANCE_MM:g} mm)")
+    finally:
+        session.restore(SHAPE_CHECKPOINT)
+    if reasons:
+        return CheckOutcome(False, counted.reasons + reasons)
+    measured = {b["name"]: sc_body(b) for b in subset}
+    notes = [f"{partner}: {note}" for token, partner in geometry.pairs.items()
+             for note in count_differences(measured[partner], fusion_body(next(b for b in bodies if b["token"] == token)))]
+    return CheckOutcome(True, [], geometry.pairs, notes)
 
 
 def _seams(session, body: dict) -> int:
@@ -351,7 +395,7 @@ FATAL_ERRORS = (McpServerExited, McpTimeout, ParityStopped)
 
 def _final_compare(bundle, session, hidden=()) -> dict:
     """Compare the bodies of the design with the bodies of export.step: pair them by volume, area and bounding box, then
-    prove the shape of each pair with a symmetric difference (see parity.py). The bodies in `hidden` are not in
+    prove the shape of each pair with the surface deviation (see parity.py). The bodies in `hidden` are not in
     export.step, so the compare leaves them out. A SolidCraft error or bad measure data that stops only the compare
     gives a failed compare, so the finished design is kept; the errors in FATAL_ERRORS go on."""
     try:

@@ -13,6 +13,7 @@ class CheckOutcome(NamedTuple):
     ok: bool
     reasons: List[str]
     pairs: Dict[str, str] = {}
+    notes: List[str] = []
 
 
 def _flat_bbox(bbox) -> List[float]:
@@ -83,34 +84,40 @@ def geometry_partners(free: List[dict], e: dict) -> List[dict]:
     return [m for m in free if not differences(m, e, counts=False)]
 
 
-def compare(measured: List[dict], expected: List[dict], hints: Optional[Dict[str, str]] = None) -> CheckOutcome:
+def compare(measured: List[dict], expected: List[dict], hints: Optional[Dict[str, str]] = None,
+            counts: bool = True) -> CheckOutcome:
     """Pair each expected body with a measured partner. Both lists are in the normalized form of fusion_body and
-    sc_body. `hints` maps an expected key to the measured key to try first."""
+    sc_body. `hints` maps an expected key to the measured key to try first. With counts=False the face and edge counts
+    do not decide."""
     hints = hints or {}
     if len(measured) != len(expected):
         return CheckOutcome(False, [f"body count {len(measured)} in SolidCraft, {len(expected)} in Fusion"])
     free = list(measured)
     pairs: Dict[str, str] = {}
+    notes: List[str] = []
     reasons: List[str] = []
     for e in expected:
         order = sorted(free, key=lambda m: m["key"] != hints.get(e["key"]))
-        partner = next((m for m in order if not differences(m, e)), None)
+        partner = next((m for m in order if not differences(m, e, counts)), None)
         if partner is None:
             nearest = min(free, key=lambda m: _relative(m["volume"], e["volume"]))
-            reasons.append(f"{e['label']}: no partner; nearest {nearest['label']}: " + "; ".join(differences(nearest, e)))
+            reasons.append(f"{e['label']}: no partner; nearest {nearest['label']}: "
+                           + "; ".join(differences(nearest, e, counts)))
             continue
         free.remove(partner)
         pairs[e["key"]] = partner["key"]
     return CheckOutcome(not reasons, reasons, pairs if not reasons else {})
 
 
-def check_result(measured: dict, expected: dict, names: Optional[Dict[str, str]] = None) -> CheckOutcome:
+def check_result(measured: dict, expected: dict, names: Optional[Dict[str, str]] = None,
+                 counts: bool = True) -> CheckOutcome:
     """Check measured ({"bodies": [measure bodies]}) against expected (results/<index>.json).
 
     Passes when the body count is the same and each Fusion body has a SolidCraft partner with the same face and edge
     count, the volume within a relative 1e-4, the area within a relative 1e-3 and the bounding box within 0.01 mm.
     `pairs` maps each Fusion token to its partner's SolidCraft name. `names` maps tokens to names to try first.
+    With counts=False the face and edge counts are not compared.
     """
     return compare(
-        [sc_body(b) for b in measured["bodies"]], [fusion_body(b) for b in expected["bodies"]], names
+        [sc_body(b) for b in measured["bodies"]], [fusion_body(b) for b in expected["bodies"]], names, counts
     )

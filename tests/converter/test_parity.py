@@ -1,4 +1,5 @@
-"""The final compare passes on shape parity: what only one of two paired bodies has is below the tolerance."""
+"""The final compare passes on shape parity: two paired bodies agree when inspect.compare finds their surfaces within
+the tolerance."""
 
 import pytest
 
@@ -6,7 +7,8 @@ from fusion2solidcraft import convert as convert_module
 from fusion2solidcraft.bundle import load_bundle
 from fusion2solidcraft.check import sc_body
 from fusion2solidcraft.mcp_client import McpError, McpServerExited, McpTimeout
-from fusion2solidcraft.parity import final_check
+from fusion2solidcraft.parity import FAIL, PASS, UNDECIDED, final_check, judge
+from fusion2solidcraft.shape import TOLERANCE_MM
 from scfakes import FakeSession, box_mm, holed_box_step, holed_box_steps, open_session
 from test_convert import TALLER, fake, plate_bundle, run
 
@@ -20,55 +22,48 @@ def run_with(make_bundle, step_body, session=None):
     return report.final_check, session
 
 
+def pair_of(session, a="A", b="B"):
+    measured = {x["name"]: sc_body(x) for x in session.measure()["bodies"]}
+    return measured[a], measured[b]
+
+
 def test_equal_shapes_pass_and_the_design_is_left_alone(make_bundle):
     check, session = run_with(make_bundle, box_mm(*TALLER))
     assert check["ok"] is True and check["reasons"] == []
     assert "notes" not in check
-    assert check["pairs"] == [{"body": "Body1", "result": "pass", "only_in_solidcraft_mm3": 0.0,
-                               "only_in_fusion_mm3": 0.0, "max_deviation_mm": None, "max_thickness_mm": 0.0,
-                               "notes": []}]
+    assert check["pairs"] == [{"body": "Body1", "result": "pass", "max_deviation_mm": 0.0, "notes": []}]
     assert list(session.bodies) == ["Body1"]
     assert session.bodies["Body1"] == box_mm(*TALLER)
+    assert [c[3] for c in session.calls("compare")] == [TOLERANCE_MM]
 
 
 def test_a_moved_hole_fails_although_volume_area_and_bbox_agree(make_bundle):
     session = fake()
-    session.leftovers[(None, "moved")] = [box_mm(0, 0, 0, 3, 3, 10)]
-    session.leftovers[("moved", None)] = [box_mm(0, 0, 0, 3, 3, 10)]
+    session.deviations[(None, "moved")] = 6.5
     check, session = run_with(make_bundle, dict(box_mm(*TALLER), shape="moved"), session)
     assert check["ok"] is False
-    assert check["reasons"] == ["Body1: shape differs: 90 mm3 only in SolidCraft, 90 mm3 only in Fusion "
-                                "(limit 0.16 mm3)"]
+    assert check["reasons"] == ["Body1: shape differs: the surfaces deviate by up to 6.5 mm (limit 0.01 mm)"]
     assert check["pairs"][0]["result"] == "fail"
-    assert check["pairs"][0]["only_in_solidcraft_mm3"] == 90.0
+    assert check["pairs"][0]["max_deviation_mm"] == 6.5
     assert list(session.bodies) == ["Body1"]
 
 
-def test_the_limit_is_the_larger_of_the_relative_and_the_absolute_volume(make_bundle):
-    session = fake()
-    session.leftovers[(None, "x")] = [box_mm(0, 0, 0, 20, 10, 0.0005)]  # 0.1 mm3 of 1600: under 0.16
-    session.leftovers[("x", None)] = [box_mm(0, 0, 0, 20, 10, 0.0005)]
-    check, _ = run_with(make_bundle, dict(box_mm(*TALLER), shape="x"), session)
-    assert check["ok"] is True, check
-    assert check["pairs"][0]["max_thickness_mm"] == pytest.approx(0.0005, rel=1e-3)
+def test_judge_passes_within_tolerance():
+    session = FakeSession({"A": dict(box_mm(0, 0, 0, 10, 10, 10), shape="x"),
+                           "B": dict(box_mm(0, 0, 0, 10, 10, 10), shape="y")})
+    for gap in (0.0, 0.004, TOLERANCE_MM):
+        session.deviations[("x", "y")] = gap
+        pair = judge(session, *pair_of(session))
+        assert pair["result"] == PASS and pair["max_deviation_mm"] == gap and "reasons" not in pair
 
 
-def test_a_thick_difference_fails_the_bbox_check_even_under_the_volume_limit(make_bundle):
-    session = fake()
-    session.leftovers[(None, "x")] = [box_mm(0, 0, 0, 0.1, 0.1, 0.1)]  # 0.001 mm3
-    session.leftovers[("x", None)] = []
-    check, _ = run_with(make_bundle, dict(box_mm(*TALLER), shape="x"), session)
-    assert check["ok"] is False
-    assert check["reasons"] == ["Body1: the difference is 0.0333 mm thick (limit 0.01 mm)"]
-
-
-def test_a_difference_in_several_pieces_adds_up(make_bundle):
-    session = fake()
-    session.leftovers[(None, "x")] = [box_mm(0, 0, 0, 1, 1, 0.1), box_mm(5, 0, 0, 6, 1, 0.1)]
-    session.leftovers[("x", None)] = []
-    check, _ = run_with(make_bundle, dict(box_mm(*TALLER), shape="x"), session)
-    assert check["pairs"][0]["only_in_solidcraft_mm3"] == pytest.approx(0.2)
-    assert check["ok"] is False
+def test_judge_fails_over_tolerance():
+    session = FakeSession({"A": dict(box_mm(0, 0, 0, 10, 10, 10), shape="x"),
+                           "B": dict(box_mm(0, 0, 0, 10, 10, 10), shape="y")})
+    session.deviations[("x", "y")] = 0.0101
+    pair = judge(session, *pair_of(session))
+    assert pair["result"] == FAIL and pair["max_deviation_mm"] == 0.0101
+    assert pair["reasons"] == ["A: shape differs: the surfaces deviate by up to 0.0101 mm (limit 0.01 mm)"]
 
 
 def test_a_count_difference_is_a_note_and_not_a_failure(make_bundle):
@@ -78,29 +73,50 @@ def test_a_count_difference_is_a_note_and_not_a_failure(make_bundle):
     assert check["pairs"][0]["notes"] == ["Body1: edges 12, Fusion 14"]
 
 
-def test_a_failed_boolean_leaves_the_pair_undecided(make_bundle):
+def test_a_failed_compare_leaves_the_pair_undecided(make_bundle):
     error = McpError("kernel failure")
     session = fake()
-    session.fail["solid.combine"] = lambda params: error
+    session.fail["inspect.compare"] = lambda params: error
     check, session = run_with(make_bundle, box_mm(*TALLER), session)
     assert check["ok"] is False
     assert check["reasons"] == [f"Body1: SolidCraft could not compute the difference ({error})"]
-    assert check["pairs"][0]["result"] == "undecided"
+    assert check["pairs"][0]["result"] == UNDECIDED
     assert list(session.bodies) == ["Body1"]
 
 
-def test_a_refused_boolean_step_leaves_the_pair_undecided(make_bundle):
-    session = fake()
-    session.fail["solid.combine"] = lambda params: True
-    check, _ = run_with(make_bundle, box_mm(*TALLER), session)
-    assert check["reasons"] == ["Body1: SolidCraft could not compute the difference (step 0: refused by the fake)"]
+def test_a_reply_without_a_number_leaves_the_pair_undecided(make_bundle):
+    for reply in ({}, {"identical": True}, None):
+        session = fake()
+        session.effects["inspect.compare"] = lambda s, params, reply=reply: reply
+        check, session = run_with(make_bundle, box_mm(*TALLER), session)
+        assert check["ok"] is False and check["pairs"][0]["result"] == UNDECIDED, reply
+        assert "could not compute the difference" in check["reasons"][0]
+        assert list(session.bodies) == ["Body1"]
 
 
-def test_a_server_that_exits_stops_the_compare(make_bundle):
+@pytest.mark.parametrize("error", [McpServerExited("the MCP server exited"),
+                                   McpTimeout("no reply to tools/call within 300 s")])
+def test_a_server_that_exits_or_hangs_stops_the_compare(make_bundle, error):
     session = fake()
-    session.fail["solid.combine"] = lambda params: McpServerExited("the MCP server exited")
+    session.fail["inspect.compare"] = lambda params: error
     session.step_bodies[STEP] = [box_mm(*TALLER)]
     with pytest.raises(convert_module.ConversionError, match="final compare"):
+        run(plate_bundle(make_bundle, second="Extrude"), session)
+
+
+def test_a_failed_restore_stops_the_final_compare_even_after_an_undecided_pair(make_bundle):
+    session = fake()
+    session.fail["inspect.compare"] = lambda params: McpError("kernel failure")
+    original = session.restore
+
+    def restore(name):
+        if name == "final-compare":
+            raise McpError("restore refused")
+        original(name)
+
+    session.restore = restore
+    session.step_bodies[STEP] = [box_mm(*TALLER)]
+    with pytest.raises(convert_module.ConversionError, match="may hold the bodies of export.step"):
         run(plate_bundle(make_bundle, second="Extrude"), session)
 
 
@@ -121,6 +137,14 @@ def test_no_geometry_partner_is_still_a_failure(make_bundle):
     assert check["ok"] is False
     assert check["reasons"][0].startswith("step:1: no partner; nearest Body1: volume")
     assert "pairs" not in check
+
+
+def test_imported_bodies_that_take_a_name_in_use_fail_the_compare(make_bundle):
+    session = fake()
+    session.import_names = ["Body1"]
+    check, _ = run_with(make_bundle, box_mm(*TALLER), session)
+    assert check["ok"] is False
+    assert "already in use" in check["reasons"][0]
 
 
 # --- live ------------------------------------------------------------------------------------------------------------
@@ -144,131 +168,13 @@ def _live_compare(make_bundle, cli, tmp_path, our_hole_x, their_hole_x):
 def test_live_equal_shapes_pass(make_bundle, solidcraft_cli, tmp_path):
     check = _live_compare(make_bundle, solidcraft_cli, tmp_path, 10, 10)
     assert check["ok"] is True, check
-    assert check["pairs"][0]["only_in_solidcraft_mm3"] == pytest.approx(0, abs=1e-3)
-    assert check["pairs"][0]["only_in_fusion_mm3"] == pytest.approx(0, abs=1e-3)
+    assert check["pairs"][0]["max_deviation_mm"] <= TOLERANCE_MM
 
 
 @pytest.mark.solidcraft
 def test_live_a_moved_hole_fails_with_equal_volume_area_and_bbox(make_bundle, solidcraft_cli, tmp_path):
     check = _live_compare(make_bundle, solidcraft_cli, tmp_path, 10, 30)
     assert check["ok"] is False
-    assert check["reasons"][0].startswith("Plate: shape differs: 282.743 mm3 only in SolidCraft, 282.743 mm3")
+    assert check["reasons"][0].startswith("Plate: shape differs: the surfaces deviate by up to")
     assert check["pairs"][0]["result"] == "fail"
-
-
-# --- fix round 1 -----------------------------------------------------------------------------------------------------
-
-def _piece(volume, area, lo, hi):
-    return {"volume_mm3": volume, "area_mm2": area, "faces": 6, "edges": 12, "bbox": {"min": lo, "max": hi}}
-
-
-def _leftover_check(make_bundle, piece):
-    session = fake()
-    session.leftovers[(None, "x")] = [piece]
-    session.leftovers[("x", None)] = []
-    return run_with(make_bundle, dict(box_mm(*TALLER), shape="x"), session)[0]
-
-
-def test_a_reply_that_says_nothing_about_the_bodies_is_undecided(make_bundle):
-    for reply in ({}, {"feature": 7}, None):
-        session = fake()
-        session.effects["solid.combine"] = lambda s, params, reply=reply: reply
-        check, session = run_with(make_bundle, box_mm(*TALLER), session)
-        assert check["ok"] is False and check["pairs"][0]["result"] == "undecided", reply
-        assert "could not compute the difference" in check["reasons"][0]
-        assert list(session.bodies) == ["Body1"]
-
-
-def test_nothing_left_needs_the_target_in_removed_bodies_or_gone_from_the_design(make_bundle):
-    session = fake()
-    # The reply lists no changed body and does not name the target as removed, and the target is still there.
-    session.effects["solid.combine"] = lambda s, params: {"changed_bodies": [], "created_bodies": [],
-                                                          "removed_bodies": []}
-    check, _ = run_with(make_bundle, box_mm(*TALLER), session)
-    assert check["pairs"][0]["result"] == "undecided"
-
-
-def test_a_diagonal_sliver_passes_when_its_own_thickness_is_small(make_bundle):
-    check = _leftover_check(make_bundle, _piece(0.1, 40.0, [0, 0, 0], [10, 10, 10]))
-    assert check["ok"] is True, check
-    assert check["pairs"][0]["max_thickness_mm"] == pytest.approx(0.005)
-
-
-def test_a_needle_under_the_volume_limit_passes(make_bundle):
-    check = _leftover_check(make_bundle, _piece(0.0025, 2.0, [0, 0, 0], [100, 0.005, 0.005]))
-    assert check["ok"] is True, check
-
-
-def test_a_piece_without_a_valid_bbox_is_undecided(make_bundle):
-    for piece in (dict(box_mm(0, 0, 0, 1, 1, 1), bbox=None), {k: v for k, v in box_mm(0, 0, 0, 1, 1, 1).items()
-                                                               if k != "bbox"}):
-        check = _leftover_check(make_bundle, piece)
-        assert check["pairs"][0]["result"] == "undecided"
-
-
-def test_a_timeout_stops_the_final_compare(make_bundle):
-    session = fake()
-    session.fail["solid.combine"] = lambda params: McpTimeout("no reply to tools/call within 300 s")
-    session.step_bodies[STEP] = [box_mm(*TALLER)]
-    with pytest.raises(convert_module.ConversionError, match="half-cut body"):
-        run(plate_bundle(make_bundle, second="Extrude"), session)
-
-
-def test_a_failed_restore_stops_the_final_compare_even_after_a_refused_boolean(make_bundle):
-    session = fake()
-    session.fail["solid.combine"] = lambda params: McpError("kernel failure")
-    original = session.restore
-
-    def restore(name):
-        if name == "parity":
-            raise McpError("restore refused")
-        original(name)
-
-    session.restore = restore
-    session.step_bodies[STEP] = [box_mm(*TALLER)]
-    with pytest.raises(convert_module.ConversionError, match="half-cut body"):
-        run(plate_bundle(make_bundle, second="Extrude"), session)
-
-
-def test_a_failed_checkpoint_is_undecided_and_is_not_restored(make_bundle):
-    session = fake()
-    original = session.checkpoint
-
-    def checkpoint(name):
-        if name == "parity":
-            raise McpError("no checkpoint")
-        original(name)
-
-    session.checkpoint = checkpoint
-    check, session = run_with(make_bundle, box_mm(*TALLER), session)
-    assert check["pairs"][0]["result"] == "undecided"
-    assert ("restore", "parity") not in session.log
-
-
-def test_imported_bodies_that_take_a_name_in_use_fail_the_compare(make_bundle):
-    session = fake()
-    session.import_names = ["Body1"]
-    check, _ = run_with(make_bundle, box_mm(*TALLER), session)
-    assert check["ok"] is False
-    assert "already in use" in check["reasons"][0]
-
-
-def test_a_shared_body_is_cut_as_an_independent_copy_and_that_copy_is_the_one_removed(make_bundle):
-    session = fake()
-
-    def cut(s, params):
-        copy_name = params["target"] + " (2)"
-        return {"changed_bodies": [], "created_bodies": [], "removed_bodies": [copy_name],
-                "independent": [{"body": params["target"], "copy": copy_name}]}
-
-    session.effects["solid.combine"] = cut
-    check, _ = run_with(make_bundle, box_mm(*TALLER), session)
-    assert check["ok"] is True, check
-
-
-@pytest.mark.parametrize("bbox", [{"min": [0, 0, 0], "max": []}, {"min": [0, 0], "max": [1, 1]}, [0, 0, 0, 1], []])
-def test_a_bbox_that_is_not_three_corner_coordinates_is_refused_before_it_is_used(bbox):
-    from fusion2solidcraft.parity import _thickness
-
-    with pytest.raises(ValueError, match="3 corner coordinates"):
-        _thickness({"bbox": bbox, "volume_mm3": 1.0})
+    assert check["pairs"][0]["max_deviation_mm"] > 10 * TOLERANCE_MM
