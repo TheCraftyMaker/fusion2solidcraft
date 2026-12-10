@@ -173,7 +173,7 @@ def test_server_exit_names_the_item(make_bundle):
 def test_final_compare_with_export_step(make_bundle):
     session = fake()
     report, _ = run(plate_bundle(make_bundle, second="Extrude"), session)
-    assert report.final_check == {"ok": True, "reasons": []}
+    assert report.final_check["ok"] is True, report.final_check
     assert session.calls("insert_step") == [("insert_step", b"STEP-ALL")]
     assert session.calls("measure")[-1] == ("measure", ["step:1"])
     assert session.log[-1] == ("restore", "final-compare")

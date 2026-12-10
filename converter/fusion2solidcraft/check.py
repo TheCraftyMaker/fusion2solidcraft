@@ -58,13 +58,15 @@ def _relative(measured: float, expected: float) -> float:
     return abs(measured - expected) / max(abs(expected), 1e-9)
 
 
-def differences(m: dict, e: dict) -> List[str]:
-    """What keeps the measured body m from being a partner of the expected body e. Empty when it is one."""
-    out = []
-    if m["faces"] != e["faces"]:
-        out.append(f"faces {m['faces']}, Fusion {e['faces']}")
-    if m["edges"] != e["edges"]:
-        out.append(f"edges {m['edges']}, Fusion {e['edges']}")
+def count_differences(m: dict, e: dict) -> List[str]:
+    """The face and edge counts of the measured body m that are not the counts of the expected body e."""
+    return [f"{kind} {m[kind]}, Fusion {e[kind]}" for kind in ("faces", "edges") if m[kind] != e[kind]]
+
+
+def differences(m: dict, e: dict, counts: bool = True) -> List[str]:
+    """What keeps the measured body m from being a partner of the expected body e. Empty when it is one.
+    With counts=False only the volume, the area and the bounding box decide."""
+    out = count_differences(m, e) if counts else []
     if _relative(m["volume"], e["volume"]) > VOLUME_REL:
         out.append(f"volume {m['volume']:.6g} mm3, Fusion {e['volume']:.6g} mm3 (limit relative {VOLUME_REL:g})")
     if _relative(m["area"], e["area"]) > AREA_REL:
@@ -73,6 +75,12 @@ def differences(m: dict, e: dict) -> List[str]:
     if worst > BBOX_MM:
         out.append(f"bounding box off by {worst:.4g} mm (limit {BBOX_MM:g} mm)")
     return out
+
+
+def geometry_partners(free: List[dict], e: dict) -> List[dict]:
+    """The measured bodies that agree with the expected body e in volume, area and bounding box. The counts of faces
+    and edges do not decide here: they only describe how the CAD system split the same shape."""
+    return [m for m in free if not differences(m, e, counts=False)]
 
 
 def compare(measured: List[dict], expected: List[dict], hints: Optional[Dict[str, str]] = None) -> CheckOutcome:

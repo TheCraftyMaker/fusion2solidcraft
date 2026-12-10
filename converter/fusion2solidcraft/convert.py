@@ -7,12 +7,13 @@ import re
 from collections import Counter
 from typing import Callable, Dict, List, Optional, Set
 
-from .check import CheckOutcome, check_result, compare, sc_body
+from .check import CheckOutcome, check_result, sc_body
 from .context import BodyMap, FeatureContext, NotMapped, sc_component, type_key
 from .fallback import FallbackError, apply_fallback
 from .mappers import mapper_for
 from .mappers.components import moved_placement
 from .mcp_client import McpError, McpServerExited, McpTimeout
+from .parity import ParityStopped, final_check
 from .params import ParamMap, write_parameters
 from .picks import Unresolved, edge_at, is_seam
 from .report import (
@@ -154,7 +155,7 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
         report.final_check = _final_compare(bundle, session, hidden)
         if hidden:
             _hide_in_design(session, hidden, report.final_check)
-    except (McpServerExited, McpTimeout) as err:
+    except (McpServerExited, McpTimeout, ParityStopped) as err:
         raise ConversionError(None, None, f"the final compare with export.step stopped: {err}") from err
 
 
@@ -345,8 +346,9 @@ def _hide_in_design(session, names: List[str], check: dict) -> None:
 
 
 def _final_compare(bundle, session, hidden=()) -> dict:
-    """Compare the bodies of the design with the bodies of export.step, with the tolerances of the feature check.
-    The bodies in `hidden` are not in export.step, so the compare leaves them out."""
+    """Compare the bodies of the design with the bodies of export.step: pair them by volume, area and bounding box, then
+    prove the shape of each pair with a symmetric difference (see parity.py). The bodies in `hidden` are not in
+    export.step, so the compare leaves them out."""
     current = [b for b in session.measure()["bodies"] if b["name"] not in hidden]
     session.checkpoint("final-compare")
     try:
@@ -384,14 +386,17 @@ def _count_reason(current: List[dict], data: bytes, imported: int) -> str:
 
 def _compare_with_export(bundle, session, current: List[dict]) -> dict:
     data = bundle.export_step()
+    taken = set(session.body_names())
     try:
         created = session.insert_step(data)
     except (McpServerExited, McpTimeout):
         raise
     except McpError as err:
         return {"ok": False, "reasons": [f"export.step could not be imported: {err}"]}
+    if taken & set(created):
+        return {"ok": False, "reasons": [f"export.step bodies took names already in use: "
+                                         f"{', '.join(sorted(taken & set(created)))}"]}
     if len(created) != len(current):
         return {"ok": False, "reasons": [_count_reason(current, data, len(created))]}
     imported = session.measure(created)["bodies"]
-    outcome = compare([sc_body(b) for b in current], [sc_body(b) for b in imported])
-    return {"ok": outcome.ok, "reasons": outcome.reasons}
+    return final_check(session, [sc_body(b) for b in current], [sc_body(b) for b in imported])

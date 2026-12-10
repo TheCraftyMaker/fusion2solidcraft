@@ -112,7 +112,7 @@ def test_live_cli_writes_the_sc_file(make_bundle, solidcraft_cli, tmp_path, caps
     assert list(tmp_path.glob("plate.partial-*")) == []
     data = json.loads((tmp_path / "plate.sc.report.json").read_text(encoding="utf-8"))
     assert [i["status"] for i in data["items"]] == ["sketch", "converted"]
-    assert data["final_check"] == {"ok": True, "reasons": []}
+    assert data["final_check"]["ok"] is True, data["final_check"]
 
 
 def test_cli_missing_bundle_exit_1(tmp_path, monkeypatch, capsys):

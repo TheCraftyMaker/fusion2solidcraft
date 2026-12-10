@@ -269,7 +269,7 @@ After each feature that makes or changes bodies, the converter compares its Soli
 `results/<index>.json`. The add-in writes, for each body after that feature: the entity token, the name, the face
 count, the edge count, the volume, the area and the bounding box.
 
-The check passes when all of these are true:
+The check passes when all of these are true. The final compare uses other rules (see "Final compare").
 
 - the body count is the same.
 - each body has a partner with the same face count and edge count.
@@ -278,7 +278,54 @@ The check passes when all of these are true:
 The converter reads its values with `measure` and `body_topology`. A feature that fails its check is not kept.
 Its loss is `fusion/feature.geometry-differs`, and the fallback applies.
 
-After the last feature, the converter compares the whole design with `export.step` with the same tolerances.
+## Final compare
+
+After the last feature, the converter compares the whole design with `export.step`. It imports `export.step` into the
+design, compares, and restores the checkpoint `final-compare`, so the design is as it was.
+
+Volume, area and bounding box only pair the bodies. They use the tolerances above. The face and edge counts do not
+decide a pair, because Fusion can write the same shape with different counts. The final compare passes on shape
+parity: a symmetric difference proves that the two bodies are the same shape.
+
+For each pair (our body A, Fusion's body F), the converter:
+
+1. Sets a checkpoint, cuts F from A on the live bodies with `solid.combine` (`operation: cut`, `keep_tools: true`),
+   and measures what is left. It then restores the checkpoint. It does the same for A cut from F. After the
+   restore, neither input has changed.
+2. Adds the volumes of the pieces that are left. An empty result is 0. The converter accepts "nothing left" only when
+   SolidCraft reports the cut body as removed, or the body is gone from the design. A reply that says nothing about
+   the bodies leaves the pair undecided.
+3. Compares each volume with the limit `max(1e-4 * V, 1e-3 mm3)`, where V is the volume of F.
+4. Measures the thickness of each piece that is left: the smaller of its thinnest bounding box extent and 2V/A (A is
+   the area of the piece). A piece that is thicker than 0.01 mm fails the pair.
+
+The pair passes when both volumes are at most the limit and no piece is too thick. If more than one body has the same
+volume, area and bounding box, the converter tries each of them against F and keeps the first that passes.
+
+SolidCraft has no query for the distance from a point to a body, so step 4 takes its place. It has two limits:
+
+- A thin sliver on a curved face can still fail when it has real thickness.
+- A thin needle or fin passes when its volume is under the limit and its thinnest extent is under 0.01 mm. A point
+  distance check would find it.
+
+The converter names the imported `export.step` bodies with the names that `file.insert_step` returns. If one of these
+names is already in use, the final check fails with that reason.
+
+When SolidCraft returns an error on a boolean, or on the checkpoint before it, the pair is undecided and never passes.
+The final check has `ok: false` and the reason `<body>: SolidCraft could not compute the difference (<error>)`.
+
+A timeout, a server that exits, or a checkpoint that cannot be restored stops the conversion with an error that says the
+design may hold a half-cut body. A piece without a valid bounding box makes the pair undecided.
+
+A difference in the face or edge count is a note, for example "Window (2): edges 109, Fusion 111". It does not
+change `ok`.
+
+`final_check` keeps `ok` and `reasons`. It also has:
+
+- `pairs`: for each pair, `body`, `result` (`pass`, `fail` or `undecided`), `only_in_solidcraft_mm3`,
+  `only_in_fusion_mm3`, `max_thickness_mm`, `max_deviation_mm` and `notes`. `max_deviation_mm` is null, because
+  SolidCraft has no point distance query. A pair that is undecided has null for the three measured values.
+- `notes`: the notes of all pairs, and the note about hidden bodies.
 
 `export.step` does not hold the bodies that Fusion hides. The converter leaves them out of this compare. A body is
 hidden when `is_visible` is false. When `is_visible` is missing, it is hidden when `visible` is false. A bundle with
