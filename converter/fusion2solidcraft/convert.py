@@ -54,8 +54,9 @@ class _Failed(Exception):
 
 
 class _State:
-    def __init__(self, bundle, session, params: ParamMap):
+    def __init__(self, bundle, session, params: ParamMap, warnings: Optional[List[str]] = None):
         self.bundle = bundle
+        self.warnings = [] if warnings is None else warnings
         self.session = session
         self.params = params
         self.bodies = BodyMap()
@@ -66,7 +67,7 @@ class _State:
 
     def context(self, index: int, feature: dict) -> FeatureContext:
         return FeatureContext(bundle=self.bundle, index=index, feature=feature, bodies=self.bodies, params=self.params,
-                              session=self.session, sketches=self.sketches)
+                              session=self.session, sketches=self.sketches, warnings=self.warnings)
 
 
 def _result_component(bundle, index: int) -> Optional[str]:
@@ -139,7 +140,7 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
         raise ConversionError(None, None, f"the user parameters could not be written: {err}") from err
     if not bundle.lists_bodies():
         report.warnings.append(GONE_RULE_OFF)
-    state = _State(bundle, session, params)
+    state = _State(bundle, session, params, report.warnings)
     total = len(bundle.timeline)
     for item in bundle.timeline:
         try:

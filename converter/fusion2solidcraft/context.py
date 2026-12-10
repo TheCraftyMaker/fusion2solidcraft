@@ -83,7 +83,7 @@ class BodyMap:
 @dataclass
 class FeatureContext:
     """One timeline item for a mapper. `sketches` maps a sketch's timeline index to its SolidCraft name, or to None
-    when the sketch could not be built. Losses that a mapper records go to `losses`."""
+    when the sketch could not be built. Losses that a mapper records go to `losses`, notes for the whole report to `warnings`."""
 
     bundle: Any
     index: int
@@ -93,6 +93,7 @@ class FeatureContext:
     session: Any
     sketches: Dict[int, Optional[str]] = field(default_factory=dict)
     losses: List[Loss] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
     _topology: Dict[str, dict] = field(default_factory=dict, repr=False)
 
     def topology(self, body: str) -> dict:
