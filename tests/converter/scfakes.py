@@ -181,6 +181,18 @@ class FakeSession:
             self.bodies[name] = copy.deepcopy(body)
         return list(names)
 
+    def insert_step(self, data, component=0):
+        """The bodies take the names step:<n>, as SolidCraft gives its own names to imported bodies."""
+        self.log.append(("insert_step", data) + (() if component == 0 else (component,)))
+        if self.import_error is not None:
+            raise self.import_error
+        names = []
+        for body in self.step_bodies[data]:
+            name = "step:%d" % len(self.bodies)
+            self.bodies[name] = copy.deepcopy(body)
+            names.append(name)
+        return names
+
     def remove_bodies(self, names):
         self.log.append(("remove_bodies", list(names)))
         for n in names:

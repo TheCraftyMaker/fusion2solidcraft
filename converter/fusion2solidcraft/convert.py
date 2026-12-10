@@ -31,7 +31,6 @@ from .sketches import sketch_steps
 from .units import point_mm
 
 Progress = Callable[[int, int, str], None]
-FINAL_PREFIX = "__f2s_final_"
 
 
 class ConversionError(Exception):
@@ -322,10 +321,9 @@ def _seams(session, body: dict) -> int:
 def _final_compare(bundle, session) -> dict:
     """Compare every body of the design with the bodies of export.step, with the tolerances of the feature check."""
     current = session.measure()["bodies"]
-    names = [f"{FINAL_PREFIX}{i}" for i in range(len(current))]
     session.checkpoint("final-compare")
     try:
-        outcome = _compare_with_export(bundle, session, current, names)
+        outcome = _compare_with_export(bundle, session, current)
     except BaseException:
         try:
             session.restore("final-compare")
@@ -343,29 +341,30 @@ def _step_body_names(data: bytes) -> List[str]:
     return [m.group(1).replace(b"''", b"'").decode("latin-1") for m in _STEP_BODY.finditer(data)]
 
 
-def _count_reason(current: List[dict], data: bytes, err: ValueError) -> str:
+def _count_reason(current: List[dict], data: bytes, imported: int) -> str:
     """The body count difference, with the names that only one side has when export.step names its bodies."""
+    reason = f"body count {len(current)} in SolidCraft, {imported} in export.step"
     step_names = _step_body_names(data)
-    if not step_names or len(step_names) == len(current):
-        return f"body count differs from export.step: {err}"
+    if len(step_names) != imported:
+        return reason
     ours = Counter(b["name"] for b in current)
     theirs = Counter(step_names)
-    reason = f"body count {len(current)} in SolidCraft, {len(step_names)} in export.step"
     for side, names in (("SolidCraft", ours - theirs), ("export.step", theirs - ours)):
         if names:
             reason += f"; only in {side}: " + ", ".join(sorted(names.elements()))
     return reason
 
 
-def _compare_with_export(bundle, session, current: List[dict], names: List[str]) -> dict:
+def _compare_with_export(bundle, session, current: List[dict]) -> dict:
+    data = bundle.export_step()
     try:
-        session.import_step(bundle.export_step(), names)
-    except ValueError as err:
-        return {"ok": False, "reasons": [_count_reason(current, bundle.export_step(), err)]}
+        created = session.insert_step(data)
     except (McpServerExited, McpTimeout):
         raise
     except McpError as err:
         return {"ok": False, "reasons": [f"export.step could not be imported: {err}"]}
-    imported = session.measure(names)["bodies"]
+    if len(created) != len(current):
+        return {"ok": False, "reasons": [_count_reason(current, data, len(created))]}
+    imported = session.measure(created)["bodies"]
     outcome = compare([sc_body(b) for b in current], [sc_body(b) for b in imported])
     return {"ok": outcome.ok, "reasons": outcome.reasons}

@@ -174,8 +174,8 @@ def test_final_compare_with_export_step(make_bundle):
     session = fake()
     report, _ = run(plate_bundle(make_bundle, second="Extrude"), session)
     assert report.final_check == {"ok": True, "reasons": []}
-    imported = session.calls("import_step")[-1]
-    assert imported[1] == b"STEP-ALL" and imported[2] == ["__f2s_final_0"]
+    assert session.calls("insert_step") == [("insert_step", b"STEP-ALL")]
+    assert session.calls("measure")[-1] == ("measure", ["step:1"])
     assert session.log[-1] == ("restore", "final-compare")
     assert list(session.bodies) == ["Body1"]
 
