@@ -56,7 +56,7 @@ below passed):
 - Command: `python -m fusion2solidcraft convert police-body.fusion-bundle police-body.sc --report police-body.report.json`,
   run from the repository with `PYTHONPATH=converter`.
 - Exit code 0. Time 405 s. The `.sc` file is 34,986,414 bytes.
-- SolidCraft opens the file with 332 features, 0 errors and 44 bodies.
+- The final compare found 44 bodies in SolidCraft: 43 paired with `export.step`, and the hidden body `Chassis`.
 - The peak memory of the converter and of SolidCraft was not measured.
 - The converter exits with 0 when the final compare is not ok. The report and the console give the result.
 
