@@ -150,7 +150,10 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
         report.item(item.index, item.name, status, losses)
         progress(item.index, total, f"{item.name}: {status}")
     try:
-        report.final_check = _final_compare(bundle, session)
+        hidden = _hidden_names(state, session)
+        report.final_check = _final_compare(bundle, session, hidden)
+        if hidden:
+            _hide_in_design(session, hidden, report.final_check)
     except (McpServerExited, McpTimeout) as err:
         raise ConversionError(None, None, f"the final compare with export.step stopped: {err}") from err
 
@@ -322,9 +325,29 @@ def _seams(session, body: dict) -> int:
     return sum(1 for e in session.topology(body["name"]).get("edges", []) if is_seam(e))
 
 
-def _final_compare(bundle, session) -> dict:
-    """Compare every body of the design with the bodies of export.step, with the tolerances of the feature check."""
-    current = session.measure()["bodies"]
+def _hidden_names(state: _State, session) -> List[str]:
+    """The SolidCraft bodies that stand for a body that Fusion hides."""
+    present = set(session.body_names())
+    tokens = state.bundle.hidden_body_tokens()
+    return sorted({state.bodies.sc_name(t) for t in tokens if state.bodies.has(t)} & present)
+
+
+def _hide_in_design(session, names: List[str], check: dict) -> None:
+    """Hide the bodies in SolidCraft, as in Fusion, and name them in the notes of the final check."""
+    notes = check.setdefault("notes", [])
+    notes.append("hidden in Fusion, not in export.step: " + ", ".join(names))
+    try:
+        session.hide_bodies(names)
+    except (McpServerExited, McpTimeout):
+        raise
+    except McpError as err:
+        notes.append(f"SolidCraft could not hide these bodies: {', '.join(names)} ({err})")
+
+
+def _final_compare(bundle, session, hidden=()) -> dict:
+    """Compare the bodies of the design with the bodies of export.step, with the tolerances of the feature check.
+    The bodies in `hidden` are not in export.step, so the compare leaves them out."""
+    current = [b for b in session.measure()["bodies"] if b["name"] not in hidden]
     session.checkpoint("final-compare")
     try:
         outcome = _compare_with_export(bundle, session, current)
