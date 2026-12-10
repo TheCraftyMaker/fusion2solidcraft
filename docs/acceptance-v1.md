@@ -13,7 +13,7 @@ This page gives the result of each acceptance line of the spec. The test design 
 | `convert` refuses a test bundle with a broken item | Pass (unit tests) |
 | `convert` turns the bundle into an `.sc` file | Pass |
 | The report lists each of the 236 items and names each loss | Pass |
-| The final design agrees with `export.step` | Fail |
+| The final design agrees with `export.step` | Partial: 42 of 43 bodies proven equal, 1 undecided |
 | A change to `body_wall_thickness` and `detail_depth` rebuilds without an error | Partial |
 | The report gives the efficiency next to Dutchman 0.5.1 | Pass |
 
@@ -26,7 +26,7 @@ linked feature. The add-in reads its health through Extrude16 in Window, so the 
 
 ### The add-in exports and does not change or save the design: pass, with a note
 
-- `export_file` wrote a complete bundle in 237.5 s. The bundle is 13,621,897 bytes (13.0 MB).
+- `export_file` wrote a complete bundle in 299.1 s. The bundle is 13,622,640 bytes (13.0 MB).
 - After the export, a read-only script showed the marker at 236 of 236 and 236 items. The geometry is unchanged.
 - The design was not saved and not closed.
 - Fusion marks the design as modified, because the add-in moved the marker. The spec says this happens. The user closes the
@@ -53,13 +53,12 @@ below passed):
 
 ### `convert` makes an `.sc` file: pass
 
-- Command: `python -m fusion2solidcraft.cli convert police-body.fusion-bundle police-body.sc --report police-body.report.json`,
-  run from the repository with `PYTHONPATH=converter`. The package is not installed, and `python -m fusion2solidcraft` has no
-  `__main__`.
-- Exit code 0. Time 862 s. The `.sc` file is 34,986,564 bytes.
-- SolidCraft opens the file with 332 features, 0 errors and 48 bodies.
+- Command: `python -m fusion2solidcraft convert police-body.fusion-bundle police-body.sc --report police-body.report.json`,
+  run from the repository with `PYTHONPATH=converter`.
+- Exit code 0. Time 405 s. The `.sc` file is 34,986,414 bytes.
+- SolidCraft opens the file with 332 features, 0 errors and 44 bodies.
 - The peak memory of the converter and of SolidCraft was not measured.
-- The converter exits with 0 although the final compare failed (see below).
+- The converter exits with 0 when the final compare is not ok. The report and the console give the result.
 
 ### The report lists each item and names each loss: pass
 
@@ -75,21 +74,31 @@ Each loss has a code. No fallback item is without a loss. The loss counts by cod
 
 | Code | Count |
 | --- | --- |
-| `fusion/feature.not-supported` | 133 |
+| `fusion/feature.not-supported` | 132 |
 | `fusion/sketch.constraint-dropped` | 103 |
 | `fusion/selection.unresolved` | 28 |
-| `fusion/feature.geometry-differs` | 22 |
+| `fusion/feature.geometry-differs` | 23 |
 
 The other three codes (`derive.base-body`, `bundle.incomplete`, `bundle.unhealthy`) have no loss in this run.
-One item can have more than one loss. 57 of the `not-supported` losses and all `constraint-dropped` losses are on
+One item can have more than one loss. 56 of the `not-supported` losses and all `constraint-dropped` losses are on
 items that are not fallbacks.
 
-### The final design agrees with `export.step`: fail
+### The final design agrees with `export.step`: partial
 
-The report says `final_check.ok = false`. The reason is: body count differs from export.step, because the STEP data holds
-43 bodies but 48 names were given. SolidCraft holds 48 bodies. The bundle gives 48 names to the converter, and the STEP file
-has 43 bodies. The volumes and areas were not compared, because the body count check stops the compare first.
-This is a defect to assign. It can be in the add-in (the names list or the STEP file) or in the converter (the body list).
+The final compare pairs each SolidCraft body with a body of `export.step` by volume, area and bounding box. Then it proves
+shape parity with a symmetric difference: SolidCraft cuts each body of a pair from the other one, and both remainders must
+be empty or below the volume limit. Face and edge counts are notes only.
+
+- 43 pairs. 42 pass with both remainders at 0 mm3.
+- 1 pair is undecided: `Body (2) (2) (1)`. SolidCraft could not compute the cut. Its boolean failed on two coincident
+  edges ("another entity is already related to the other one"). An undecided pair is never a pass, so `final_check.ok`
+  is false.
+- The body `Chassis` is hidden in Fusion, and `export.step` does not hold hidden bodies. The compare leaves it out, the
+  report names it, and the converter hides it in the `.sc` file.
+- One `Window` body has 109 edges in SolidCraft and 111 edges in `export.step`. Its shape is equal: both remainders are
+  0 mm3.
+- SolidCraft has no query for the distance from a point to a body. A thin needle or fin with a volume below the limit can
+  therefore pass. The spec states this limit.
 
 ### A parameter change rebuilds without an error: partial
 
@@ -120,19 +129,22 @@ The 126 fallback items, grouped by the first loss of each item:
 
 | Reason | Items |
 | --- | --- |
-| SolidCraft refused the step (kernel error such as offset, fillet, boolean or shell, or an input error) | 38 |
+| SolidCraft refused the step (kernel error such as offset, fillet, boolean or shell, or an input error) | 37 |
 | The sketch of the feature was not built in SolidCraft | 29 |
 | A pick did not resolve (the face, edge or sketch region differs from the Fusion pick) | 28 |
-| The feature failed its check (a body has no partner, by face count, edge count or volume) | 22 |
+| The feature failed its check (a body has no partner, by face count, edge count or volume) | 23 |
 | The split tool is a sketch curve that is not a straight line | 4 |
 | The extrude records no profile | 2 |
-| The derive source could not be imported (STEP has 5 bodies, 1 name given), item 0 | 1 |
+| The derive source could not be imported as the recorded bodies, item 0 | 1 |
 | The picks lie on more than one body, item 73 | 1 |
 | The plane is not an offset plane, item 211 | 1 |
+
+15 of the 23 check failures differ only in the edge count: items 33, 84, 96, 99, 153, 154, 157, 160, 163, 174, 175,
+177, 181, 182 and 186. The check after each feature still requires equal face and edge counts.
 
 The report gives the full message and the timeline index of each item.
 
 ## Files
 
-The files are in `C:\source\personal\fusion2solidcraft-acceptance\`: `police-body.fusion-bundle`, `police-body.sc`,
-`police-body.report.json` and `convert.log`.
+The bundle is in `C:\source\personal\fusion2solidcraft-acceptance\rerun2\`. The `.sc` file, the report and `convert.log`
+are in `C:\source\personal\fusion2solidcraft-acceptance\rerun4\`.
