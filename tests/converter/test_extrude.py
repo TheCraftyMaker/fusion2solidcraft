@@ -378,7 +378,7 @@ def test_live_extrude_fixture(make_bundle, solidcraft_cli, tmp_path):
         bodies = session.measure()["bodies"]
         assert [b["name"] for b in bodies] == ["Body1"]
         assert bodies[0]["volume_mm3"] == pytest.approx(1075.0)
-        assert report.final_check == {"ok": True, "reasons": []}
+        assert report.final_check["ok"] is True, report.final_check
         session.batch([{"command": "parameters.change", "params": {"name": "detail_depth", "expression": "2 mm"}}])
         assert session.measure()["bodies"][0]["volume_mm3"] == pytest.approx(1075.0)
     finally:
@@ -487,7 +487,7 @@ def test_live_fallback_imports_fusion_bodies(make_bundle, solidcraft_cli, tmp_pa
         bodies = session.measure()["bodies"]
         assert [b["name"] for b in bodies] == ["Body1"]
         assert bodies[0]["volume_mm3"] == pytest.approx(1075.0)
-        assert report.final_check == {"ok": True, "reasons": []}
+        assert report.final_check["ok"] is True, report.final_check
     finally:
         session.close()
 
@@ -519,7 +519,7 @@ def test_live_fallback_removes_a_merged_join_participant(make_bundle, solidcraft
         bodies = session.measure()["bodies"]
         assert [b["name"] for b in bodies] == ["Body1"]
         assert bodies[0]["volume_mm3"] == pytest.approx(2000.0)
-        assert report.final_check == {"ok": True, "reasons": []}
+        assert report.final_check["ok"] is True, report.final_check
     finally:
         session.close()
 
@@ -538,7 +538,7 @@ def test_live_final_compare_leaves_earlier_features_alone(make_bundle, solidcraf
             {"command": "solid.remove", "params": {"bodies": ["B"]}},
             {"command": "solid.box", "params": {"length": 20, "width": 10, "height": 5, "body_name": "Plate"}},
         ])
-        assert _final_compare(load_bundle(path), session) == {"ok": True, "reasons": []}
+        assert _final_compare(load_bundle(path), session)["ok"] is True
         assert session.body_names() == ["Plate"]
     finally:
         session.close()
@@ -612,6 +612,6 @@ def test_live_long_conversion(make_bundle, solidcraft_cli, tmp_path):
         statuses = [i["status"] for i in report.items]
         assert len(statuses) == 62
         assert statuses.count("converted") == 31 and statuses.count("sketch") == 31, report.items
-        assert report.final_check == {"ok": True, "reasons": []}
+        assert report.final_check["ok"] is True, report.final_check
     finally:
         session.close()

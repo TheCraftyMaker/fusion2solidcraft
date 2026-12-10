@@ -89,6 +89,8 @@ class FakeSession:
         self.components = []
         self.hidden = []
         self.hide_error = None
+        self.leftovers = {}
+        self.effects["solid.combine"] = lambda _session, params: self._cut(params)
         self._snapshots = {}
         self._batches = 0
 
@@ -118,6 +120,22 @@ class FakeSession:
             self.bodies = before
             raise
         return results
+
+    def _cut(self, params):
+        """solid.combine cut. Bodies with the same `shape` cancel out. Otherwise the target keeps the pieces in
+        `leftovers[(target shape, tool shape)]` (none removes it), by default one 2 mm cube."""
+        target, tool = params["target"], params["tools"][0]
+        key = (self.bodies[target].get("shape"), self.bodies[tool].get("shape"))
+        pieces = self.leftovers.get(key, [] if key[0] == key[1] else [box_mm(0, 0, 0, 2, 2, 2)])
+        if not pieces:
+            del self.bodies[target]
+            return {"changed_bodies": [], "created_bodies": [], "removed_bodies": [target]}
+        self.bodies[target] = copy.deepcopy(pieces[0])
+        extra = []
+        for n, piece in enumerate(pieces[1:], 2):
+            self.bodies["%s (%d)" % (target, n)] = copy.deepcopy(piece)
+            extra.append("%s (%d)" % (target, n))
+        return {"changed_bodies": [target], "created_bodies": extra, "removed_bodies": []}
 
     def _note_sketch_lines(self, steps):
         """A fake sketch has one profile: the box around its lines, in sketch mm."""
@@ -299,6 +317,29 @@ def live_step(cli, folder, boxes):
             steps.append({"command": "solid.box", "params": params})
         session.batch(steps)
         path = folder / ("export%d.step" % len(list(folder.glob("export*.step"))))
+        session._command("file.export_step", {"path": str(path)})
+        return path.read_bytes()
+    finally:
+        session.close()
+
+
+HOLED_BOX = [{"command": "solid.box", "params": {"length": 40, "width": 40, "height": 10, "body_name": "Plate"}}]
+
+
+def holed_box_steps(hole_x):
+    """A 40 x 40 x 10 mm plate named Plate with a 6 mm hole through it at (hole_x, 20)."""
+    return HOLED_BOX + [
+        {"command": "solid.cylinder", "params": {"radius": 3, "height": 10, "base": [hole_x, 20, 0], "body_name": "Pin"}},
+        {"command": "solid.combine", "params": {"target": "Plate", "tools": ["Pin"], "operation": "cut"}},
+    ]
+
+
+def holed_box_step(cli, folder, hole_x):
+    """STEP bytes of the holed plate, written by SolidCraft itself."""
+    session = open_session(cli=cli, allow_paths=[str(folder)])
+    try:
+        session.batch(holed_box_steps(hole_x))
+        path = folder / ("holed%d.step" % len(list(folder.glob("holed*.step"))))
         session._command("file.export_step", {"path": str(path)})
         return path.read_bytes()
     finally:

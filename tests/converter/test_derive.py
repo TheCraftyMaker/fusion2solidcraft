@@ -205,7 +205,7 @@ def test_visible_body_is_compared_and_nothing_is_hidden(tmp_path):
     session = FakeSession()
     session.step_bodies[b"STEP-NONE"] = [box_mm(0, 0, 0, 20, 10, 10)]
     report, session = hidden_chassis_run(tmp_path, chassis_components(visible=True, is_visible=True), session)
-    assert report.final_check == {"ok": True, "reasons": []}
+    assert report.final_check["ok"] is True, report.final_check
     assert session.calls("hide_bodies") == []
 
 
@@ -213,7 +213,7 @@ def test_bundle_without_visibility_keys_behaves_as_before(tmp_path):
     session = FakeSession()
     session.step_bodies[b"STEP-NONE"] = [box_mm(0, 0, 0, 20, 10, 10)]
     report, session = hidden_chassis_run(tmp_path, chassis_components(), session)
-    assert report.final_check == {"ok": True, "reasons": []}
+    assert report.final_check["ok"] is True, report.final_check
     assert session.calls("hide_bodies") == []
 
 
@@ -250,7 +250,7 @@ def test_live_hidden_body_is_left_out_of_the_compare_and_hidden_in_the_design(so
         ])
         bundle = derive_bundle(tmp_path, export=export)
         check = _final_compare(bundle, session, ["Chassis"])
-        assert check == {"ok": True, "reasons": []}
+        assert check["ok"] is True, check
         _hide_in_design(session, ["Chassis"], check)
         assert check["notes"] == ["hidden in Fusion, not in export.step: Chassis"]
         assert [b["name"] for b in session.measure()["bodies"]] == ["Plate", "Chassis"]

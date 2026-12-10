@@ -7,12 +7,13 @@ import re
 from collections import Counter
 from typing import Callable, Dict, List, Optional, Set
 
-from .check import CheckOutcome, check_result, compare, sc_body
+from .check import CheckOutcome, check_result, sc_body
 from .context import BodyMap, FeatureContext, NotMapped, sc_component, type_key
 from .fallback import FallbackError, apply_fallback
 from .mappers import mapper_for
 from .mappers.components import moved_placement
 from .mcp_client import McpError, McpServerExited, McpTimeout
+from .parity import final_check
 from .params import ParamMap, write_parameters
 from .picks import Unresolved, edge_at, is_seam
 from .report import (
@@ -345,8 +346,9 @@ def _hide_in_design(session, names: List[str], check: dict) -> None:
 
 
 def _final_compare(bundle, session, hidden=()) -> dict:
-    """Compare the bodies of the design with the bodies of export.step, with the tolerances of the feature check.
-    The bodies in `hidden` are not in export.step, so the compare leaves them out."""
+    """Compare the bodies of the design with the bodies of export.step: pair them by volume, area and bounding box, then
+    prove the shape of each pair with a symmetric difference (see parity.py). The bodies in `hidden` are not in
+    export.step, so the compare leaves them out."""
     current = [b for b in session.measure()["bodies"] if b["name"] not in hidden]
     session.checkpoint("final-compare")
     try:
@@ -393,5 +395,4 @@ def _compare_with_export(bundle, session, current: List[dict]) -> dict:
     if len(created) != len(current):
         return {"ok": False, "reasons": [_count_reason(current, data, len(created))]}
     imported = session.measure(created)["bodies"]
-    outcome = compare([sc_body(b) for b in current], [sc_body(b) for b in imported])
-    return {"ok": outcome.ok, "reasons": outcome.reasons}
+    return final_check(session, [sc_body(b) for b in current], [sc_body(b) for b in imported])

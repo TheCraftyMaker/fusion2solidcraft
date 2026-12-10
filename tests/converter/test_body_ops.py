@@ -510,7 +510,7 @@ def test_live_remove(solidcraft_cli, tmp_path):
     report, bodies = run_fixture("remove", solidcraft_cli, tmp_path)
     assert statuses(report)[-1] == ("RemoveBody-Body2", "converted"), report.items
     assert not report.items[-1]["losses"] and list(bodies) == ["Body1"]
-    assert report.final_check == {"ok": True, "reasons": []}
+    assert report.final_check["ok"] is True, report.final_check
 
 
 @pytest.mark.solidcraft
@@ -519,7 +519,7 @@ def test_live_split_body(solidcraft_cli, tmp_path):
     report, bodies = run_fixture("split_body", solidcraft_cli, tmp_path)
     by_name = dict(statuses(report))
     assert by_name["Split1"] == "converted" and by_name["Split2"] == "converted", report.items
-    assert report.final_check == {"ok": True, "reasons": []}
+    assert report.final_check["ok"] is True, report.final_check
     assert len(bodies) == 6
 
 
@@ -530,7 +530,7 @@ def test_live_combine(solidcraft_cli, tmp_path):
     by_name = dict(statuses(report))
     assert by_name["Combine1"] == "converted" and by_name["Combine2"] == "converted", report.items
     assert [b["volume_mm3"] for b in bodies.values()] == [pytest.approx(1790.0)]
-    assert report.final_check == {"ok": True, "reasons": []}
+    assert report.final_check["ok"] is True, report.final_check
 
 
 @pytest.mark.solidcraft
@@ -540,7 +540,7 @@ def test_live_move(solidcraft_cli, tmp_path):
     assert dict(statuses(report))["Move1"] == "converted", report.items
     (body,) = bodies.values()
     assert body["bbox"]["min"][0] == pytest.approx(30.0) and body["bbox"]["max"][0] == pytest.approx(50.0)
-    assert report.final_check == {"ok": True, "reasons": []}
+    assert report.final_check["ok"] is True, report.final_check
 
 
 @pytest.mark.solidcraft
@@ -549,4 +549,4 @@ def test_live_copy_paste_body(solidcraft_cli, tmp_path):
     report, bodies = run_fixture("copy_paste_body", solidcraft_cli, tmp_path)
     assert dict(statuses(report))["CopyPasteBodies1"] == "converted", report.items
     assert sorted(bodies) == ["Body1", "Body2"]
-    assert report.final_check == {"ok": True, "reasons": []}
+    assert report.final_check["ok"] is True, report.final_check
