@@ -15,6 +15,7 @@ from typing import Dict, List
 
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
 from ..picks import resolve_body, resolve_face, resolve_profile
+from .extrude_split import split_join
 
 SUGGESTION = "solid.extrude"
 
@@ -136,7 +137,7 @@ def map_extrude(ctx: FeatureContext) -> List[dict]:
     if start == "OffsetStartDefinition":
         params["start_offset"] = ctx.length(None, props["start_extent"].get("offset"))
     params.update(_bodies(ctx, op))
-    return [{"command": "solid.extrude", "params": params}]
+    return split_join(ctx, params, lambda: _bodies(ctx, "new"))
 
 
 def register(mappers: dict) -> None:

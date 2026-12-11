@@ -49,6 +49,14 @@ python -m fusion2solidcraft convert <bundle> <out.sc> --connect
 If the app needs a token, set `SOLIDCRAFT_TOKEN`. The converter passes the token to `solidcraft-cli` as `--token`.
 Other processes on the computer can read a `--token` value on a command line. Use the variable on a computer that you trust.
 
+### Join with several profiles
+
+Fusion makes a separate body of each profile group of a Join extrude that touches nothing. SolidCraft's join keeps such a
+piece inside the target body, and its `touching` options do not change that. The converter joins the profiles that touch a
+target, or that meet a profile that does, and builds each other profile with `operation: new`. It finds the touching profiles
+with a probe: it joins the profiles in a checkpoint, counts the shells of the design, and goes back. When the shells cannot
+be read or SolidCraft refuses the probe, the extrude stays one join and the usual check decides whether it converts.
+
 ### Exit codes
 
 - 0: done. The code is also 0 when the final compare with `export.step` differs. The console and the report show the difference.
