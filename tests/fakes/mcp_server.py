@@ -4,7 +4,7 @@ import json
 import sys
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "normal"
-state = {"initialized": False, "client": None, "checkpoints": 0, "snapshots": {}, "bodies": ["B", "C"], "log": []}
+state = {"initialized": False, "client": None, "checkpoints": 0, "snapshots": {}, "bodies": ["B", "C"], "held": [], "log": []}
 
 
 def reply(request_id, result=None, error=None):
@@ -30,6 +30,9 @@ def run_tool(name, args):
         return text_result({"calls": state["log"]})
     if name == "fail":
         return text_result("plain failure", is_error=True)
+    if name == "hold":
+        state["held"] = list(args["names"])
+        return text_result({})
     if name == "measure":
         return text_result({"bodies": [], "body_count": 0})
     if name == "inspect_design":
@@ -39,6 +42,12 @@ def run_tool(name, args):
         for index, step in enumerate(args["commands"]):
             if step["command"] == "fail":
                 body = {"ok": False, "failed": {"command": "fail", "error": "boom", "index": index}, "rolled_back": True}
+                return text_result(body, is_error=True)
+        for index, step in enumerate(args["commands"]):
+            if step["command"] == "body.rename" and step["params"]["name"] in state["held"]:
+                error = f"the name {step['params']['name']} is held by a removed body"
+                body = {"ok": False, "failed": {"command": "body.rename", "error": error, "index": index},
+                        "rolled_back": True}
                 return text_result(body, is_error=True)
         for step in args["commands"]:
             if step["command"] == "body.rename":

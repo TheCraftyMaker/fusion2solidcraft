@@ -91,6 +91,7 @@ class FakeSession:
         self.hide_error = None
         self.leftovers = {}
         self.import_names = None
+        self.held_names = set()
         self.effects["solid.combine"] = lambda _session, params: self._cut(params)
         self._snapshots = {}
         self._batches = 0
@@ -198,9 +199,14 @@ class FakeSession:
             raise ValueError("the STEP data holds %d bodies but %d names were given" % (len(made), len(names)))
         if set(names) & set(self.bodies):
             raise ValueError("body names already in use")
+        final = []
         for name, body in zip(names, made):
+            wanted, n = name, 2
+            while name in self.held_names:
+                name, n = f"{wanted} ({n})", n + 1
             self.bodies[name] = copy.deepcopy(body)
-        return list(names)
+            final.append(name)
+        return final
 
     def insert_step(self, data, component=0):
         """The bodies take the names step:<n>, as SolidCraft gives its own names to imported bodies."""

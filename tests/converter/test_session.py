@@ -74,6 +74,20 @@ def test_import_step_name_in_use_restores_design(fake_session):
     assert fake_session.body_names() == ["B", "C"]
 
 
+def test_import_step_avoids_name_of_removed_body(fake_session):
+    """SolidCraft refuses a rename to a name that a removed body holds, and body_names does not list that name."""
+    fake_session._client.call("hold", {"names": ["Body1", "Body1 (2)"]})
+    assert fake_session.import_step(b"x", ["Body1", "Body"]) == ["Body1 (3)", "Body"]
+    assert fake_session.body_names() == ["B", "C", "Body1 (3)", "Body"]
+
+
+def test_import_step_refused_for_another_reason_restores_design(fake_session):
+    fake_session._client.call("hold", {"names": ["Body1"] + [f"Body1 ({n})" for n in range(2, sc.MAX_NAME_TRIES + 1)]})
+    with pytest.raises(sc.ImportRefused):
+        fake_session.import_step(b"x", ["Body1", "Body"])
+    assert fake_session.body_names() == ["B", "C"]
+
+
 def test_remove_bodies_and_body_names(fake_session):
     fake_session.remove_bodies(["B"])
     assert fake_session.body_names() == ["B", "C"]
@@ -127,5 +141,31 @@ def test_live_import_step(solidcraft_cli, tmp_path):
         assert sorted(session.body_names()) == ["Roof", "Wall"]
         volumes = {b["name"]: b["volume_mm3"] for b in session.measure()["bodies"]}
         assert volumes["Wall"] == pytest.approx(6000.0) and volumes["Roof"] == pytest.approx(125.0)
+    finally:
+        session.close()
+
+
+@pytest.mark.solidcraft
+def test_live_import_step_avoids_name_of_removed_body(solidcraft_cli, tmp_path):
+    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+    try:
+        session.batch([{"command": "solid.box", "params": {"length": 5, "width": 5, "height": 5, "body_name": "W"}}])
+        step = tmp_path / "w.step"
+        session._command("file.export_step", {"path": str(step)})
+        session.close()
+
+        session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+        session.batch([
+            {"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10, "body_name": "A"}},
+            {"command": "solid.box", "params": {"length": 4, "width": 4, "height": 4, "corner": [3, 3, 3],
+                                                "body_name": "X"}},
+            {"command": "solid.remove", "params": {"bodies": ["X"], "name": "RemoveX"}},
+        ])
+        assert "X" not in session.body_names()
+        # SolidCraft 0.60.1 accepts this simple case; it refuses the name in longer timelines (police item 153).
+        # Either way the import completes and the body keeps the name that import_step reports.
+        (name,) = session.import_step(step.read_bytes(), ["X"])
+        assert name in ("X", "X (2)")
+        assert sorted(session.body_names()) == ["A", name]
     finally:
         session.close()
