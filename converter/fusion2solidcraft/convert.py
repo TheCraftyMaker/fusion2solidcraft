@@ -29,7 +29,7 @@ from .report import (
 )
 from .session import StepFailed
 from .shape import TOLERANCE_MM, Undecided, deviation
-from .sketches import sketch_steps
+from .sketches import sketch_build
 from .units import point_mm
 
 SHAPE_CHECKPOINT = "shape"
@@ -63,6 +63,7 @@ class _State:
         self.params = params
         self.bodies = BodyMap()
         self.sketches: Dict[int, Optional[str]] = {}
+        self.sketch_refs: Dict[int, Tuple[int, Dict[str, str]]] = {}
         self.sketch_names: Set[str] = set()
         self.bundle_sketch_names = {i.name for i in bundle.timeline if type_key(i.type) == "Sketch"}
         self.has_components = bool(bundle.components()["occurrences"])
@@ -70,7 +71,7 @@ class _State:
 
     def context(self, index: int, feature: dict) -> FeatureContext:
         return FeatureContext(bundle=self.bundle, index=index, feature=feature, bodies=self.bodies, params=self.params,
-                              session=self.session, sketches=self.sketches, warnings=self.warnings)
+                              session=self.session, sketches=self.sketches, sketch_refs=self.sketch_refs, warnings=self.warnings)
 
 
 def _result_component(bundle, index: int) -> Optional[str]:
@@ -194,9 +195,12 @@ def _sketch(state: _State, item) -> List[Loss]:
     refused: List[Tuple[str, ...]] = []
     dropped_steps: List[dict] = []
 
+    curve_ids: Dict[str, str] = {}
     def build() -> Tuple[List[dict], List[Loss]]:
         sketch["name"] = name
-        built, built_losses = sketch_steps(item.index, sketch, state.params, bodies, refused)
+        built, built_losses, ids = sketch_build(item.index, sketch, state.params, bodies, refused)
+        curve_ids.clear()
+        curve_ids.update(ids)
         built = [s for s in built if s not in dropped_steps]
         return built + [{"command": "sketch.solve", "params": {"sketch": name}}], built_losses
 
@@ -244,6 +248,9 @@ def _sketch(state: _State, item) -> List[Loss]:
     losses = built + extra
     state.sketches[item.index] = name
     state.sketch_names.add(name)
+    feature_id = results[0].get("sketch") if results and isinstance(results[0], dict) else None
+    if isinstance(feature_id, int) and not isinstance(feature_id, bool):
+        state.sketch_refs[item.index] = (feature_id, dict(curve_ids))
     if name != fusion_name:
         state.warnings.append(f"timeline item {item.index} ({fusion_name}): the sketch is called {name} in SolidCraft, "
                               "because SolidCraft or an earlier sketch already uses its name")
@@ -273,6 +280,7 @@ def _free_sketch_name(state: _State, base: str) -> str:
 
 def _sketch_failed(state: _State, item, losses: List[Loss], name: str, why: str) -> List[Loss]:
     state.sketches[item.index] = None
+    state.sketch_refs.pop(item.index, None)
     losses.append(Loss(FEATURE_NOT_SUPPORTED, item.index, f"the sketch {name} could not be built: {why}",
                        "The features that use this sketch fall back."))
     return losses

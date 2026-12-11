@@ -199,6 +199,7 @@ class _Builder:
         self.losses: List[Loss] = []
         self.ids: Dict[str, str] = {}
         self.point_ids: Set[str] = set()
+        self.projected_ids: Set[str] = set()
         self.counters = {"l": 0, "c": 0, "a": 0, "e": 0, "s": 0}
         self.unsure: Set[str] = set()
         self.projected: Set[Tuple[str, Tuple[float, ...]]] = set()
@@ -304,6 +305,7 @@ class _Builder:
                 params["construction"] = True
             self.steps.append({"command": "sketch.project", "params": params})
             self._register(curve["id"], self._next_id(kind))
+            self.projected_ids.add(curve["id"])
             return
         sid = self._draw(curve, kind, construction)
         self._register(curve["id"], sid)
@@ -537,6 +539,23 @@ def _project_ref(source, body_name: Optional[BodyName] = None) -> Optional[dict]
     return ref
 
 
+def sketch_build(
+    index: int,
+    sketch: dict,
+    params: ParamMap,
+    body_name: Optional[BodyName] = None,
+    refused_offsets: Collection[Tuple[str, ...]] = (),
+) -> Tuple[List[Step], List[Loss], Dict[str, str]]:
+    """Steps that build one sketch, the losses of what they leave out, and the map from the Fusion id of each curve to the
+    curve id that SolidCraft gives it. The map leaves out a curve whose SolidCraft id is not known (an offset of a chain made
+    it) and every projected curve, whose numbering is not checked. The sketch always maps. `body_name` gives the SolidCraft
+    name of a Fusion body token, or None for a body that SolidCraft does not have. An offset whose parent curve ids are in
+    `refused_offsets` is not made: its curves are drawn as they are."""
+    builder = _Builder(index, sketch, params, body_name, refused_offsets)
+    builder.build()
+    return builder.steps, builder.losses, {k: v for k, v in builder.ids.items() if k in builder.curves and k not in builder.projected_ids}
+
+
 def sketch_steps(
     index: int,
     sketch: dict,
@@ -544,9 +563,6 @@ def sketch_steps(
     body_name: Optional[BodyName] = None,
     refused_offsets: Collection[Tuple[str, ...]] = (),
 ) -> Tuple[List[Step], List[Loss]]:
-    """Steps that build one sketch, and the losses of what they leave out. The sketch always maps. `body_name` gives the
-    SolidCraft name of a Fusion body token, or None for a body that SolidCraft does not have. An offset whose parent curve
-    ids are in `refused_offsets` is not made: its curves are drawn as they are."""
-    builder = _Builder(index, sketch, params, body_name, refused_offsets)
-    builder.build()
-    return builder.steps, builder.losses
+    """`sketch_build` without the curve map."""
+    steps, losses, _ = sketch_build(index, sketch, params, body_name, refused_offsets)
+    return steps, losses

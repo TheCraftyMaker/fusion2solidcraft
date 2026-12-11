@@ -4,7 +4,7 @@ import pytest
 
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.session import open_session
-from fusion2solidcraft.sketches import sketch_steps
+from fusion2solidcraft.sketches import sketch_build, sketch_steps
 
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 PMAP = ParamMap(
@@ -75,6 +75,24 @@ def test_sketch_curve_types():
     assert fit["params"]["points"] == [[0.0, 10.0], [5.0, 12.0], [10.0, 10.0]]
     assert fit["params"]["degree"] == 2 and fit["params"]["knots"] == [0, 0, 0, 1, 1, 1]
     assert ctrl["params"]["points"][3] == [30.0, 10.0]
+
+
+def test_sketch_steps_return_curve_map():
+    """Fusion curve ids map to the ids that SolidCraft gives: the converter names lines and arcs, SolidCraft numbers the
+    circles, ellipses and splines per kind in creation order."""
+    curves = [
+        curve("a", "SketchLine", {"start": [0, 0, 0], "end": [1.5, 0, 0]}),
+        curve("b", "SketchArc", {"center": [0, 0, 0], "start": [1, 0, 0], "end": [0, 1, 0], "normal": [0, 0, 1]}),
+        curve("c", "SketchCircle", {"center": [2, 3, 0], "radius": 0.25}),
+        curve("d", "SketchEllipse", {"center": [1, 1, 0], "major_axis": [1, 0, 0], "major_radius": 0.5, "minor_radius": 0.2}),
+        curve("e", "SketchFittedSpline", nurbs([[0, 1, 0], [0.5, 1.2, 0], [1, 1, 0]], 2)),
+        curve("f", "SketchCircle", {"center": [5, 3, 0], "radius": 0.25}),
+        curve("g", "SketchControlPointSpline", nurbs([[0, 2, 0], [1, 2.5, 0], [2, 2, 0], [3, 1, 0]], 3)),
+        curve("h", "Text", {}),
+    ]
+    steps, losses, ids = sketch_build(2, sketch(curves), PMAP)
+    assert ids == {"a": "f_a", "b": "f_b", "c": "c1", "d": "e1", "e": "s1", "f": "c2", "g": "s2"}
+    assert (steps, losses) == sketch_steps(2, sketch(curves), PMAP)
 
 
 def test_sketch_plane_comes_from_the_transform():
@@ -344,6 +362,21 @@ def test_multi_curve_offset_does_not_register_child_ids():
 def test_single_curve_offset_registers_child_id():
     steps, losses = sketch_steps(2, offset_sketch(), PMAP)
     assert losses == [] and steps[4]["params"] == {"line": "l1"}
+
+
+def test_curve_map_has_the_single_offset_child_and_not_the_loop_children():
+    _, _, ids = sketch_build(2, offset_sketch(), PMAP)
+    assert ids == {"p1": "f_p1", "o1": "l1", "l9": "f_l9"}
+    _, _, loop = sketch_build(2, loop_offset_sketch([]), PMAP)
+    assert loop == {"a": "f_a", "b": "f_b", "c": "f_c", "d": "f_d"}
+
+
+def test_curve_map_leaves_out_projected_curves():
+    source = {"kind": "edge", "point": [0.5, 0, 0], "body": None}
+    curves = [curve("p", "SketchLine", {"start": [0, 0, 0], "end": [1, 0, 0]}, reference=True, projected_from=source),
+              curve("q", "SketchLine", {"start": [0, 1, 0], "end": [1, 1, 0]})]
+    steps, _, ids = sketch_build(2, sketch(curves), PMAP)
+    assert "sketch.project" in commands(steps) and ids == {"q": "f_q"}
 
 
 def test_only_edge_sources_are_projected_once():
