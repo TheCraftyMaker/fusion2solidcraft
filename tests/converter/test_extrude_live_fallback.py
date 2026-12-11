@@ -15,10 +15,6 @@ from sclive import live_step
 from extrude_support import BOSS_BOX, PLATE_BOX, participant
 
 
-
-
-
-
 @pytest.mark.solidcraft
 def test_live_fallback_imports_fusion_bodies(make_bundle, solidcraft_cli, tmp_path):
     """An item with no mapping that changes the plate: the plate is removed and the STEP body takes its name."""

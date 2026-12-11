@@ -11,10 +11,6 @@ from sclive import live_step
 from extrude_support import BOSS_BOX, PARAMS, PLATE_BOX, participant, task8_bundle
 
 
-
-
-
-
 @pytest.mark.solidcraft
 def test_live_extrude_fixture(make_bundle, solidcraft_cli, tmp_path):
     """A new 5 mm plate (20 x 10 mm), then a 5 x 5 mm boss in its middle: a two-sided join, 3 mm up and 2 mm
