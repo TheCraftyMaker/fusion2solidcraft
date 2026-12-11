@@ -2,24 +2,19 @@ from pathlib import Path
 
 import pytest
 
-from fusion2solidcraft.bundle import _load_schema, load_bundle, validate
-from fusion2solidcraft.context import BodyMap, FeatureContext, NotMapped
+from fusion2solidcraft.bundle import load_bundle
+from fusion2solidcraft.context import NotMapped
 from fusion2solidcraft.convert import convert
 from fusion2solidcraft.mappers import MAPPERS
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import Report
 from fusion2solidcraft.launch import open_session
+from mapper_support import against, feature_context
 from scfakes import FakeSession
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bundles" / "components.fusion-bundle"
 TURNED = [-2.220446049250313e-16, -1.0000000000000002, 0.0, 0.0, 1.0000000000000002, -2.220446049250313e-16, 0.0, 40.0,
           0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
-
-
-def against(value, name):
-    """Errors of value against one definition of the feature schema."""
-    schema = _load_schema("feature")
-    return validate(value, {"$ref": "#/definitions/" + name, "definitions": schema["definitions"]})
 
 
 @pytest.fixture
@@ -28,8 +23,7 @@ def bundle():
 
 
 def context(bundle, index):
-    return FeatureContext(bundle=bundle, index=index, feature=bundle.feature(index), bodies=BodyMap(),
-                          params=ParamMap(bundle.parameters()), session=FakeSession())
+    return feature_context(bundle, index, bundle.parameters())
 
 
 def test_occurrence_records_match_their_schema_definition(bundle):

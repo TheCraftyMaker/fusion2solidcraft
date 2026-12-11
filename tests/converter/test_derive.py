@@ -1,25 +1,19 @@
 import pytest
 
-from fusion2solidcraft.bundle import _load_schema, load_bundle, validate
-from fusion2solidcraft.context import BodyMap, FeatureContext, NotMapped
+from fusion2solidcraft.bundle import load_bundle
+from fusion2solidcraft.context import NotMapped
 from fusion2solidcraft.convert import convert
 from fusion2solidcraft.mappers import MAPPERS
-from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import Report
 from fusion2solidcraft.launch import open_session
 from fusion_bundle_export.zipwriter import BundleWriter
+from mapper_support import against, feature_context
 from scfakes import FakeSession
 from scshapes import Box, box_mm
 from scbundles import FIELDS
 from sclive import live_step
 
 TRANSLATE = [1, 0, 0, 5.0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-
-
-def against(value, name):
-    """Errors of value against one definition of the feature schema."""
-    schema = _load_schema("feature")
-    return validate(value, {"$ref": "#/definitions/" + name, "definitions": schema["definitions"]})
 
 
 def derive_feature(transform=None, at_origin=False, bodies=None):
@@ -47,8 +41,7 @@ def derive_bundle(tmp_path, step=b"STEP-CHASSIS", feature=None, export=b"STEP-AL
 
 
 def context(bundle, session):
-    return FeatureContext(bundle=bundle, index=0, feature=bundle.feature(0), bodies=BodyMap(),
-                          params=ParamMap([]), session=session)
+    return feature_context(bundle, 0, session=session)
 
 
 def test_derive_record_matches_its_schema_definition(tmp_path):

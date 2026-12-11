@@ -1,12 +1,10 @@
 """Sketch records and parameters that the sketch mapper tests build."""
 
 from fusion2solidcraft.params import ParamMap
-from scbundles import IDENTITY
+from scbundles import IDENTITY, user_param
 
 
-PMAP = ParamMap(
-    [{"name": "wall", "kind": "user", "expression": "2 mm", "value": 0.2, "unit": "mm", "owner": None, "role": None}]
-)
+PMAP = ParamMap([user_param("wall", "2 mm", 0.2, "mm")])
 
 
 def curve(cid, ctype, geometry, **extra):

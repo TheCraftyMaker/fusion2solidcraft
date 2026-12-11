@@ -30,6 +30,19 @@ def rect_sketch(index, name="Sketch1", w=2.0, h=1.0):
             "curves": curves, "points": [], "constraints": [], "dimensions": []}
 
 
+def user_param(name, expression, value, unit):
+    """A user parameter record as the add-in writes it. The value is in Fusion API units: cm for lengths."""
+    return {"name": name, "kind": "user", "expression": expression, "value": value, "unit": unit, "owner": None,
+            "role": None}
+
+
+def model_param(name, expression, value, unit, made_by):
+    """A model parameter record. `made_by` is (timeline index of the feature that owns it, role)."""
+    owner, role = made_by
+    return {"name": name, "kind": "model", "expression": expression, "value": value, "unit": unit, "owner": owner,
+            "role": role}
+
+
 class Extent(NamedTuple):
     """The extent of an extrude: its type, and the distance of each side as (expression, value in cm)."""
 

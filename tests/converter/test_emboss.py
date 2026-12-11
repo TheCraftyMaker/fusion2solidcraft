@@ -3,30 +3,24 @@ from pathlib import Path
 
 import pytest
 
-from fusion2solidcraft.bundle import _load_schema, load_bundle, validate
-from fusion2solidcraft.context import BodyMap, FeatureContext, NotMapped
+from fusion2solidcraft.bundle import load_bundle
+from fusion2solidcraft.context import BodyMap, NotMapped
 from fusion2solidcraft.convert import convert
 from fusion2solidcraft.mappers import MAPPERS
-from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.picks import Unresolved
 from fusion2solidcraft.report import Report
 from fusion2solidcraft.launch import open_session
+from mapper_support import against, feature_context
 from scfakes import FakeSession
 from scshapes import Box, box_cm, box_mm, box_topology
-from scbundles import rect_sketch, timeline_item
+from scbundles import model_param, rect_sketch, timeline_item, user_param
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bundles" / "emboss.fusion-bundle"
 PARAMS = [
-    {"name": "relief", "kind": "user", "expression": "1 mm", "value": 0.1, "unit": "mm", "owner": None, "role": None},
-    {"name": "d1", "kind": "model", "expression": "relief", "value": 0.1, "unit": "mm", "owner": 1, "role": "Depth"},
+    user_param("relief", "1 mm", 0.1, "mm"),
+    model_param("d1", "relief", 0.1, "mm", (1, "Depth")),
 ]
 ZERO = {"expression": "0.00 mm", "value": 0.0}
-
-
-def against(value, name):
-    """Errors of value against one definition of the feature schema."""
-    schema = _load_schema("feature")
-    return validate(value, {"$ref": "#/definitions/" + name, "definitions": schema["definitions"]})
 
 
 def emboss_feature(depth=("relief", 0.1), face=None, profile=None, **extra):
@@ -52,8 +46,7 @@ def context(make_bundle, feature, result_volume_cm3, topology=None, volume_mm3=2
     session.profiles["Sketch1"] = [{"index": 0, "area_mm2": 28.0, "centroid_sketch": [10.0, 5.0]}]
     bodies = BodyMap()
     bodies.bind("t1", "Plate")
-    return FeatureContext(bundle=bundle, index=1, feature=bundle.feature(1), bodies=bodies,
-                          params=ParamMap(PARAMS), session=session, sketches={0: "Sketch1"})
+    return feature_context(bundle, 1, PARAMS, bodies=bodies, session=session, sketches={0: "Sketch1"})
 
 
 def mapped(ctx):

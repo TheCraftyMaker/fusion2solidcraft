@@ -2,27 +2,19 @@ from pathlib import Path
 
 import pytest
 
-from fusion2solidcraft.bundle import _load_schema, load_bundle, validate
-from fusion2solidcraft.context import BodyMap, FeatureContext, NotMapped
+from fusion2solidcraft.bundle import load_bundle
+from fusion2solidcraft.context import NotMapped
 from fusion2solidcraft.convert import convert
 from fusion2solidcraft.mappers import MAPPERS
-from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import Report
 from fusion2solidcraft.launch import open_session
-from scfakes import FakeSession
+from mapper_support import against, feature_context
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bundles" / "construction_plane.fusion-bundle"
 
 
 def context(bundle, index=0):
-    return FeatureContext(bundle=bundle, index=index, feature=bundle.feature(index), bodies=BodyMap(),
-                          params=ParamMap(bundle.parameters()), session=FakeSession())
-
-
-def against(value, name):
-    """Errors of value against one definition of the feature schema."""
-    schema = _load_schema("feature")
-    return validate(value, {"$ref": "#/definitions/" + name, "definitions": schema["definitions"]})
+    return feature_context(bundle, index, bundle.parameters())
 
 
 @pytest.fixture

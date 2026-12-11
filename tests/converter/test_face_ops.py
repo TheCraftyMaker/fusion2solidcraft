@@ -14,7 +14,7 @@ from fusion2solidcraft.report import Report
 from fusion2solidcraft.launch import open_session
 from scfakes import FakeSession
 from scshapes import Box, box_topology
-from scbundles import timeline_item
+from scbundles import model_param, timeline_item, user_param
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "bundles"
 TYPES = ("OffsetFaces", "DeleteFace", "Fillet", "Shell")
@@ -65,12 +65,11 @@ def shell_feature(inside=expr("wall", 0.2), outside=None, picks=(TOP,), **props)
     return feature("Shell", base, [dict(p, role="inputs") for p in picks])
 
 
-def model_param(role, expression, unit="mm", owner=INDEX):
-    return {"name": "d9", "kind": "model", "expression": expression, "value": 0.2, "unit": unit, "owner": owner,
-            "role": role}
+def distance_param(role, expression, unit="mm", owner=INDEX):
+    return model_param("d9", expression, 0.2, unit, (owner, role))
 
 
-USER = [{"name": "wall", "kind": "user", "expression": "2 mm", "value": 0.2, "unit": "mm", "owner": None, "role": None}]
+USER = [user_param("wall", "2 mm", 0.2, "mm")]
 
 
 def context(make_bundle, record, params=(), topology=None):
@@ -156,7 +155,7 @@ def test_schema_requires_the_keys_the_add_in_always_writes(type_, key):
 # --- Offset Faces -------------------------------------------------------------------------------------------------
 
 def test_offset_faces_maps_to_solid_offset_face(make_bundle):
-    ctx = context(make_bundle, offset_feature(), [model_param("distance", "press")])
+    ctx = context(make_bundle, offset_feature(), [distance_param("distance", "press")])
     (p,) = steps_of(ctx, "OffsetFaces", ["solid.offset_face"])
     assert p == {"name": "OffsetFaces1", "body": "Body1", "faces": [[10.0, 5.0, 10.0]], "distance": "press"}
 
@@ -217,7 +216,7 @@ def test_delete_face_with_unreadable_picks_is_not_mapped(make_bundle):
 # --- Fillet -------------------------------------------------------------------------------------------------------
 
 def test_fillet_one_constant_radius_set(make_bundle):
-    ctx = context(make_bundle, fillet_feature(), [model_param("Radius", "fillet_r")] + USER)
+    ctx = context(make_bundle, fillet_feature(), [distance_param("Radius", "fillet_r")] + USER)
     (p,) = steps_of(ctx, "Fillet", ["solid.fillet"])
     assert p == {"name": "Fillet1", "body": "Body1", "edges": [[0.0, 10.0, 5.0], [20.0, 10.0, 5.0], [20.0, 0.0, 5.0],
                                                                 [0.0, 0.0, 5.0]],
@@ -228,7 +227,7 @@ def test_fillet_radius_expression(make_bundle):
     """The radius is the expression of the feature's Radius parameter, with the user parameters it names."""
     ctx = context(make_bundle, fillet_feature([{"type": "ConstantRadiusFilletEdgeSet",
                                                 "radius": expr("wall * 2", 0.4)}]),
-                  [model_param("Radius", "wall * 2")] + USER)
+                  [distance_param("Radius", "wall * 2")] + USER)
     (p,) = steps_of(ctx, "Fillet", ["solid.fillet"])
     assert p["radius"] == "wall * 2"
 
@@ -243,7 +242,7 @@ def test_fillet_edge_sets_become_one_step_each(make_bundle):
     sets = [{"type": "ConstantRadiusFilletEdgeSet", "radius": expr("1 mm", 0.1)},
             {"type": "ConstantRadiusFilletEdgeSet", "radius": expr("2 mm", 0.2)}]
     picks = [edge(CORNERS[0], role="edges.0"), edge(CORNERS[1], role="edges.0"), edge(CORNERS[2], role="edges.1")]
-    ctx = context(make_bundle, fillet_feature(sets, picks), [model_param("Radius", "1 mm")])
+    ctx = context(make_bundle, fillet_feature(sets, picks), [distance_param("Radius", "1 mm")])
     first, second = steps_of(ctx, "Fillet", ["solid.fillet", "solid.fillet"])
     assert (first["radius"], len(first["edges"]), first["name"]) == ("1 mm", 2, "Fillet1")
     assert (second["radius"], len(second["edges"]), second["name"]) == ("2 mm", 1, "Fillet1 (2)")
@@ -284,7 +283,7 @@ def test_fillet_edges_on_two_bodies_are_not_mapped(make_bundle):
 # --- Shell --------------------------------------------------------------------------------------------------------
 
 def test_shell_opens_the_picked_faces(make_bundle):
-    ctx = context(make_bundle, shell_feature(), [model_param("innerThickness", "wall")] + USER)
+    ctx = context(make_bundle, shell_feature(), [distance_param("innerThickness", "wall")] + USER)
     (p,) = steps_of(ctx, "Shell", ["solid.shell"])
     assert p == {"name": "Shell1", "body": "Body1", "faces": [[10.0, 5.0, 10.0]], "thickness": "wall",
                  "direction": "inside", "tangent_chain": False}
