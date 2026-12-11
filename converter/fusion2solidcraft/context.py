@@ -144,6 +144,10 @@ class FeatureContext:
             return None
         return ref[0], ref[1][curve_id]
 
+    def body_picks(self, role: str) -> List[dict]:
+        """The body picks of the feature that have this role."""
+        return [p for p in self.feature.get("picks", []) if p.get("kind") == "body" and p.get("role") == role]
+
     def result_bodies(self) -> List[dict]:
         """The bodies of results/<index>.json, or an empty list when the feature has no result."""
         result = self.bundle.result(self.index) if self.bundle is not None else None
