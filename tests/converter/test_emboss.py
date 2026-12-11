@@ -39,7 +39,7 @@ def emboss_feature(depth=("relief", 0.1), face=None, profile=None, **extra):
     return {"index": 1, "name": "Emboss1", "type": "Emboss", "properties": props, "picks": [face, profile]}
 
 
-def context(make_bundle, feature, result_volume_cm3, body="Plate", topology=None, volume_mm3=2000.0):
+def context(make_bundle, feature, result_volume_cm3, topology=None, volume_mm3=2000.0):
     result = [box_cm("t1", "Plate", 0, 0, 0, 20, 10, 10)]
     result[0]["volume_cm3"] = result_volume_cm3
     path = make_bundle([timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Emboss1", "Emboss")],

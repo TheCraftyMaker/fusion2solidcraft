@@ -441,21 +441,36 @@ class _Builder:
         distance = self._dimension_value(off.distance)
         if distance is None:
             return "the distance has no value"
-        parent, child = self.curves.get(off.parents[0]), self.curves.get(off.children[0])
-        if len(off.parents) == 1 and parent and child and not _same_extent(parent, child):
+        if self._trimmed(off):
             return "Fusion trimmed the offset curve"
+        params = self._offset_params(off, parents, distance, kinds[0])
+        key = offset_key(params)
+        if key in self.refused_offsets:
+            return self._refusal(key)
+        self.steps.append({"command": "sketch.offset", "params": params})
+        self.offset_counts[key] = len(off.children)
+        self._register_offset(off, kinds)
+        return None
+
+    def _trimmed(self, off: _Offset) -> bool:
+        """True when the single offset curve does not span its parent, because Fusion trimmed it."""
+        parent, child = self.curves.get(off.parents[0]), self.curves.get(off.children[0])
+        return len(off.parents) == 1 and bool(parent) and bool(child) and not _same_extent(parent, child)
+
+    def _offset_params(self, off: _Offset, parents: List[str], distance, first_kind: str) -> Dict[str, object]:
         first = self.curves[off.children[0]]
-        params: Dict[str, object] = {"curves": parents, "distance": distance, "side": _sample(first, kinds[0])}
+        params: Dict[str, object] = {"curves": parents, "distance": distance, "side": _sample(first, first_kind)}
         if len(off.parents) == 1 or not _closed_loop([self.curves[p] for p in off.parents if p in self.curves]):
             # Without this SolidCraft offsets the whole chain that the curves touch, and Fusion offsets only these.
             params["chain"] = False
-        key = offset_key(params)
-        if key in self.refused_offsets:
-            if isinstance(self.refused_offsets, Mapping):
-                return self.refused_offsets[key]
-            return "SolidCraft refused the offset"
-        self.steps.append({"command": "sketch.offset", "params": params})
-        self.offset_counts[key] = len(off.children)
+        return params
+
+    def _refusal(self, key: OffsetKey) -> str:
+        if isinstance(self.refused_offsets, Mapping):
+            return self.refused_offsets[key]
+        return "SolidCraft refused the offset"
+
+    def _register_offset(self, off: _Offset, kinds: List[str]) -> None:
         if len(off.parents) == 1 and len(off.children) == 1:
             self._register(off.children[0], self._next_id(kinds[0]))
         else:
@@ -463,7 +478,6 @@ class _Builder:
             # and so does every later id of the kinds that the offset may have made.
             self.unsure |= {"l", "a"} | set(kinds)
         self.used_dimensions.add(off.distance_index)
-        return None
 
     def _ref(self, entity: str) -> Optional[Tuple[str, bool]]:
         """The SolidCraft reference of a bundle entity, and whether it names a point."""
@@ -507,27 +521,11 @@ class _Builder:
     def _constraint_step(self, norm: str, refs: List[Tuple[str, bool]], names: List[str]) -> Optional[Step]:
         n = len(names)
         if norm in ("horizontal", "vertical"):
-            if n == 1 and not refs[0][1]:
-                return _cmd("sketch.constraint." + norm, {"line": names[0]})
-            if n == 2 and all(r[1] for r in refs):
-                return _cmd("sketch.constraint." + norm, {"points": names})
-            return None
-        pair = {
-            "coincident": "coincident",
-            "perpendicular": "perpendicular",
-            "parallel": "parallel",
-            "tangent": "tangent",
-            "smooth": "tangent",
-            "concentric": "concentric",
-            "collinear": "collinear",
-            "midpoint": "midpoint",
-        }
-        if norm in pair and n == 2:
-            return _cmd("sketch.constraint." + pair[norm], {"a": names[0], "b": names[1]})
-        if norm == "equal" and n >= 2:
-            if n == 2:
-                return _cmd("sketch.constraint.equal", {"a": names[0], "b": names[1]})
-            return _cmd("sketch.constraint.equal", {"curves": names})
+            return _axis_constraint(norm, refs, names)
+        if norm in _PAIR_CONSTRAINTS:
+            return _pair_constraint(norm, names)
+        if norm == "equal":
+            return _equal_constraint(names)
         if norm == "symmetry" and n == 3:
             return _cmd("sketch.constraint.symmetry", {"a": names[0], "b": names[1], "line": names[2]})
         if norm == "fix" and n >= 1:
@@ -602,6 +600,41 @@ class _Builder:
 
 def _cmd(command: str, params: dict) -> Step:
     return {"command": command, "params": params}
+
+
+_PAIR_CONSTRAINTS = {
+    "coincident": "coincident",
+    "perpendicular": "perpendicular",
+    "parallel": "parallel",
+    "tangent": "tangent",
+    "smooth": "tangent",
+    "concentric": "concentric",
+    "collinear": "collinear",
+    "midpoint": "midpoint",
+}
+
+
+def _axis_constraint(norm: str, refs: List[Tuple[str, bool]], names: List[str]) -> Optional[Step]:
+    """A horizontal or vertical constraint on one line or on two points."""
+    if len(names) == 1 and not refs[0][1]:
+        return _cmd("sketch.constraint." + norm, {"line": names[0]})
+    if len(names) == 2 and all(r[1] for r in refs):
+        return _cmd("sketch.constraint." + norm, {"points": names})
+    return None
+
+
+def _pair_constraint(norm: str, names: List[str]) -> Optional[Step]:
+    if len(names) != 2:
+        return None
+    return _cmd("sketch.constraint." + _PAIR_CONSTRAINTS[norm], {"a": names[0], "b": names[1]})
+
+
+def _equal_constraint(names: List[str]) -> Optional[Step]:
+    if len(names) < 2:
+        return None
+    if len(names) == 2:
+        return _cmd("sketch.constraint.equal", {"a": names[0], "b": names[1]})
+    return _cmd("sketch.constraint.equal", {"curves": names})
 
 
 def _project_ref(source, body_name: Optional[BodyName] = None) -> Optional[dict]:

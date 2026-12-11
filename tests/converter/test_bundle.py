@@ -48,7 +48,7 @@ def good_members(items=None):
     }
 
 
-def write_bundle(path, members, complete=True, items=None):
+def write_bundle(path, members, complete=True):
     writer = BundleWriter(str(path))
     for name, content in members.items():
         if isinstance(content, bytes):

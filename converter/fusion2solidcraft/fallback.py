@@ -72,7 +72,28 @@ def apply_fallback(ctx, checkpoint: str, loss: Loss) -> None:
     ctx.session.restore(checkpoint)
     ctx.bodies.restore(checkpoint)
     result_bodies = ctx.result_bodies()
+    found = _remove_consumed(ctx, result_bodies, loss)
+    if result_bodies:
+        _import_results(ctx, result_bodies, found)
+    elif _is_derive(ctx):
+        reason = _derive_fallback(ctx)
+        if reason:
+            _note_fallback(ctx, f"the fallback imported nothing: {reason}")
 
+
+def _is_derive(ctx) -> bool:
+    return type_key(ctx.feature.get("type", "")) == "Derive"
+
+
+def _note_fallback(ctx, reason: str) -> None:
+    """Add `reason` to the fallback loss, which is the last loss, and to the warnings."""
+    ctx.losses[-1] = replace(ctx.losses[-1], message=f"{ctx.losses[-1].message}; {reason}")
+    ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature.get('name')}): {reason}")
+
+
+def _remove_consumed(ctx, result_bodies: List[dict], loss: Loss) -> List[Tuple[str, str]]:
+    """Remove the bodies that the feature changed or used up, and record the loss. Returns the token and SolidCraft
+    name of each removed body."""
     consumed, gone = _consumed_tokens(ctx, result_bodies)
     found = [(t, ctx.bodies.sc_name(t)) for t in consumed if ctx.bodies.has(t)]
     for token, _ in found:
@@ -83,23 +104,18 @@ def apply_fallback(ctx, checkpoint: str, loss: Loss) -> None:
     if noted:
         loss = replace(loss, message=f"{loss.message}; removed because Fusion no longer has them after this item: "
                                      + ", ".join(noted))
-    if type_key(ctx.feature.get("type", "")) == "Derive":
+    if _is_derive(ctx):
         # The mapper may have recorded the base-body loss before its move failed. The fallback imports again, so it
         # records the loss again when that works.
         ctx.losses[:] = [l for l in ctx.losses if l.code != DERIVE_BASE_BODY]
     ctx.losses.append(loss)
     if found:
         ctx.session.remove_bodies([n for _, n in found])
+    return found
 
-    if not result_bodies:
-        if type_key(ctx.feature.get("type", "")) == "Derive":
-            reason = _derive_fallback(ctx)
-            if reason:
-                ctx.losses[-1] = replace(ctx.losses[-1], message=f"{ctx.losses[-1].message}; "
-                                                                 f"the fallback imported nothing: {reason}")
-                ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature.get('name')}): "
-                                    f"the fallback imported nothing: {reason}")
-        return
+
+def _import_results(ctx, result_bodies: List[dict], found: List[Tuple[str, str]]) -> None:
+    """Import results/<index>.step with the Fusion names and bind the Fusion tokens to the imported bodies."""
     data = ctx.bundle.result_step(ctx.index)
     if data is None:
         raise FallbackError(f"the bundle has no results/{ctx.index}.step to import Fusion's bodies from")
@@ -116,8 +132,7 @@ def apply_fallback(ctx, checkpoint: str, loss: Loss) -> None:
         if found:
             reason += "; the bodies that the feature changed or used up were removed: " + ", ".join(
                 f"{n} (token {t})" for t, n in found)
-        ctx.losses[-1] = replace(ctx.losses[-1], message=f"{ctx.losses[-1].message}; {reason}")
-        ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature.get('name')}): {reason}")
+        _note_fallback(ctx, reason)
         return
     except ValueError as err:
         raise FallbackError(f"Fusion's bodies could not be imported: {err}") from err
