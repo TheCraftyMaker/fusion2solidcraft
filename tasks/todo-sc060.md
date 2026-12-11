@@ -54,11 +54,13 @@ merges it into `feature/sc060`.
 
 | Task | Model | Depends on | Status |
 | --- | --- | --- | --- |
-| 1. Shape compare with `inspect.compare` | sonnet | none | Not Started |
-| 2. Elliptical arcs | sonnet | none | Not Started |
-| 3. Sketch mapping bugs | sonnet | Task 2 (same file `sketches.py`) | Blocked |
-| 4. Split Body by a sketch curve | sonnet | Task 1 (`convert.py`), Task 3 (`sketches.py`) | Blocked |
-| 5. Acceptance on 0.60.1 and docs | sonnet | Tasks 1 to 4 | Blocked |
+| 1. Shape compare with `inspect.compare` | sonnet | none | Completed |
+| 2. Elliptical arcs | sonnet | none | Completed |
+| 3. Sketch mapping bugs | sonnet | Task 2 (same file `sketches.py`) | Completed |
+| 3b. Fallback import names | sonnet | Task 3 (it stopped the police run at item 153) | Completed |
+| 4. Split Body by a sketch curve | sonnet | Task 1 (`convert.py`), Task 3 (`sketches.py`) | Completed |
+| 5. Acceptance on 0.60.1 and docs | sonnet | Tasks 1 to 4 | Completed |
+| Final review fix wave | sonnet | Tasks 1 to 5 | Completed |
 
 Tasks 1 and 2 run in parallel: their files do not overlap.
 
