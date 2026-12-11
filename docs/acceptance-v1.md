@@ -56,7 +56,7 @@ below passed):
 
 - Command: `python -m fusion2solidcraft convert police-body.fusion-bundle police-body.sc --report police-body.report.json`,
   run from the repository with `PYTHONPATH=converter`.
-- Exit code 0. Time 252 s, with no other SolidCraft conversion running. The `.sc` file is 33,684,730 bytes.
+- Exit code 0. Time 245 s, with no other SolidCraft conversion running. The `.sc` file is 33,684,730 bytes.
 - The final compare paired 43 bodies of SolidCraft with `export.step`. The hidden body `Chassis` has no partner.
 - The peak memory of the converter and of SolidCraft was not measured.
 - The converter exits with 0 when the final compare is not ok. The report and the console give the result.
@@ -67,16 +67,16 @@ The report has 236 items. Each item has one status:
 
 | Status | Items |
 | --- | --- |
-| converted | 99 |
-| fallback | 89 |
+| converted | 103 |
+| fallback | 85 |
 | sketch | 48 |
 
 Each loss has a code. No fallback item is without a loss. The loss counts by code:
 
 | Code | Count |
 | --- | --- |
-| `fusion/sketch.constraint-dropped` | 79 |
-| `fusion/selection.unresolved` | 43 |
+| `fusion/sketch.constraint-dropped` | 71 |
+| `fusion/selection.unresolved` | 39 |
 | `fusion/feature.not-supported` | 42 |
 | `fusion/feature.geometry-differs` | 5 |
 
@@ -114,20 +114,20 @@ So the rebuild has no error, but the two parameters do not drive the geometry, a
 
 | Tool | Converted items | Solid items | Efficiency |
 | --- | --- | --- | --- |
-| fusion2solidcraft v1 | 99 | 188 (99 converted and 89 fallback) | 52.7% |
+| fusion2solidcraft v1 | 103 | 188 (103 converted and 85 fallback) | 54.8% |
 | Dutchman 0.5.1 | 2 | 188 | 1.1% |
 
-Counted over all 236 items, including the 48 sketches, the efficiency of v1 is 99 of 236, which is 41.9%.
+Counted over all 236 items, including the 48 sketches, the efficiency of v1 is 103 of 236, which is 43.6%.
 
 ## Fallbacks by reason
 
-The 89 fallback items, grouped by the first loss of each item:
+The 85 fallback items, grouped by the first loss of each item:
 
 | Reason | Items |
 | --- | --- |
 | SolidCraft refused the step (kernel error such as offset, fillet, boolean or shell, or an input error) | 36 |
 | A face or edge pick did not resolve (the area, length or surface type differs from the Fusion pick) | 30 |
-| No region of the sketch has the area of the Fusion profile | 12 |
+| No region of the sketch has the area of the Fusion profile | 8 |
 | The feature failed its check (a body has no partner, or the body count differs) | 5 |
 | The extrude records no profile | 2 |
 | The derive source could not be imported as the recorded bodies, item 0 | 1 |
@@ -143,6 +143,6 @@ The report gives the full message and the timeline index of each item.
 ## Files
 
 The bundle is in `C:\source\personal\fusion2solidcraft-acceptance\rerun2\`. The `.sc` file, the report and the time-stamped
-log are in `C:\source\personal\fusion2solidcraft-acceptance\rerun8-sc060\`.
+log are in `C:\source\personal\fusion2solidcraft-acceptance\rerun9-fixwave\`.
 The parameter-change test used the `.sc` file of the earlier conversion in
 `C:\source\personal\fusion2solidcraft-acceptance\rerun4\`.

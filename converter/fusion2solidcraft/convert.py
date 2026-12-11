@@ -192,13 +192,15 @@ def _sketch(state: _State, item) -> List[Loss]:
     def bodies(token: str) -> Optional[str]:
         return state.bodies.sc_name(token) if state.bodies.has(token) else None
 
-    refused: List[Tuple[str, ...]] = []
+    refused: Dict[Tuple[str, ...], str] = {}  # the parent curve ids of each offset that is drawn as recorded, and why
+    counts: Dict[Tuple[str, ...], int] = {}  # the number of curves that Fusion recorded for each offset step
     dropped_steps: List[dict] = []
 
     curve_ids: Dict[str, str] = {}
     def build() -> Tuple[List[dict], List[Loss]]:
         sketch["name"] = name
-        built, built_losses, ids = sketch_build(item.index, sketch, state.params, bodies, refused)
+        counts.clear()
+        built, built_losses, ids = sketch_build(item.index, sketch, state.params, bodies, refused, counts)
         curve_ids.clear()
         curve_ids.update(ids)
         built = [s for s in built if s not in dropped_steps]
@@ -212,8 +214,13 @@ def _sketch(state: _State, item) -> List[Loss]:
     dropped, renames = False, 0
     while True:
         try:
-            results = state.session.batch(steps)
-            break
+            results, wrong = _batch_checked(state.session, steps, counts)
+            if wrong is None:
+                break
+            key, made = wrong
+            refused[key] = f"SolidCraft made {made} curves where Fusion recorded {counts[key]}"
+            steps, built = build()
+            continue
         except StepFailed as err:
             step = steps[err.step] if 0 <= err.step < len(steps) else None
             command = step["command"] if step else "?"
@@ -226,11 +233,8 @@ def _sketch(state: _State, item) -> List[Loss]:
                 continue
             if command == "sketch.offset" and tuple(step["params"]["curves"]) not in refused:
                 # SolidCraft cannot make this offset (its curves would cross): draw the curves as Fusion has them.
-                refused.append(tuple(step["params"]["curves"]))
+                refused[tuple(step["params"]["curves"])] = f"SolidCraft refused sketch.offset: {err.message}"
                 steps, built = build()
-                extra.append(Loss(SKETCH_CONSTRAINT_DROPPED, item.index,
-                                   f"SolidCraft refused sketch.offset {step['params']}: {err.message}",
-                                   "Add the offset in SolidCraft if the sketch must stay constrained."))
                 continue
             if not dropped and (command.startswith("sketch.constraint.") or command == "sketch.dimension"):
                 dropped = True
@@ -264,6 +268,43 @@ def _sketch(state: _State, item) -> List[Loss]:
 
 
 MAX_SKETCH_RENAMES = 50
+SKETCH_GUARD = "sketch-offset-guard"
+
+
+def _made_curves(reply) -> Optional[int]:
+    """The number of curves that a sketch.offset reply says it made, or None when the reply does not say."""
+    if not isinstance(reply, dict):
+        return None
+    created = reply.get("created")
+    curves = created.get("curves") if isinstance(created, dict) else reply.get("curves")
+    if curves is None and isinstance(reply.get("sides"), list):
+        curves = [c for side in reply["sides"] if isinstance(side, dict) for c in side.get("curves") or []]
+    return len(curves) if isinstance(curves, list) else None
+
+
+def _batch_checked(session, steps: List[dict], counts: Dict[Tuple[str, ...], int]):
+    """Run the sketch steps. When an offset made another number of curves than Fusion recorded for it, SolidCraft has
+    offset more or fewer curves than Fusion did, so the sketch is taken back and the parent ids of that offset are
+    returned with the number made. The result is (results, None) otherwise. A sketch without an offset needs no checkpoint."""
+    if not any(step["command"] == "sketch.offset" for step in steps):
+        return session.batch(steps), None
+    session.checkpoint(SKETCH_GUARD)
+    try:
+        results = session.batch(steps)
+    except (McpServerExited, McpTimeout):
+        raise
+    except Exception:
+        session.forget(SKETCH_GUARD)
+        raise
+    for step, reply in zip(steps, results):
+        if step["command"] != "sketch.offset":
+            continue
+        key, made = tuple(step["params"]["curves"]), _made_curves(reply)
+        if made is not None and key in counts and made != counts[key]:
+            session.restore(SKETCH_GUARD)
+            return results, (key, made)
+    session.forget(SKETCH_GUARD)
+    return results, None
 
 
 def _free_sketch_name(state: _State, base: str) -> str:

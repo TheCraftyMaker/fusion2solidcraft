@@ -108,10 +108,14 @@ def apply_fallback(ctx, checkpoint: str, loss: Loss) -> None:
         # results/<index>.step holds the bodies in the frame of their component, so they go into that component.
         final = ctx.session.import_step(data, names, sc_component(ctx.session, result_bodies[0].get("component")))
     except ImportRefused as err:
-        # The design is as it was before the import, so the run goes on without Fusion's bodies of this item.
+        # The import changed nothing, but the bodies that this feature changed or used up are already removed, so the run
+        # goes on without them and without Fusion's bodies of this item.
         for b in result_bodies:
             ctx.bodies.drop(b["token"])
         reason = f"the fallback imported nothing: SolidCraft refused the import: {err}"
+        if found:
+            reason += "; the bodies that the feature changed or used up were removed: " + ", ".join(
+                f"{n} (token {t})" for t, n in found)
         ctx.losses[-1] = replace(ctx.losses[-1], message=f"{ctx.losses[-1].message}; {reason}")
         ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature.get('name')}): {reason}")
         return
