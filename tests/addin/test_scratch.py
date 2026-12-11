@@ -4,6 +4,7 @@ import types
 import pytest
 
 import fusion as fx
+import fusion_rollback as fr
 
 
 class FakeDoc:
@@ -79,7 +80,7 @@ def test_a_failing_close_does_not_hide_the_export_error(adsk_fakes, monkeypatch)
     from fusion_bundle_export import export_results
     app, origin, scratch = adsk_fakes
     scratch.fail_close = True
-    design = fx.open_design([("Extrude1", fx.Obj("ExtrudeFeature", bodies=fx.Coll([fx.body()])))])
+    design = fr.open_design([("Extrude1", fx.Obj("ExtrudeFeature", bodies=fx.Coll([fx.body()])))])
     monkeypatch.setattr(fx.FakeExportManager, "execute", lambda self, o: (_ for _ in ()).throw(ValueError("export")))
     monkeypatch.setattr(FakeDesign, "__init__", lambda self: (setattr(self, "rootComponent", types.SimpleNamespace(
         bRepBodies=types.SimpleNamespace(add=lambda c: types.SimpleNamespace(deleteMe=lambda: None)))),

@@ -2,24 +2,17 @@ from pathlib import Path
 
 import pytest
 
-from fusion2solidcraft.bundle import _load_schema, load_bundle, validate
-from fusion2solidcraft.context import BodyMap, FeatureContext, NotMapped
-from fusion2solidcraft.convert import convert
+from fusion2solidcraft.bundle import load_bundle
+from fusion2solidcraft.context import NotMapped
 from fusion2solidcraft.mappers import MAPPERS
 from fusion2solidcraft.params import ParamMap
-from fusion2solidcraft.report import Report
-from fusion2solidcraft.session import open_session
+from mapper_support import against, feature_context
+from sclive import converted_live
 from scfakes import FakeSession
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bundles" / "components.fusion-bundle"
 TURNED = [-2.220446049250313e-16, -1.0000000000000002, 0.0, 0.0, 1.0000000000000002, -2.220446049250313e-16, 0.0, 40.0,
           0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
-
-
-def against(value, name):
-    """Errors of value against one definition of the feature schema."""
-    schema = _load_schema("feature")
-    return validate(value, {"$ref": "#/definitions/" + name, "definitions": schema["definitions"]})
 
 
 @pytest.fixture
@@ -28,8 +21,7 @@ def bundle():
 
 
 def context(bundle, index):
-    return FeatureContext(bundle=bundle, index=index, feature=bundle.feature(index), bodies=BodyMap(),
-                          params=ParamMap(bundle.parameters()), session=FakeSession())
+    return feature_context(bundle, index, bundle.parameters())
 
 
 def test_occurrence_records_match_their_schema_definition(bundle):
@@ -144,10 +136,7 @@ def test_live_components_fixture(solidcraft_cli):
     check, and the second Occurrence moves Support:1 to x = 30 mm and places the turned copy. The bodies are where the
     placements of export.step put them (x 30 to 50, and x -10 to 0 with y 40 to 60), and the final compare with
     export.step passes: it imports into the root component, so the placements are not applied twice."""
-    session = open_session(cli=solidcraft_cli)
-    try:
-        report = Report()
-        convert(load_bundle(str(FIXTURE)), session, report, lambda *a: None)
+    with converted_live(solidcraft_cli, str(FIXTURE)) as (session, report):
         statuses = {i["index"]: i["status"] for i in report.items}
         assert statuses[0] == "converted" and statuses[3] == "converted", report.items
         assert statuses[2] == "converted" and report.items[0]["losses"] == []
@@ -156,5 +145,3 @@ def test_live_components_fixture(solidcraft_cli):
         assert boxes["Body1"]["min"][:2] == pytest.approx([30.0, 0.0]) and boxes["Body1"]["max"][:2] == pytest.approx([50.0, 10.0])
         turned = boxes["Body1 (Support:2)"]
         assert turned["min"][:2] == pytest.approx([-10.0, 40.0], abs=1e-6) and turned["max"][:2] == pytest.approx([0.0, 60.0], abs=1e-6)
-    finally:
-        session.close()

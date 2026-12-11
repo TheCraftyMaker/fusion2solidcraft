@@ -7,7 +7,9 @@ from fusion2solidcraft.bundle import load_bundle
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.picks import Unresolved, resolve_body, resolve_edge, resolve_face
 from fusion2solidcraft.report import FEATURE_NOT_SUPPORTED, SELECTION_UNRESOLVED, Report
-from scfakes import FakeSession, box_cm, box_mm, box_topology, timeline_item
+from scfakes import FakeSession
+from scshapes import Box, box_cm, box_mm, box_topology
+from scbundles import timeline_item
 
 
 def ctx_with(session, bodies=None, index=3):
@@ -16,7 +18,7 @@ def ctx_with(session, bodies=None, index=3):
 
 
 def boxed_context():
-    session = FakeSession({"Body1": box_mm(0, 0, 0, 20, 10, 5)}, {"Body1": box_topology("Body1", 0, 0, 0, 20, 10, 5)})
+    session = FakeSession({"Body1": box_mm(Box(0, 0, 0, 20, 10, 5))}, {"Body1": box_topology("Body1", Box(0, 0, 0, 20, 10, 5))})
     bodies = BodyMap()
     bodies.bind("t1", "Body1")
     return ctx_with(session, bodies)
@@ -116,8 +118,8 @@ def test_body_pick_by_token_then_by_component_and_name():
 def test_face_pick_type_mismatch(make_bundle, monkeypatch):
     """A pick that says plane where SolidCraft has a cylinder: selection.unresolved, then the fallback."""
     timeline = [timeline_item(0, "Base1", "Mystery"), timeline_item(1, "Pull1", "OffsetFaces")]
-    first = box_cm("t1", "Body1", 0, 0, 0, 20, 10, 5)
-    after = box_cm("t1", "Body1", 0, 0, 0, 20, 10, 6)
+    first = box_cm("t1", "Body1", Box(0, 0, 0, 20, 10, 5))
+    after = box_cm("t1", "Body1", Box(0, 0, 0, 20, 10, 6))
     path = make_bundle(
         timeline,
         features={0: {"index": 0, "name": "Base1", "type": "Mystery", "properties": {}, "picks": []},
@@ -128,9 +130,9 @@ def test_face_pick_type_mismatch(make_bundle, monkeypatch):
         steps={0: b"STEP-0", 1: b"STEP-1"},
     )
     session = FakeSession()
-    session.step_bodies = {b"STEP-0": [box_mm(0, 0, 0, 20, 10, 5)], b"STEP-1": [box_mm(0, 0, 0, 20, 10, 6)],
-                           b"STEP-ALL": [box_mm(0, 0, 0, 20, 10, 6)]}
-    cylinder = box_topology("Body1", 0, 0, 0, 20, 10, 5)
+    session.step_bodies = {b"STEP-0": [box_mm(Box(0, 0, 0, 20, 10, 5))], b"STEP-1": [box_mm(Box(0, 0, 0, 20, 10, 6))],
+                           b"STEP-ALL": [box_mm(Box(0, 0, 0, 20, 10, 6))]}
+    cylinder = box_topology("Body1", Box(0, 0, 0, 20, 10, 5))
     for f in cylinder["faces"]:
         f.update(surface_type="cylinder", plane_normal=None, cylinder={"origin": [10, 5, 0], "axis": [0, 0, 1],
                                                                           "radius": 5.0})

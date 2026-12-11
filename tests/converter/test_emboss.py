@@ -3,28 +3,22 @@ from pathlib import Path
 
 import pytest
 
-from fusion2solidcraft.bundle import _load_schema, load_bundle, validate
-from fusion2solidcraft.context import BodyMap, FeatureContext, NotMapped
-from fusion2solidcraft.convert import convert
+from fusion2solidcraft.bundle import load_bundle
+from fusion2solidcraft.context import BodyMap, NotMapped
 from fusion2solidcraft.mappers import MAPPERS
-from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.picks import Unresolved
-from fusion2solidcraft.report import Report
-from fusion2solidcraft.session import open_session
-from scfakes import FakeSession, box_cm, box_mm, box_topology, rect_sketch, timeline_item
+from mapper_support import against, feature_context
+from sclive import converted_live
+from scfakes import FakeSession
+from scshapes import Box, box_cm, box_mm, box_topology
+from scbundles import model_param, rect_sketch, timeline_item, user_param
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bundles" / "emboss.fusion-bundle"
 PARAMS = [
-    {"name": "relief", "kind": "user", "expression": "1 mm", "value": 0.1, "unit": "mm", "owner": None, "role": None},
-    {"name": "d1", "kind": "model", "expression": "relief", "value": 0.1, "unit": "mm", "owner": 1, "role": "Depth"},
+    user_param("relief", "1 mm", 0.1, "mm"),
+    model_param("d1", "relief", 0.1, "mm", (1, "Depth")),
 ]
 ZERO = {"expression": "0.00 mm", "value": 0.0}
-
-
-def against(value, name):
-    """Errors of value against one definition of the feature schema."""
-    schema = _load_schema("feature")
-    return validate(value, {"$ref": "#/definitions/" + name, "definitions": schema["definitions"]})
 
 
 def emboss_feature(depth=("relief", 0.1), face=None, profile=None, **extra):
@@ -40,18 +34,17 @@ def emboss_feature(depth=("relief", 0.1), face=None, profile=None, **extra):
 
 
 def context(make_bundle, feature, result_volume_cm3, topology=None, volume_mm3=2000.0):
-    result = [box_cm("t1", "Plate", 0, 0, 0, 20, 10, 10)]
+    result = [box_cm("t1", "Plate", Box(0, 0, 0, 20, 10, 10))]
     result[0]["volume_cm3"] = result_volume_cm3
     path = make_bundle([timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Emboss1", "Emboss")],
                        features={1: feature}, sketches={0: rect_sketch(0)}, results={1: result}, parameters=PARAMS)
     bundle = load_bundle(path)
-    session = FakeSession({"Plate": dict(box_mm(0, 0, 0, 20, 10, 10), volume_mm3=volume_mm3)},
-                          {"Plate": topology or box_topology("Plate", 0, 0, 0, 20, 10, 10)})
+    session = FakeSession({"Plate": dict(box_mm(Box(0, 0, 0, 20, 10, 10)), volume_mm3=volume_mm3)},
+                          {"Plate": topology or box_topology("Plate", Box(0, 0, 0, 20, 10, 10))})
     session.profiles["Sketch1"] = [{"index": 0, "area_mm2": 28.0, "centroid_sketch": [10.0, 5.0]}]
     bodies = BodyMap()
     bodies.bind("t1", "Plate")
-    return FeatureContext(bundle=bundle, index=1, feature=bundle.feature(1), bodies=bodies,
-                          params=ParamMap(PARAMS), session=session, sketches={0: "Sketch1"})
+    return feature_context(bundle, 1, PARAMS, bodies=bodies, session=session, sketches={0: "Sketch1"})
 
 
 def mapped(ctx):
@@ -126,12 +119,7 @@ def test_emboss_that_changes_no_volume_does_not_map(make_bundle):
 @pytest.mark.solidcraft
 def test_live_emboss_fixture(solidcraft_cli):
     """The fixture embosses a circle profile (no text) on the top face of the box, so it converts, with the plane."""
-    session = open_session(cli=solidcraft_cli)
-    try:
-        report = Report()
-        convert(load_bundle(str(FIXTURE)), session, report, lambda *a: None)
+    with converted_live(solidcraft_cli, str(FIXTURE)) as (session, report):
         statuses = {i["index"]: i["status"] for i in report.items}
         assert statuses == {0: "sketch", 1: "converted", 2: "converted", 3: "sketch", 4: "converted"}, report.items
         assert report.final_check["ok"], report.final_check
-    finally:
-        session.close()

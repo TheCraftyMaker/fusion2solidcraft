@@ -3,6 +3,7 @@ a warning) and a fillet whose radius is too big (Fusion reports an error).
 
 The add-in refuses such a design, so this fixture is exported with F2S_ALLOW_BROKEN=1. The converter must refuse the
 bundle as fusion/bundle.unhealthy. refuse() runs the add-in without the flag and prints its message."""
+import _runner as r
 import _support as s
 
 NAME = "broken"
@@ -25,8 +26,8 @@ def build(design):
 
 
 def run(_context):
-    print(s.run_fixture(NAME, build, allow_broken=True))
+    print(r.run_fixture(NAME, build, allow_broken=True))
 
 
 def refuse(_context):
-    print(s.run_refusal(NAME, build))
+    print(r.run_refusal(NAME, build))

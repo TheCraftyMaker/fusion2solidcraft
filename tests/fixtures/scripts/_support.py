@@ -1,26 +1,26 @@
 """Shared helpers of the fixture scripts. They run inside Fusion's Python, through tests/fixtures/export_all.py.
 
-Each fixture is a new design in a new document. The add-in writes it to tests/fixtures/bundles, and the document is closed
-without saving. The document that was active at the start is made active again at the end."""
-import os
-import sys
+These helpers build geometry and features. _runner.py runs a fixture and exports it."""
+from typing import NamedTuple, Optional
 
 import adsk.core
 import adsk.fusion
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-BUNDLES = os.path.join(os.path.dirname(HERE), "bundles")
-ADDIN = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "addin", "FusionBundleExport")
+
+class Size(NamedTuple):
+    """A length in cm, and the expression that a dimension of the sketch follows when there is one."""
+
+    cm: float
+    expression: Optional[str] = None
 
 
-def _load_addin_export():
-    """Imports fusion_bundle_export.export from this repository's add-in folder, fresh, so an edited file is used."""
-    for name in [n for n in sys.modules if n == "fusion_bundle_export" or n.startswith("fusion_bundle_export.")]:
-        del sys.modules[name]
-    if ADDIN not in sys.path:
-        sys.path.insert(0, ADDIN)
-    from fusion_bundle_export import export
-    return export
+class Rect(NamedTuple):
+    """An axis-aligned rectangle: its lower left corner in cm and its sizes."""
+
+    x0: float = 0.0
+    y0: float = 0.0
+    width: Size = Size(2.0, "w")
+    height: Size = Size(1.0, "h")
 
 
 def mm(value):
@@ -35,14 +35,6 @@ def pt(x, y, z=0.0):
     return adsk.core.Point3D.create(x, y, z)
 
 
-def new_design(app):
-    """A new parametric design in a new document. The new document becomes the active one."""
-    doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType)
-    design = adsk.fusion.Design.cast(app.activeProduct)
-    design.designType = adsk.fusion.DesignTypes.ParametricDesignType
-    return doc, design
-
-
 def user_parameter(design, name, expression, units="mm"):
     return design.userParameters.add(name, expr(expression), units, "")
 
@@ -53,13 +45,14 @@ def drive(dimension, expression):
     return dimension
 
 
-def corner_rectangle(sketch, x0, y0, width, height, width_expr=None, height_expr=None, anchor=None):
-    """Axis-aligned rectangle from (x0, y0), sized in cm. Dimensions follow the expressions when given.
+def corner_rectangle(sketch, rect, anchor=None):
+    """Axis-aligned rectangle `rect`. Its dimensions follow the expressions of its sizes when given.
 
     With anchor set to the origin point, the lower left corner is fixed to it and the sketch is fully constrained."""
+    x0, y0, width, height = rect.x0, rect.y0, rect.width.cm, rect.height.cm
     lines = sketch.sketchCurves.sketchLines
-    rect = lines.addTwoPointRectangle(pt(x0, y0), pt(x0 + width, y0 + height))
-    bottom, right = rect.item(0), rect.item(1)
+    rect_lines = lines.addTwoPointRectangle(pt(x0, y0), pt(x0 + width, y0 + height))
+    bottom, right = rect_lines.item(0), rect_lines.item(1)
     if anchor is not None:
         sketch.geometricConstraints.addCoincident(bottom.startSketchPoint, anchor)
     dims = sketch.sketchDimensions
@@ -69,11 +62,11 @@ def corner_rectangle(sketch, x0, y0, width, height, width_expr=None, height_expr
     h = dims.addDistanceDimension(right.startSketchPoint, right.endSketchPoint,
                                   adsk.fusion.DimensionOrientations.VerticalDimensionOrientation,
                                   pt(x0 + width + 0.5, y0 + height / 2))
-    if width_expr:
-        drive(w, width_expr)
-    if height_expr:
-        drive(h, height_expr)
-    return rect
+    if rect.width.expression:
+        drive(w, rect.width.expression)
+    if rect.height.expression:
+        drive(h, rect.height.expression)
+    return rect_lines
 
 
 def circle(sketch, cx, cy, radius, diameter_expr=None):
@@ -99,11 +92,11 @@ def extrude(comp, profile, operation, extent, distance_expr, **kw):
     return comp.features.extrudeFeatures.add(inp)
 
 
-def block(design, x0=0.0, y0=0.0, width="w", height="h", depth="d", w_cm=2.0, h_cm=1.0, anchor=False):
-    """A new box body on the XY plane, sized by expressions. Returns the extrude feature. Sizes in cm place its corner."""
+def block(design, rect=Rect(), depth="d", anchor=False):
+    """A new box body on the XY plane, sized by the expressions of `rect` and `depth`. Returns the extrude feature."""
     root = design.rootComponent
     sk = root.sketches.add(root.xYConstructionPlane)
-    corner_rectangle(sk, x0, y0, w_cm, h_cm, width, height, sk.originPoint if anchor else None)
+    corner_rectangle(sk, rect, sk.originPoint if anchor else None)
     return extrude(root, sk.profiles.item(0), adsk.fusion.FeatureOperations.NewBodyFeatureOperation, "one", depth)
 
 
@@ -121,7 +114,6 @@ def collection(items):
 
 def face_at(body, axis, side):
     """The planar face of a body that lies furthest along axis ('x', 'y' or 'z') on side 'max' or 'min'."""
-    index = "xyz".index(axis)
     faces = [f for f in body.faces if f.geometry.objectType == "adsk::core::Plane"]
     key = lambda f: getattr(f.pointOnFace, axis)  # noqa: E731
     return max(faces, key=key) if side == "max" else min(faces, key=key)
@@ -135,74 +127,3 @@ def vertical_edges(body):
         if abs(a.x - b.x) < 1e-9 and abs(a.y - b.y) < 1e-9 and abs(a.z - b.z) > 1e-9:
             found.append(e)
     return found
-
-
-def assert_healthy(design):
-    bad = []
-    tl = design.timeline
-    for i in range(tl.count):
-        item = tl.item(i)
-        if item.healthState != adsk.fusion.FeatureHealthStates.HealthyFeatureHealthState:
-            bad.append("%d %s state=%s %s" % (i, item.name, item.healthState, item.errorOrWarningMessage))
-    if bad:
-        raise RuntimeError("fixture design is not healthy: " + "; ".join(bad))
-
-
-def run_fixture(name, build, allow_broken=False, out_dir=BUNDLES):
-    """Builds a design with build(design), exports it with the add-in and closes it without saving.
-
-    Returns a one-line summary. allow_broken sets F2S_ALLOW_BROKEN for the export of a design that has a broken item."""
-    app = adsk.core.Application.get()
-    export = _load_addin_export()
-    origin = app.activeDocument
-    doc, design = new_design(app)
-    previous = os.environ.get("F2S_ALLOW_BROKEN")
-    try:
-        build(design)
-        if not allow_broken:
-            assert_healthy(design)
-        os.makedirs(out_dir, exist_ok=True)
-        path = os.path.join(out_dir, name + ".fusion-bundle")
-        if allow_broken:
-            os.environ["F2S_ALLOW_BROKEN"] = "1"
-        complete = export.export_file(design, path, lambda *a: True, app.version)
-        return "%s: complete=%s items=%d bytes=%d" % (name, complete, design.timeline.count, os.path.getsize(path))
-    finally:
-        if previous is None:
-            os.environ.pop("F2S_ALLOW_BROKEN", None)
-        else:
-            os.environ["F2S_ALLOW_BROKEN"] = previous
-        try:
-            doc.close(False)
-        finally:
-            if origin is not None:
-                origin.activate()
-
-
-def run_refusal(name, build, out_dir=BUNDLES):
-    """Builds a design and runs the add-in on it without F2S_ALLOW_BROKEN. Returns the refusal message of the add-in.
-
-    Raises when the add-in does not refuse the design or when it writes a file."""
-    app = adsk.core.Application.get()
-    export = _load_addin_export()
-    origin = app.activeDocument
-    doc, design = new_design(app)
-    previous = os.environ.pop("F2S_ALLOW_BROKEN", None)
-    try:
-        build(design)
-        path = os.path.join(out_dir, name + "-refused.fusion-bundle")
-        try:
-            export.export_file(design, path, lambda *a: True, app.version)
-        except export.UnhealthyDesign as err:
-            if os.path.exists(path):
-                raise RuntimeError("the add-in refused the design but wrote " + path)
-            return str(err)
-        raise RuntimeError("the add-in did not refuse the design")
-    finally:
-        if previous is not None:
-            os.environ["F2S_ALLOW_BROKEN"] = previous
-        try:
-            doc.close(False)
-        finally:
-            if origin is not None:
-                origin.activate()

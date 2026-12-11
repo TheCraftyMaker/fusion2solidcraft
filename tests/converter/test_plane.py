@@ -2,27 +2,18 @@ from pathlib import Path
 
 import pytest
 
-from fusion2solidcraft.bundle import _load_schema, load_bundle, validate
-from fusion2solidcraft.context import BodyMap, FeatureContext, NotMapped
-from fusion2solidcraft.convert import convert
+from sclive import converted_live
+from fusion2solidcraft.bundle import load_bundle
+from fusion2solidcraft.context import NotMapped
 from fusion2solidcraft.mappers import MAPPERS
-from fusion2solidcraft.params import ParamMap
-from fusion2solidcraft.report import Report
-from fusion2solidcraft.session import open_session
-from scfakes import FakeSession
+from fusion2solidcraft.launch import open_session
+from mapper_support import against, feature_context
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bundles" / "construction_plane.fusion-bundle"
 
 
 def context(bundle, index=0):
-    return FeatureContext(bundle=bundle, index=index, feature=bundle.feature(index), bodies=BodyMap(),
-                          params=ParamMap(bundle.parameters()), session=FakeSession())
-
-
-def against(value, name):
-    """Errors of value against one definition of the feature schema."""
-    schema = _load_schema("feature")
-    return validate(value, {"$ref": "#/definitions/" + name, "definitions": schema["definitions"]})
+    return feature_context(bundle, index, bundle.parameters())
 
 
 @pytest.fixture
@@ -82,15 +73,10 @@ def test_plane_with_an_extra_offset_does_not_map(bundle):
 @pytest.mark.solidcraft
 def test_live_plane_fixture(solidcraft_cli):
     """Plane1 converts. The extrude on it converts too."""
-    session = open_session(cli=solidcraft_cli)
-    try:
-        report = Report()
-        convert(load_bundle(str(FIXTURE)), session, report, lambda *a: None)
+    with converted_live(solidcraft_cli, str(FIXTURE)) as (session, report):
         assert {i["index"]: i["status"] for i in report.items} == {0: "converted", 1: "sketch", 2: "converted"}
         assert report.items[0]["losses"] == []
         assert report.final_check["ok"], report.final_check
-    finally:
-        session.close()
 
 
 # Fusion's construction planes: XY has the normal +Z, XZ has -Y and YZ has +X (the Fusion API reference for

@@ -24,67 +24,100 @@ def text_result(payload, is_error=False, structured=False):
     return out
 
 
+def tool_flags(args):
+    state.update(args)
+    return text_result({})
+
+
+def tool_hold(args):
+    state["held"] = list(args["names"])
+    return text_result({})
+
+
+def failed_step(command, error, index):
+    body = {"ok": False, "failed": {"command": command, "error": error, "index": index}, "rolled_back": True}
+    return text_result(body, is_error=True)
+
+
+def renames_to_final_name(step):
+    return step["command"] == "body.rename" and not step["params"]["name"].startswith("__f2s_tmp_")
+
+
+def apply_renames(steps):
+    for step in steps:
+        if step["command"] == "body.rename":
+            p = step["params"]
+            new = p["name"] + " (2)" if p["name"] in state["bodies"] else p["name"]
+            state["bodies"] = [new if b == p["body"] else b for b in state["bodies"]]
+
+
+def tool_batch(args):
+    steps = args["commands"]
+    state["log"].append(["batch", args])
+    for index, step in enumerate(steps):
+        if step["command"] == "fail":
+            return failed_step("fail", "boom", index)
+    if state["exit_on_rename"] and any(renames_to_final_name(step) for step in steps):
+        sys.exit(0)
+    for index, step in enumerate(steps):
+        if step["command"] == "body.rename" and step["params"]["name"] in state["held"]:
+            return failed_step("body.rename", f"the name {step['params']['name']} is held by a removed body", index)
+    apply_renames(steps)
+    return text_result({"ok": True, "completed": len(steps), "results": steps})
+
+
+def command_checkpoint(params):
+    state["checkpoints"] += 1
+    state["snapshots"][state["checkpoints"]] = list(state["bodies"])
+    return text_result({"checkpoint": state["checkpoints"]})
+
+
+def command_restore(params):
+    snapshot = state["snapshots"].get(params["checkpoint"])
+    if snapshot is None:
+        return text_result("no such checkpoint", is_error=True)
+    if not params.get("forget"):
+        state["bodies"] = list(snapshot)
+    return text_result({})
+
+
+def command_insert_step(params):
+    if state["refuse_insert"]:
+        return text_result("the STEP file is refused", is_error=True)
+    state["bodies"] += ["X1", "X2"]
+    return text_result({"created_bodies": ["X1", "X2"]})
+
+
+COMMANDS = {
+    "edit.checkpoint": command_checkpoint,
+    "edit.restore_checkpoint": command_restore,
+    "file.insert_step": command_insert_step,
+}
+
+
+def tool_call_command(args):
+    state["log"].append([args["id"], args["params"]])
+    handler = COMMANDS.get(args["id"])
+    return handler(args["params"]) if handler else text_result({})
+
+
+TOOLS = {
+    "state": lambda args: text_result({"initialized": state["initialized"], "client": state["client"]}),
+    "echo": lambda args: text_result(args, structured=True),
+    "log": lambda args: text_result({"calls": state["log"]}),
+    "fail": lambda args: text_result("plain failure", is_error=True),
+    "flags": tool_flags,
+    "hold": tool_hold,
+    "measure": lambda args: text_result({"bodies": [], "body_count": 0}),
+    "inspect_design": lambda args: text_result({"bodies": list(state["bodies"])}),
+    "batch": tool_batch,
+    "call_command": tool_call_command,
+}
+
+
 def run_tool(name, args):
-    if name == "state":
-        return text_result({"initialized": state["initialized"], "client": state["client"]})
-    if name == "echo":
-        return text_result(args, structured=True)
-    if name == "log":
-        return text_result({"calls": state["log"]})
-    if name == "fail":
-        return text_result("plain failure", is_error=True)
-    if name == "flags":
-        state.update(args)
-        return text_result({})
-    if name == "hold":
-        state["held"] = list(args["names"])
-        return text_result({})
-    if name == "measure":
-        return text_result({"bodies": [], "body_count": 0})
-    if name == "inspect_design":
-        return text_result({"bodies": list(state["bodies"])})
-    if name == "batch":
-        state["log"].append(["batch", args])
-        for index, step in enumerate(args["commands"]):
-            if step["command"] == "fail":
-                body = {"ok": False, "failed": {"command": "fail", "error": "boom", "index": index}, "rolled_back": True}
-                return text_result(body, is_error=True)
-        if state["exit_on_rename"] and any(
-                st["command"] == "body.rename" and not st["params"]["name"].startswith("__f2s_tmp_")
-                for st in args["commands"]):
-            sys.exit(0)
-        for index, step in enumerate(args["commands"]):
-            if step["command"] == "body.rename" and step["params"]["name"] in state["held"]:
-                error = f"the name {step['params']['name']} is held by a removed body"
-                body = {"ok": False, "failed": {"command": "body.rename", "error": error, "index": index},
-                        "rolled_back": True}
-                return text_result(body, is_error=True)
-        for step in args["commands"]:
-            if step["command"] == "body.rename":
-                p = step["params"]
-                new = p["name"] + " (2)" if p["name"] in state["bodies"] else p["name"]
-                state["bodies"] = [new if b == p["body"] else b for b in state["bodies"]]
-        return text_result({"ok": True, "completed": len(args["commands"]), "results": args["commands"]})
-    if name == "call_command":
-        state["log"].append([args["id"], args["params"]])
-        if args["id"] == "edit.checkpoint":
-            state["checkpoints"] += 1
-            state["snapshots"][state["checkpoints"]] = list(state["bodies"])
-            return text_result({"checkpoint": state["checkpoints"]})
-        if args["id"] == "edit.restore_checkpoint":
-            snapshot = state["snapshots"].get(args["params"]["checkpoint"])
-            if snapshot is None:
-                return text_result("no such checkpoint", is_error=True)
-            if not args["params"].get("forget"):
-                state["bodies"] = list(snapshot)
-            return text_result({})
-        if args["id"] == "file.insert_step" and state["refuse_insert"]:
-            return text_result("the STEP file is refused", is_error=True)
-        if args["id"] == "file.insert_step":
-            state["bodies"] += ["X1", "X2"]
-            return text_result({"created_bodies": ["X1", "X2"]})
-        return text_result({})
-    return text_result("unknown tool", is_error=True)
+    tool = TOOLS.get(name)
+    return tool(args) if tool else text_result("unknown tool", is_error=True)
 
 
 for line in sys.stdin:

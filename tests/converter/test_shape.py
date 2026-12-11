@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from fusion2solidcraft.mcp_client import McpError, McpServerExited
-from fusion2solidcraft.session import check_version, open_session
+from fusion2solidcraft.launch import check_version, open_session
 from fusion2solidcraft.shape import TOLERANCE_MM, Deviation, Undecided, deviation
 
 REPLY = json.loads((Path(__file__).parent / "fixtures" / "inspect_compare_reply.json").read_text(encoding="utf-8"))

@@ -1,4 +1,5 @@
 """Delete Face of the wall of a hole, which heals the hole."""
+import _runner as r
 import _support as s
 from _support import adsk
 
@@ -18,4 +19,4 @@ def build(design):
 
 
 def run(_context):
-    print(s.run_fixture(NAME, build))
+    print(r.run_fixture(NAME, build))

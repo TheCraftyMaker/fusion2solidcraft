@@ -114,17 +114,15 @@ def sketch_build(
     sketch: dict,
     params: ParamMap,
     body_name: Optional[BodyName] = None,
-    refused_offsets: Collection[OffsetKey] = (),
-    offset_counts: Optional[Dict[OffsetKey, int]] = None,
+    offsets: Optional[OffsetSteps] = None,
 ) -> Tuple[List[Step], List[Loss], Dict[str, str]]:
     """Steps that build one sketch, the losses of what they leave out, and the map from the Fusion id of each curve to the
     curve id that SolidCraft gives it. The map leaves out a curve whose SolidCraft id is not known (an offset of a chain made
     it) and every projected curve, whose numbering is not checked. The sketch always maps. `body_name` gives the SolidCraft
-    name of a Fusion body token, or None for a body that SolidCraft does not have. An offset whose `offset_key` is in
-    `refused_offsets` is not made: its curves are drawn as they are, and a mapping from that key to a reason puts the reason
-    into the loss. `offset_counts`, when given, receives the number of curves that Fusion recorded for each offset step, by
-    its `offset_key`."""
-    builder = _Builder(index, sketch, params, body_name, OffsetSteps(refused_offsets, offset_counts))
+    name of a Fusion body token, or None for a body that SolidCraft does not have. `offsets` holds the offset steps that are
+    not made (their curves are drawn as they are, with the reason in the loss when it maps the key to one) and receives the
+    number of curves that Fusion recorded for each offset step that is made."""
+    builder = _Builder(index, sketch, params, body_name, offsets or OffsetSteps())
     builder.build()
     return builder.out.steps, builder.out.losses, builder.ids.curve_map()
 
@@ -137,5 +135,5 @@ def sketch_steps(
     refused_offsets: Collection[OffsetKey] = (),
 ) -> Tuple[List[Step], List[Loss]]:
     """`sketch_build` without the curve map."""
-    steps, losses, _ = sketch_build(index, sketch, params, body_name, refused_offsets)
+    steps, losses, _ = sketch_build(index, sketch, params, body_name, OffsetSteps(refused_offsets))
     return steps, losses

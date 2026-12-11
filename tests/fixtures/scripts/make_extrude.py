@@ -1,4 +1,5 @@
 """Extrude with each operation (new body, join, cut, intersect) and each distance extent (one side, symmetric, two sides)."""
+import _runner as r
 import _support as s
 from _support import adsk
 
@@ -14,7 +15,7 @@ def build(design):
     ops = adsk.fusion.FeatureOperations
 
     sk = root.sketches.add(xy)
-    s.corner_rectangle(sk, 0, 0, 2, 1, "w", "h", sk.originPoint)
+    s.corner_rectangle(sk, s.Rect(0, 0, s.Size(2, "w"), s.Size(1, "h")), sk.originPoint)
     body1 = s.extrude(root, sk.profiles.item(0), ops.NewBodyFeatureOperation, "one", "depth").bodies.item(0)
 
     sk = root.sketches.add(xy)
@@ -26,7 +27,7 @@ def build(design):
     s.extrude(root, sk.profiles.item(0), ops.NewBodyFeatureOperation, "two", "depth", second="3 mm")
 
     sk = root.sketches.add(xy)
-    s.corner_rectangle(sk, 1.5, 0.2, 1, 0.6, "10 mm", "6 mm")
+    s.corner_rectangle(sk, s.Rect(1.5, 0.2, s.Size(1, "10 mm"), s.Size(0.6, "6 mm")))
     s.extrude(root, sk.profiles.item(0), ops.JoinFeatureOperation, "one", "3 mm")
 
     sk = root.sketches.add(xy)
@@ -34,9 +35,9 @@ def build(design):
     s.extrude(root, sk.profiles.item(0), ops.CutFeatureOperation, "one", "3 mm", bodies=[body1])
 
     sk = root.sketches.add(xy)
-    s.corner_rectangle(sk, 4.8, -1, 1.2, 2, "12 mm", "20 mm")
+    s.corner_rectangle(sk, s.Rect(4.8, -1, s.Size(1.2, "12 mm"), s.Size(2, "20 mm")))
     s.extrude(root, sk.profiles.item(0), ops.IntersectFeatureOperation, "one", "depth", bodies=[body2])
 
 
 def run(_context):
-    print(s.run_fixture(NAME, build))
+    print(r.run_fixture(NAME, build))

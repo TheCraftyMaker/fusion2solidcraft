@@ -1,6 +1,7 @@
 """A component with a body, placed by two occurrences with a translation and with a rotation."""
 import math
 
+import _runner as r
 import _support as s
 from _support import adsk
 
@@ -14,7 +15,7 @@ def build(design):
     comp = first.component
     comp.name = "Support"
     sk = comp.sketches.add(comp.xYConstructionPlane)
-    s.corner_rectangle(sk, 0, 0, 2, 1, "w", "h", sk.originPoint)
+    s.corner_rectangle(sk, s.Rect(0, 0, s.Size(2, "w"), s.Size(1, "h")), sk.originPoint)
     s.extrude(comp, sk.profiles.item(0), adsk.fusion.FeatureOperations.NewBodyFeatureOperation, "one", "d")
     root.occurrences.addExistingComponent(comp, _transform(0.0, 4.0, 0.0, math.pi / 2))
 
@@ -28,4 +29,4 @@ def _transform(x, y, z, angle=0.0):
 
 
 def run(_context):
-    print(s.run_fixture(NAME, build))
+    print(r.run_fixture(NAME, build))

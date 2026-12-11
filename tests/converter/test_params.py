@@ -2,29 +2,26 @@ import re
 
 import pytest
 
+from scbundles import model_param, user_param
 from fusion2solidcraft.params import ParamMap, write_parameters
-from fusion2solidcraft.session import open_session
+from fusion2solidcraft.launch import open_session
 
 FACTORS = {"mm": 1.0, "cm": 10.0, "in": 25.4}
 
 
-def param(name, kind, expression, value, unit, owner=None, role=None):
-    return {"name": name, "kind": kind, "expression": expression, "value": value, "unit": unit, "owner": owner, "role": role}
-
-
 # value is in Fusion API units: cm for lengths, rad for angles.
 USER = [
-    param("detail_depth", "user", "0.3 cm", 0.3, "cm"),
-    param("body_wall_thickness", "user", "1 cm", 1.0, "cm"),
+    user_param("detail_depth", "0.3 cm", 0.3, "cm"),
+    user_param("body_wall_thickness", "1 cm", 1.0, "cm"),
 ]
 MODEL = [
-    param("d1", "model", "-detail_depth", -0.3, "cm", owner=3, role="AlongDistance"),
-    param("d2", "model", "body_wall_thickness * 2", 2.0, "cm", owner=4, role="Distance"),
-    param("d3", "model", "10 mm + 0.5 in", 2.27, "cm", owner=5, role="Distance"),
-    param("d4", "model", "2.5", 2.5, "cm", owner=6, role="Distance"),
-    param("d5", "model", "4", 4.0, "", owner=7, role="Quantity"),
-    param("d6", "model", "30 deg", 0.5235987755982988, "deg", owner=8, role="Angle"),
-    param("d7", "model", "d2 + d1", 1.7, "cm", owner=9, role="Distance"),
+    model_param("d1", "-detail_depth", -0.3, "cm", (3, "AlongDistance")),
+    model_param("d2", "body_wall_thickness * 2", 2.0, "cm", (4, "Distance")),
+    model_param("d3", "10 mm + 0.5 in", 2.27, "cm", (5, "Distance")),
+    model_param("d4", "2.5", 2.5, "cm", (6, "Distance")),
+    model_param("d5", "4", 4.0, "", (7, "Quantity")),
+    model_param("d6", "30 deg", 0.5235987755982988, "deg", (8, "Angle")),
+    model_param("d7", "d2 + d1", 1.7, "cm", (9, "Distance")),
 ]
 VALUES_SC = {"detail_depth": 3.0, "body_wall_thickness": 10.0}
 
@@ -84,9 +81,9 @@ def test_expression_conversion_keeps_parameter_names():
 
 def test_unusable_user_parameter_names_are_renamed_consistently():
     params = [
-        param("my-wall", "user", "2 mm", 0.2, "mm"),
-        param("my_wall", "user", "1 mm", 0.1, "mm"),
-        param("2nd", "user", "1 mm", 0.1, "mm"),
+        user_param("my-wall", "2 mm", 0.2, "mm"),
+        user_param("my_wall", "1 mm", 0.1, "mm"),
+        user_param("2nd", "1 mm", 0.1, "mm"),
     ]
     pmap = ParamMap(params)
     assert pmap.sc_name("my-wall") == "my_wall_2"
@@ -98,8 +95,8 @@ def test_unusable_user_parameter_names_are_renamed_consistently():
 def test_user_parameters_first():
     # The bundle lists the dependent parameter before the one that it uses.
     user = [
-        param("b", "user", "a * 2", 0.4, "mm"),
-        param("a", "user", "2 mm", 0.2, "mm"),
+        user_param("b", "a * 2", 0.4, "mm"),
+        user_param("a", "2 mm", 0.2, "mm"),
     ]
     session = RecordingSession()
     write_parameters(FakeBundle(MODEL[:1] + user + USER), session)
@@ -113,7 +110,7 @@ def test_user_parameters_first():
 
 def test_write_parameters_passes_unit_for_bare_numbers():
     session = RecordingSession()
-    write_parameters(FakeBundle([param("n", "user", "4", 4.0, ""), param("l", "user", "2.5", 2.5, "cm")]), session)
+    write_parameters(FakeBundle([user_param("n", "4", 4.0, ""), user_param("l", "2.5", 2.5, "cm")]), session)
     (steps,) = session.calls
     assert steps[0]["params"] == {"name": "n", "expression": "4", "unit": ""}
     assert steps[1]["params"] == {"name": "l", "expression": "2.5", "unit": "cm"}
@@ -140,9 +137,9 @@ def test_live_expression_table(solidcraft_cli):
 
 def test_unicode_parameter_names_are_kept_and_referenced():
     params = [
-        param("\u00e9paisseur", "user", "2 mm", 0.2, "mm"),
-        param("paisseur", "user", "1 mm", 0.1, "mm"),
-        param("d1", "model", "\u00e9paisseur * 2 + paisseur", 0.5, "mm", owner=1, role="Distance"),
+        user_param("\u00e9paisseur", "2 mm", 0.2, "mm"),
+        user_param("paisseur", "1 mm", 0.1, "mm"),
+        model_param("d1", "\u00e9paisseur * 2 + paisseur", 0.5, "mm", (1, "Distance")),
     ]
     pmap = ParamMap(params)
     assert pmap.sc_name("\u00e9paisseur") == "\u00e9paisseur"
@@ -150,8 +147,8 @@ def test_unicode_parameter_names_are_kept_and_referenced():
 
 
 def test_numeric_expression_without_names_takes_the_unit():
-    pmap = ParamMap([param("d1", "model", "5+5", 1.0, "cm", owner=1, role="Distance"),
-                     param("d2", "model", "1/2", 0.5, "deg", owner=2, role="Angle")])
+    pmap = ParamMap([model_param("d1", "5+5", 1.0, "cm", (1, "Distance")),
+                     model_param("d2", "1/2", 0.5, "deg", (2, "Angle"))])
     assert pmap.expr_for(1, "Distance") == "(5+5) cm"
     assert pmap.expr_for(2, "Angle") == "(1/2) deg"
     assert evaluate(pmap.expr_for(1, "Distance"), {}) == 100.0

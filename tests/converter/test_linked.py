@@ -2,15 +2,16 @@
 import pytest
 
 from fusion2solidcraft.bundle import BundleRefused, load_bundle
-from fusion2solidcraft.context import BodyMap, NotMapped
 from fusion2solidcraft.conversion_state import ConversionState as _State
 from fusion2solidcraft.convert import convert
 from fusion2solidcraft.item_component import enter_component as _enter_component
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import FEATURE_NOT_SUPPORTED, Report
-from scfakes import FakeSession, box_cm, box_mm, extrude_feature, rect_sketch, timeline_item
+from scfakes import FakeSession
+from scshapes import Box, box_cm, box_mm
+from scbundles import extrude_feature, rect_sketch, timeline_item
 
-PLATE = (0, 0, 0, 20, 10, 5)
+PLATE = Box(0, 0, 0, 20, 10, 5)
 WINDOW = {"name": "Extrude16", "component": "Window"}
 
 
@@ -18,18 +19,18 @@ def linked_bundle(make_bundle, linked_from, health="ok"):
     feature = dict(extrude_feature(1, "Extrude42"), linked_from=linked_from)
     return make_bundle([timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude42", "Extrude", health)],
                        features={1: feature}, sketches={0: rect_sketch(0)},
-                       results={1: [box_cm("t1", "Body1", *PLATE, component="Window")]}, steps={1: b"STEP-1"})
+                       results={1: [box_cm("t1", "Body1", PLATE, component="Window")]}, steps={1: b"STEP-1"})
 
 
 def fake():
     session = FakeSession()
 
     def new_plate(session, params):
-        session.bodies[params["body_name"]] = box_mm(*PLATE)
+        session.bodies[params["body_name"]] = box_mm(PLATE)
         return {"created_bodies": [params["body_name"]], "changed_bodies": []}
 
     session.effects["solid.extrude"] = new_plate
-    session.step_bodies = {b"STEP-1": [box_mm(*PLATE)], b"STEP-ALL": [box_mm(*PLATE)]}
+    session.step_bodies = {b"STEP-1": [box_mm(PLATE)], b"STEP-ALL": [box_mm(PLATE)]}
     return session
 
 
