@@ -39,7 +39,15 @@ def edge_sig(e):
     return (int(e.geometry.curveType), r(e.length, 6), pt(a), pt(m), pt(b))
 
 
+def note_skip(skipped, kind, ex, entity):
+    # Counts an entity that has no signature, and keeps the first failure of each kind as an example.
+    skipped[kind] += 1
+    skipped.setdefault(kind + '_example', '%s %s geometry_is_none=%s' % (type(ex).__name__, str(ex)[:60], entity.geometry is None))
+
+
 def snapshot(design):
+    # A face or edge that cannot be read is skipped and counted. Fusion raises RuntimeError for an entity it cannot
+    # evaluate, and a edge with no geometry (BRepEdge.geometry is None) raises AttributeError when the signature reads it.
     snap = {'body': {}, 'face': {}, 'edge': {}}
     skipped = {'body': 0, 'face': 0, 'edge': 0}
     closed_edges = 0
@@ -49,16 +57,15 @@ def snapshot(design):
             for f in b.faces:
                 try:
                     snap['face'][f.entityToken] = face_sig(f)
-                except Exception:
-                    skipped['face'] += 1
+                except (RuntimeError, AttributeError) as ex:
+                    note_skip(skipped, 'face', ex, f)
             for e in b.edges:
                 try:
                     if e.startVertex is None:
                         closed_edges += 1
                     snap['edge'][e.entityToken] = edge_sig(e)
-                except Exception as ex:
-                    skipped['edge'] += 1
-                    skipped.setdefault('edge_example', '%s %s geometry_is_none=%s' % (type(ex).__name__, str(ex)[:60], e.geometry is None))
+                except (RuntimeError, AttributeError) as ex:
+                    note_skip(skipped, 'edge', ex, e)
     return snap, skipped, closed_edges
 
 

@@ -4,58 +4,23 @@
 # The script never saves. It records the marker position at the start and puts it back in a finally block.
 import adsk.core
 import adsk.fusion
-import ctypes
-import ctypes.wintypes as wt
 import json
 import time
 
-PICK_FIELDS = {
-    'SplitBodyFeature': ['splitBodies', 'splittingTool'],
-    'RemoveFeature': ['itemToRemove'],
-    'CombineFeature': ['targetBody', 'toolBodies'],
-    'FilletFeature': ['edgeSets'],
-    'ShellFeature': ['inputEntities'],
-    'DeleteFaceFeature': ['deletedFaces'],
-    'MoveFeature': ['inputEntities'],
-    'OffsetFacesFeature': ['inputFaces'],
-    'ExtrudeFeature': ['profile'],
-}
+from spike_common import PICK_FIELDS, as_list, kind_of, process_memory_gb
 
-
-class _PMC(ctypes.Structure):
-    _fields_ = [('cb', wt.DWORD), ('PageFaultCount', wt.DWORD), ('PeakWorkingSetSize', ctypes.c_size_t),
-                ('WorkingSetSize', ctypes.c_size_t), ('QuotaPeakPagedPoolUsage', ctypes.c_size_t),
-                ('QuotaPagedPoolUsage', ctypes.c_size_t), ('QuotaPeakNonPagedPoolUsage', ctypes.c_size_t),
-                ('QuotaNonPagedPoolUsage', ctypes.c_size_t), ('PagefileUsage', ctypes.c_size_t),
-                ('PeakPagefileUsage', ctypes.c_size_t), ('PrivateUsage', ctypes.c_size_t)]
+ROLLBACK_PICK_FIELDS = dict(PICK_FIELDS, ExtrudeFeature=['profile'])
+SLOW_ROLLBACK_S = 120
 
 
 def mem_gb():
-    k = ctypes.WinDLL('kernel32')
-    k.GetCurrentProcess.restype = wt.HANDLE
-    ps = ctypes.WinDLL('psapi')
-    ps.GetProcessMemoryInfo.argtypes = [wt.HANDLE, ctypes.POINTER(_PMC), wt.DWORD]
-    p = _PMC()
-    p.cb = ctypes.sizeof(p)
-    ps.GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(p), p.cb)
-    return {'private': round(p.PrivateUsage / 2**30, 3), 'peak_private': round(p.PeakPagefileUsage / 2**30, 3)}
-
-
-def as_list(v):
-    if v is None:
-        return []
-    if hasattr(v, 'count') and hasattr(v, 'item') and not isinstance(v, (list, tuple)):
-        return [v.item(i) for i in range(v.count)]
-    if isinstance(v, (list, tuple)):
-        return list(v)
-    if hasattr(v, '__len__') and hasattr(v, '__getitem__'):
-        return [v[i] for i in range(len(v))]
-    return [v]
+    private, peak = process_memory_gb()
+    return {'private': private, 'peak_private': peak}
 
 
 def capture(ent):
     # Reads what the add-in records for a pick: token, type, size, a world point and the owner body.
-    t = ent.objectType.split('::')[-1]
+    t = kind_of(ent)
     out = {'t': t}
     if t == 'BRepFace':
         out.update(tok=ent.entityToken, st=int(ent.geometry.surfaceType), area=ent.area,
@@ -70,102 +35,136 @@ def capture(ent):
         out.update(tok=ent.entityToken, name=ent.name)
     elif t == 'Profile':
         out.update(loops=ent.profileLoops.count)
-    elif t == 'FilletEdgeSet' or t.endswith('FilletEdgeSet'):
-        edges = getattr(ent, 'edges', None)
-        out.update(edges=[capture(x) for x in as_list(edges)])
+    elif t.endswith('FilletEdgeSet'):
+        out.update(edges=[capture(x) for x in as_list(getattr(ent, 'edges', None))])
     else:
         out.update(tok=getattr(ent, 'entityToken', None))
     return out
 
 
 def read_picks(ent):
-    kind = ent.objectType.split('::')[-1]
     picks = []
-    for f in PICK_FIELDS.get(kind, []):
+    for f in ROLLBACK_PICK_FIELDS.get(kind_of(ent), []):
         for x in as_list(getattr(ent, f)):
             picks.append(capture(x))
     return picks
 
 
+def profile_read_failure(tl, i, ent):
+    # Returns a record when the profile of an extrude does not read at the end of the timeline, otherwise None.
+    try:
+        ent.profile
+    except RuntimeError as ex:  # Fusion raises RuntimeError for a profile that cannot be read
+        return {'i': i, 'name': tl.item(i).name, 'exc': type(ex).__name__, 'msg': str(ex)[:120]}
+    return None
+
+
+def select_items(tl, cfg, start, mem_before):
+    # Returns the (index, type) pairs to time. With unread_extrudes, an extrude whose profile reads without a rollback is
+    # left out and one that does not read is recorded and kept.
+    want = set(cfg['types'])
+    todo, unread = [], []
+    for i in range(tl.count):
+        ent = tl.item(i).entity
+        kind = kind_of(ent)
+        if kind not in want or (cfg.get('only') is not None and i not in cfg['only']):
+            continue
+        if kind == 'ExtrudeFeature' and cfg.get('unread_extrudes'):
+            failure = profile_read_failure(tl, i, ent)
+            if failure is None:
+                continue
+            unread.append(failure)
+        todo.append((i, kind))
+    print('start marker', start, 'items', len(todo), 'mem_before', json.dumps(mem_before))
+    if unread:
+        print(json.dumps({'unread_without_rollback': len(unread), 'first': unread[:3],
+                          'exception_types': sorted(set(u['exc'] for u in unread))}))
+    return todo
+
+
+def time_item(tl, i, kind, cfg):
+    # Rolls the marker back to just before item i, then reads its picks. Both steps are timed.
+    row = {'i': i, 'type': kind, 'name': tl.item(i).name}
+    t0 = time.perf_counter()
+    tl.markerPosition = i
+    row['roll_s'] = round(time.perf_counter() - t0, 3)
+    t1 = time.perf_counter()
+    try:
+        picks = read_picks(tl.item(i).entity)
+        row['n'] = len(picks)
+        if cfg.get('sample'):
+            row['sample'] = picks[0] if picks else None
+    except RuntimeError as ex:  # Fusion raises RuntimeError when a pick cannot be read
+        row['err'] = type(ex).__name__ + ': ' + str(ex)[:150]
+    row['cap_s'] = round(time.perf_counter() - t1, 3)
+    return row
+
+
+def time_items(tl, todo, cfg, t_start, rows):
+    # Appends one row per item to rows and returns the status: ok, budget or slow_rollback.
+    for i, kind in todo:
+        if time.perf_counter() - t_start > cfg.get('budget_s', 600):
+            return 'budget'
+        row = time_item(tl, i, kind, cfg)
+        rows.append(row)
+        if not cfg.get('quiet'):
+            print(json.dumps(row))
+        if row['roll_s'] > SLOW_ROLLBACK_S:
+            return 'slow_rollback'
+    return 'ok'
+
+
+def time_jumps(tl, start):
+    for pos in (0, tl.count // 2, 6):
+        t0 = time.perf_counter()
+        tl.markerPosition = pos
+        t_back = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        tl.markerPosition = start
+        print(json.dumps({'jump_to': pos, 'back_s': round(t_back, 3),
+                          'forward_to_start_s': round(time.perf_counter() - t0, 3)}))
+
+
+def median(sorted_values):
+    n = len(sorted_values)
+    mid = n // 2
+    return sorted_values[mid] if n % 2 else (sorted_values[mid - 1] + sorted_values[mid]) / 2
+
+
+def print_type_summaries(rows):
+    by = {}
+    for r in rows:
+        by.setdefault(r['type'], []).append(r)
+    for k, v in by.items():
+        rs = sorted(r['roll_s'] for r in v)
+        cs = [r['cap_s'] for r in v]
+        print(json.dumps({'type': k, 'n': len(v), 'roll_median_s': round(median(rs), 3), 'roll_max_s': rs[-1],
+                          'roll_total_s': round(sum(rs), 3), 'cap_median_s': round(sorted(cs)[len(cs) // 2], 3),
+                          'cap_total_s': round(sum(cs), 3), 'errors': sum('err' in r for r in v),
+                          'items_with_no_picks': sum(1 for r in v if r.get('n') == 0)}))
+
+
 def main(cfg):
-    app = adsk.core.Application.get()
-    design = adsk.fusion.Design.cast(app.activeProduct)
+    design = adsk.fusion.Design.cast(adsk.core.Application.get().activeProduct)
     tl = design.timeline
     start = tl.markerPosition
     mod0 = design.parentDocument.isModified
     t_start = time.perf_counter()
     rows = []
     status = 'ok'
-    unread = []
     mem_before = mem_gb()
     try:
-        want = set(cfg['types'])
-        todo = []
-        for i in range(tl.count):
-            ent = tl.item(i).entity
-            kind = ent.objectType.split('::')[-1] if ent else 'None'
-            if kind not in want or (cfg.get('only') is not None and i not in cfg['only']):
-                continue
-            if kind == 'ExtrudeFeature' and cfg.get('unread_extrudes'):
-                try:
-                    ent.profile
-                    continue
-                except Exception as ex:
-                    unread.append({'i': i, 'name': tl.item(i).name, 'exc': type(ex).__name__, 'msg': str(ex)[:120]})
-            todo.append((i, kind))
-        print('start marker', start, 'items', len(todo), 'mem_before', json.dumps(mem_before))
-        if unread:
-            print(json.dumps({'unread_without_rollback': len(unread), 'first': unread[:3],
-                              'exception_types': sorted(set(u['exc'] for u in unread))}))
-        for i, kind in todo:
-            if time.perf_counter() - t_start > cfg.get('budget_s', 600):
-                status = 'budget'
-                break
-            item = tl.item(i)
-            row = {'i': i, 'type': kind, 'name': item.name}
-            t0 = time.perf_counter()
-            tl.markerPosition = i
-            row['roll_s'] = round(time.perf_counter() - t0, 3)
-            t1 = time.perf_counter()
-            try:
-                picks = read_picks(tl.item(i).entity)
-                row['n'] = len(picks)
-                if cfg.get('sample'):
-                    row['sample'] = picks[0] if picks else None
-            except Exception as ex:
-                row['err'] = type(ex).__name__ + ': ' + str(ex)[:150]
-            row['cap_s'] = round(time.perf_counter() - t1, 3)
-            rows.append(row)
-            if not cfg.get('quiet'):
-                print(json.dumps(row))
-            if row['roll_s'] > 120:
-                status = 'slow_rollback'
-                break
+        todo = select_items(tl, cfg, start, mem_before)
+        status = time_items(tl, todo, cfg, t_start, rows)
         if cfg.get('jumps'):
-            for pos in (0, tl.count // 2, 6):
-                t0 = time.perf_counter()
-                tl.markerPosition = pos
-                t_back = time.perf_counter() - t0
-                t0 = time.perf_counter()
-                tl.markerPosition = start
-                print(json.dumps({'jump_to': pos, 'back_s': round(t_back, 3), 'forward_to_start_s': round(time.perf_counter() - t0, 3)}))
+            time_jumps(tl, start)
     finally:
         t0 = time.perf_counter()
         tl.markerPosition = start
         restore_s = round(time.perf_counter() - t0, 3)
-        marker_ok = tl.markerPosition == start
-        by = {}
-        for r in rows:
-            by.setdefault(r['type'], []).append(r)
-        for k, v in by.items():
-            rs = sorted(r['roll_s'] for r in v)
-            cs = [r['cap_s'] for r in v]
-            med = rs[len(rs) // 2] if len(rs) % 2 else (rs[len(rs) // 2 - 1] + rs[len(rs) // 2]) / 2
-            print(json.dumps({'type': k, 'n': len(v), 'roll_median_s': round(med, 3), 'roll_max_s': rs[-1],
-                              'roll_total_s': round(sum(rs), 3), 'cap_median_s': round(sorted(cs)[len(cs) // 2], 3),
-                              'cap_total_s': round(sum(cs), 3), 'errors': sum('err' in r for r in v),
-                              'items_with_no_picks': sum(1 for r in v if r.get('n') == 0)}))
+        print_type_summaries(rows)
         print(json.dumps({'status': status, 'restore_s': restore_s, 'marker_start': start, 'marker_now': tl.markerPosition,
-                          'marker_restored': marker_ok, 'isModified_before': mod0,
+                          'marker_restored': tl.markerPosition == start, 'isModified_before': mod0,
                           'isModified_after': design.parentDocument.isModified,
-                          'total_s': round(time.perf_counter() - t_start, 2), 'mem_before': mem_before, 'mem_after': mem_gb()}))
+                          'total_s': round(time.perf_counter() - t_start, 2), 'mem_before': mem_before,
+                          'mem_after': mem_gb()}))

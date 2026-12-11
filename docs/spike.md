@@ -4,6 +4,8 @@ Design: the police station "Body" design (HexFold > Minipolis > 02 - Police Stat
 `urn:adsk.wipprod:dm.lineage:ziHe9JMlSt-eED8tvM3Z1w`), Fusion 2707.1.23, 236 timeline items.
 Scripts in `spike/`: `rollback_cost.py`, `token_stability.py`, `body_token_chain.py`, `result_step_cost.py`,
 `design_facts.py`.
+The scripts share helpers from `spike_common.py` in the same folder, so that folder must be on `sys.path` when the
+Fusion MCP server runs a script.
 Each script records the marker position at the start and puts it back first in a `finally` block, then checks it.
 None saves the design.
 
