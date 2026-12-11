@@ -4,6 +4,9 @@ from pathlib import Path
 import pytest
 
 import fusion as fx
+
+import fusion_sketch as fs
+import fusion_rollback as fr
 from fusion2solidcraft.bundle import validate
 from fusion_bundle_export import export_results
 from fusion_bundle_export.export_features import export_features
@@ -25,12 +28,13 @@ def step(monkeypatch):
 
 
 def extrude(bodies):
-    return fx.RolledFeature("ExtrudeFeature", gates={"bodies": "after"}, bodies=fx.Coll(bodies))
+    return fr.RolledFeature("ExtrudeFeature", gates={"bodies": "after"}, bodies=fx.Coll(bodies))
 
 
 def test_body_record_fields_and_flat_bbox():
-    native = fx.body("Body1", "Supports", faces=10, edges=24, volume=2.5, area=11.0, box=((0, 1, 2), (3, 4, 5)))
-    proxy = fx.body("Body1", "Supports", faces=10, edges=24, volume=2.5, area=11.0, box=((0, 1, 2), (3, 4, 5)),
+    box = fx.bounding_box((0, 1, 2), (3, 4, 5))
+    native = fx.body("Body1", "Supports", faces=10, edges=24, volume=2.5, area=11.0, boundingBox=box)
+    proxy = fx.body("Body1", "Supports", faces=10, edges=24, volume=2.5, area=11.0, boundingBox=box,
                     nativeObject=native)
     assert body_record(proxy) == {"token": native.entityToken, "name": "Body1", "component": "Supports", "faces": 10,
                                   "edges": 24, "volume_cm3": 2.5, "area_cm2": 11.0, "bbox_cm": [0, 1, 2, 3, 4, 5]}
@@ -38,7 +42,7 @@ def test_body_record_fields_and_flat_bbox():
 
 def test_result_written_only_for_body_features(step):
     b = fx.body("Body1")
-    design = fx.open_design([("Sketch1", fx.sketch()), ("Extrude1", extrude([b]))])
+    design = fr.open_design([("Sketch1", fs.sketch()), ("Extrude1", extrude([b]))])
     writer = fx.FakeWriter()
     assert run_results(design, writer, lambda *a: True) is True
     assert "designs/root/results/0.json" not in writer.members
@@ -49,7 +53,7 @@ def test_result_written_only_for_body_features(step):
 
 
 def test_feature_without_bodies_gets_no_result(step):
-    design = fx.open_design([("Remove1", fx.Obj("RemoveFeature", bodies=fx.Coll([])))])
+    design = fr.open_design([("Remove1", fx.Obj("RemoveFeature", bodies=fx.Coll([])))])
     writer = fx.FakeWriter()
     run_results(design, writer, lambda *a: True)
     assert writer.members == {} and step == []
@@ -57,7 +61,7 @@ def test_feature_without_bodies_gets_no_result(step):
 
 def test_result_step_has_changed_bodies_only(step):
     a, b, c = fx.body("A"), fx.body("B"), fx.body("C")
-    design = fx.open_design([("Split1", fx.Obj("SplitBodyFeature", bodies=fx.Coll([a, b]))),
+    design = fr.open_design([("Split1", fx.Obj("SplitBodyFeature", bodies=fx.Coll([a, b]))),
                              ("Extrude1", extrude([c]))])
     writer = fx.FakeWriter()
     run_results(design, writer, lambda *a: True)
@@ -68,7 +72,7 @@ def test_result_step_has_changed_bodies_only(step):
 
 
 def test_scratch_document_closes_when_the_export_fails(step, monkeypatch):
-    design = fx.open_design([("Extrude1", extrude([fx.body()]))])
+    design = fr.open_design([("Extrude1", extrude([fx.body()]))])
 
     def boom(self, bodies):
         raise RuntimeError("export failed")
@@ -94,12 +98,12 @@ class MarkerComponent:
 def test_derive_writes_final_step(step):
     chassis = fx.body("Chassis", "Body")
     source = fx.Obj("Design", rootComponent=fx.Obj("Component", name="Chassis"), exportManager=fx.FakeExportManager())
-    derive = fx.RolledFeature("DeriveFeature", gates={"bodies": "after"}, bodies=fx.Coll([]), sourceDesign=source,
+    derive = fr.RolledFeature("DeriveFeature", gates={"bodies": "after"}, bodies=fx.Coll([]), sourceDesign=source,
                               isPlaceObjectsAtOrigin=True, transform=fx.Matrix(1, 2, 3),
                               documentReference=fx.Obj("DocumentReference",
                                                        dataFile=fx.Obj("DataFile", id="urn:adsk:abc", name="Chassis",
                                                                        versionNumber=26)))
-    design = fx.open_design([("Derived from Chassis v26", derive), ("Extrude1", extrude([fx.body("B2")]))])
+    design = fr.open_design([("Derived from Chassis v26", derive), ("Extrude1", extrude([fx.body("B2")]))])
     comp = MarkerComponent(design.timeline, "Body", [], [chassis])
     design.allComponents = fx.Coll([comp])
     writer = fx.FakeWriter()
@@ -119,7 +123,7 @@ def test_full_export_loads_without_a_test_helper(tmp_path, step):
     from fusion2solidcraft.bundle import load_bundle
     from fusion_bundle_export.export import export_design
     from fusion_bundle_export.zipwriter import BundleWriter
-    design = fx.open_design([("Sketch1", fx.sketch()), ("Extrude1", extrude([fx.body("B")]))])
+    design = fr.open_design([("Sketch1", fs.sketch()), ("Extrude1", extrude([fx.body("B")]))])
     path = str(tmp_path / "full.fusion-bundle")
     assert export_design(design, BundleWriter(path), lambda *a: True, "2707") is True
     bundle = load_bundle(path)
@@ -128,7 +132,7 @@ def test_full_export_loads_without_a_test_helper(tmp_path, step):
 
 
 def test_export_step_is_written_with_the_marker_at_the_end(step):
-    design = fx.open_design([("Sketch1", fx.sketch())], marker=0)
+    design = fr.open_design([("Sketch1", fs.sketch())], marker=0)
     writer = fx.FakeWriter()
     assert export_results.export_final(design, writer, lambda *a: True) is True
     assert writer.members["export.step"] == b"SOURCE-STEP"
@@ -136,9 +140,9 @@ def test_export_step_is_written_with_the_marker_at_the_end(step):
 
 
 def test_linked_feature_result_holds_the_bodies_of_the_linked_feature(step):
-    window = fx.body("Window", "Window", box=((0, 0, 0), (2, 3, 4)))
-    linked = fx.linked_feature(bodies=fx.Coll([window]))
-    design = fx.open_design([("Extrude42", fx.linked_item("Extrude42", [linked]))])
+    window = fx.body("Window", "Window", boundingBox=fx.bounding_box((0, 0, 0), (2, 3, 4)))
+    linked = fr.linked_feature(bodies=fx.Coll([window]))
+    design = fr.open_design([("Extrude42", fr.linked_item("Extrude42", [linked]))])
     writer = fx.FakeWriter()
     assert run_results(design, writer, lambda *a: True) is True
     rec = writer.members["designs/root/results/0.json"]
@@ -150,10 +154,10 @@ def test_linked_feature_result_holds_the_bodies_of_the_linked_feature(step):
 
 def test_linked_feature_result_is_read_with_the_marker_after_the_linked_feature(step):
     window = fx.body("Window", "Window")
-    linked = fx.RolledFeature("ExtrudeFeature", gates={"bodies": "after"}, bodies=fx.Coll([window]), name="Extrude16",
+    linked = fr.RolledFeature("ExtrudeFeature", gates={"bodies": "after"}, bodies=fx.Coll([window]), name="Extrude16",
                               parentComponent=fx.Obj("Component", name="Window"), healthState=0,
                               errorOrWarningMessage="", timelineObject=fx.Obj("TimelineObject", index=0))
-    design = fx.open_design([("Extrude16", linked), ("Extrude42", fx.linked_item("Extrude42", [linked]))])
+    design = fr.open_design([("Extrude16", linked), ("Extrude42", fr.linked_item("Extrude42", [linked]))])
     writer = fx.FakeWriter()
     run_results(design, writer, lambda *a: True)
     assert "designs/root/results/1.json" in writer.members

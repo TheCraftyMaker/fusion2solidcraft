@@ -2,13 +2,15 @@
 import pytest
 
 import fusion as fx
+
+import fusion_sketch as fs
 from fusion2solidcraft.bundle import BundleRefused, load_bundle
 from fusion_bundle_export.export import UnhealthyDesign, export_file
 
 
 def broken_design():
     return fx.FakeDesign([
-        fx.timeline_item("Sketch1", fx.sketch("Sketch1")),
+        fx.timeline_item("Sketch1", fs.sketch("Sketch1")),
         fx.timeline_item("Extrude1", fx.Obj("ExtrudeFeature"), state=2, message="Profile sketch is missing"),
     ])
 

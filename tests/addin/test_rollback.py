@@ -1,6 +1,9 @@
 import pytest
 
 import fusion as fx
+
+import fusion_sketch as fs
+import fusion_rollback as fr
 from fusion_bundle_export import export_results
 from fusion_bundle_export.export import export_design
 from fusion_bundle_export.export_features import export_features
@@ -8,9 +11,9 @@ from fusion_bundle_export.rollback import RollbackGuard
 
 
 def three_features(marker=3):
-    ents = [("Fillet%d" % i, fx.RolledFeature("FilletFeature", gates={"edgeSets": "before"}, edgeSets=fx.Coll([])))
+    ents = [("Fillet%d" % i, fr.RolledFeature("FilletFeature", gates={"edgeSets": "before"}, edgeSets=fx.Coll([])))
             for i in range(3)]
-    return fx.open_design(ents, marker)
+    return fr.open_design(ents, marker)
 
 
 def test_rollback_guard_restores_marker_on_exception():
@@ -48,10 +51,10 @@ def test_results_stop_restores_marker(monkeypatch):
 def test_export_design_leaves_marker_where_the_user_had_it(monkeypatch):
     monkeypatch.setattr(export_results, "new_step_exporter", fx.FakeStepExporter)
     owner = fx.body()
-    ext = fx.RolledFeature("ExtrudeFeature", gates={"profile": "before", "bodies": "after"},
+    ext = fr.RolledFeature("ExtrudeFeature", gates={"profile": "before", "bodies": "after"},
                            profile=fx.face(owner), bodies=fx.Coll([owner]), hasTwoExtents=False)
-    sk = fx.sketch("Sketch1")
-    design = fx.open_design([("Sketch1", sk), ("Extrude1", ext), ("Fillet1", fx.Obj("FilletFeature", edgeSets=fx.Coll([])))],
+    sk = fs.sketch("Sketch1")
+    design = fr.open_design([("Sketch1", sk), ("Extrude1", ext), ("Fillet1", fx.Obj("FilletFeature", edgeSets=fx.Coll([])))],
                             marker=1)
     writer = fx.FakeWriter()
     assert export_design(design, writer, lambda *a: True) is True
