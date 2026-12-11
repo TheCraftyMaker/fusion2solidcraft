@@ -126,6 +126,56 @@ def _sample(curve: dict, kind: str) -> List[float]:
     return _xy(pts[len(pts) // 2])
 
 
+_TOL = 1e-3  # cm: the spacing and extent tolerance of the offset geometry checks
+
+
+def _sub3(a, b):
+    return [x - y for x, y in zip(a, b)]
+
+
+def _dot3(a, b) -> float:
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _spacing(parent: dict, child: dict) -> Optional[float]:
+    """The recorded distance from a parent curve to its offset child in cm, or None when the pair is not a pair of parallel
+    lines or concentric circles or arcs, which are the only ones that this check can measure."""
+    pk, ck = _norm(parent["type"]), _norm(child["type"])
+    pg, cg = parent["geometry"], child["geometry"]
+    if pk == ck == "line":
+        d = _sub3(pg["end"], pg["start"])
+        n2 = _dot3(d, d)
+        if n2 == 0:
+            return None
+        e = _sub3(cg["end"], cg["start"])
+        if abs(_dot3(d, e)) < (1 - 1e-6) * math.sqrt(n2 * _dot3(e, e) or 1.0):
+            return None  # not parallel
+        w = _sub3(cg["start"], pg["start"])
+        k = _dot3(w, d) / n2
+        return math.sqrt(max(_dot3(w, w) - k * k * n2, 0.0))
+    if pk == ck and pk in ("circle", "arc") and "radius" in pg and "radius" in cg:
+        if math.dist(pg["center"], cg["center"]) > _TOL:
+            return None
+        return abs(pg["radius"] - cg["radius"])
+    return None
+
+
+def _same_extent(parent: dict, child: dict) -> bool:
+    """False when the child is a line whose ends lie elsewhere along the parent's direction: Fusion trimmed it, and
+    sketch.offset would keep the parent's extent."""
+    if _norm(parent["type"]) != "line" or _norm(child["type"]) != "line":
+        return True
+    pg, cg = parent["geometry"], child["geometry"]
+    d = _sub3(pg["end"], pg["start"])
+    length = math.sqrt(_dot3(d, d))
+    if length == 0:
+        return True
+    u = [x / length for x in d]
+    a = _dot3(_sub3(cg["start"], pg["start"]), u)
+    b = _dot3(_sub3(cg["end"], pg["start"]), u)
+    return (abs(a) < _TOL and abs(b - length) < _TOL) or (abs(b) < _TOL and abs(a - length) < _TOL)
+
+
 class _Offset:
     def __init__(self, parents: List[str], children: List[str], distance: dict, distance_index: int):
         self.parents, self.children = parents, children
@@ -182,8 +232,27 @@ class _Builder:
         if len(unpaired) == len(free):
             for (ci, ents), (di, dim) in zip(unpaired, free):
                 if len(ents) >= 2 and len(ents) % 2 == 0:
-                    found[ci] = _Offset(ents[: len(ents) // 2], ents[len(ents) // 2:], dim, di)
+                    off = _Offset(ents[: len(ents) // 2], ents[len(ents) // 2:], dim, di)
+                    if self._spacing_matches(off):
+                        found[ci] = off
         return found
+
+    def _spacing_matches(self, off: _Offset) -> bool:
+        """True unless the recorded spacing of a measurable parent and child differs from the dimension value. The order
+        pairing of an OffsetCurves dimension with no entities is only a guess, and a wrong pair gives a wrong distance."""
+        value = off.distance.get("value")
+        if value is None:
+            return True
+        parents = [self.curves[p] for p in off.parents if p in self.curves]
+        for child in (self.curves[c] for c in off.children if c in self.curves):
+            if len(off.parents) == 1 and len(parents) == 1:
+                spacings = [_spacing(parents[0], child)]
+            else:
+                spacings = [s for s in (_spacing(p, child) for p in parents) if s is not None]
+                spacings = [min(spacings, key=lambda s: abs(s - abs(value)))] if spacings else [None]
+            if spacings[0] is not None and abs(spacings[0] - abs(value)) > _TOL:
+                return False
+        return True
 
     def build(self) -> None:
         sketch = self.sketch
@@ -307,6 +376,14 @@ class _Builder:
             return False
         distance = self._dimension_value(off.distance)
         if distance is None:
+            return False
+        parent, child = self.curves.get(off.parents[0]), self.curves.get(off.children[0])
+        if len(off.parents) == 1 and parent and child and not _same_extent(parent, child):
+            self.loss(
+                SKETCH_CONSTRAINT_DROPPED,
+                f"sketch offset of {off.parents[0]} to {off.children[0]} was drawn as recorded: Fusion trimmed the offset curve",
+                "Add the offset in SolidCraft if the sketch must stay constrained.",
+            )
             return False
         first = self.curves[off.children[0]]
         params: Dict[str, object] = {"curves": parents, "distance": distance, "side": _sample(first, kinds[0])}

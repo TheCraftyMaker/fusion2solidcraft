@@ -216,8 +216,7 @@ def _sketch(state: _State, item) -> List[Loss]:
                 state.sketch_names.add(name)
                 renames += 1
                 name = _free_sketch_name(state, fusion_name)
-                steps[0]["params"]["name"] = name
-                steps[-1]["params"]["sketch"] = name
+                steps, built = build()
                 continue
             if command == "sketch.offset" and tuple(step["params"]["curves"]) not in refused:
                 # SolidCraft cannot make this offset (its curves would cross): draw the curves as Fusion has them.
