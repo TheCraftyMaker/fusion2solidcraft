@@ -29,7 +29,8 @@ from .report import (
 )
 from .session import StepFailed
 from .shape import TOLERANCE_MM, Undecided, deviation
-from .sketches import OffsetKey, offset_key, sketch_build
+from .sketch_offsets import OffsetKey, offset_key
+from .sketches import sketch_build
 from .topology import edge_at, is_seam
 from .units import point_mm
 
