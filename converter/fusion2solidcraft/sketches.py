@@ -55,6 +55,9 @@ def _xy(p) -> List[float]:
     return point_mm(list(p)[:2])
 
 
+_FULL_TURN_TOL = 1e-6  # rad: a sweep this close to 2 pi is a full ellipse that the recorded angles rounded
+
+
 def _elliptical_arc(g: dict) -> Tuple[List[List[float]], List[float], List[float]]:
     """Control points (cm), knots and weights of an elliptical arc as an exact rational quadratic B-spline.
 
@@ -75,7 +78,9 @@ def _elliptical_arc(g: dict) -> Tuple[List[List[float]], List[float], List[float
 
     start = g["start_angle"]
     sweep = g["end_angle"] - start
-    if sweep < 1e-9 or sweep > 2 * math.pi + 1e-9:
+    if abs(sweep - 2 * math.pi) <= _FULL_TURN_TOL:
+        sweep = 2 * math.pi
+    elif sweep < 1e-9 or sweep > 2 * math.pi:
         sweep = sweep % (2 * math.pi) or 2 * math.pi
     spans = max(1, math.ceil(sweep / (math.pi / 2) - 1e-9))
     step = sweep / spans

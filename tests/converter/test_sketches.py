@@ -669,3 +669,11 @@ def test_live_police_sketch_37_builds_without_loss(solidcraft_cli):
     finally:
         session.close()
     assert results[-1].get("status", "ok") != "failed"
+
+
+@pytest.mark.parametrize("excess", [1e-8, -1e-8, 1e-7])
+def test_sweep_that_is_two_pi_within_rounding_is_a_full_ellipse(excess):
+    record, _ = elliptical_arc(0.0, 2 * math.pi + excess)
+    params = arc_step(record)
+    assert len(params["points"]) == 9
+    assert params["points"][0] == pytest.approx(params["points"][-1], abs=1e-6)
