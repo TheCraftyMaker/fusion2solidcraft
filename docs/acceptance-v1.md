@@ -135,8 +135,9 @@ The 85 fallback items, grouped by the first loss of each item:
 | The picks lie on more than one body, item 73 | 1 |
 | The plane is not an offset plane, item 211 | 1 |
 
-The check after each feature compares the shape with `inspect.compare` and passes when the maximum surface deviation is
-0.01 mm or less. Face and edge count differences stay in the report as notes.
+After each feature, the check compares the face count, the edge count, the volume, the area and the bounding box.
+If only the face or edge counts are different, the check also runs `inspect.compare`. The check then passes when the
+maximum surface deviation is 0.01 mm or less. The report puts the count differences of that feature in `warnings`.
 
 The report gives the full message and the timeline index of each item.
 

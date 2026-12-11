@@ -4,7 +4,7 @@ import pytest
 
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.session import open_session
-from fusion2solidcraft.sketches import sketch_build, sketch_steps
+from fusion2solidcraft.sketches import offset_key, sketch_build, sketch_steps
 
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 PMAP = ParamMap(
@@ -141,6 +141,21 @@ def mm(point):
     return [point[0] * 10, point[1] * 10]
 
 
+def span_midpoints(params):
+    """Each rational quadratic span of the spline at its own t = 0.5, where the Bernstein weights are 1/4, 1/2, 1/4."""
+    pts, w = params["points"], params["weights"]
+    out = []
+    for i in range(0, len(pts) - 1, 2):
+        basis = [0.25 * w[i], 0.5 * w[i + 1], 0.25 * w[i + 2]]
+        out.append([sum(b * p[k] for b, p in zip(basis, pts[i:i + 3])) / sum(basis) for k in range(2)])
+    return out
+
+
+def ellipse_midpoints(at, start, sweep, spans):
+    """The ellipse points at the middle angle of each of `spans` equal spans, in mm."""
+    return [mm(at(start + (i + 0.5) * sweep / spans)) for i in range(spans)]
+
+
 def test_elliptical_arc_is_rational_quadratic():
     record, at = elliptical_arc(0.0, math.pi / 2)
     params = arc_step(record)
@@ -149,35 +164,68 @@ def test_elliptical_arc_is_rational_quadratic():
     assert params["weights"] == pytest.approx([1, math.cos(math.pi / 4), 1])
     assert params["knots"] == [0, 0, 0, 1, 1, 1]
     assert params["points"][0] == pytest.approx(mm(at(0.0)), abs=1e-9)
+    # The middle control point of a 90 degree span from the major axis is the corner (cx + a, cy + b) of the box.
+    assert params["points"][1] == pytest.approx(mm([1.0 + 2.0, 2.0 + 1.0]), abs=1e-9)
     assert params["points"][2] == pytest.approx(mm(at(math.pi / 2)), abs=1e-9)
+    assert span_midpoints(params) == [pytest.approx(p, abs=1e-9) for p in ellipse_midpoints(at, 0.0, math.pi / 2, 1)]
 
 
 def test_elliptical_arc_spans_at_most_90_degrees():
-    record, _ = elliptical_arc(0.0, math.radians(200))
+    record, at = elliptical_arc(0.0, math.radians(200))
     params = arc_step(record)
     mid = math.cos(math.radians(200) / 3 / 2)
     assert len(params["points"]) == 7
     assert params["knots"] == [0, 0, 0, 1, 1, 2, 2, 3, 3, 3]
     assert params["weights"] == pytest.approx([1, mid, 1, mid, 1, mid, 1])
+    expected = ellipse_midpoints(at, 0.0, math.radians(200), 3)
+    assert span_midpoints(params) == [pytest.approx(p, abs=1e-9) for p in expected]
 
 
 def test_elliptical_arc_wraps_two_pi():
-    record, _ = elliptical_arc(
-        5.963557816826171, 7.418917746441992, center=(0.9532790149701179, -0.58386840337352),
+    start, end = 5.963557816826171, 7.418917746441992
+    record, at = elliptical_arc(
+        start, end, center=(0.9532790149701179, -0.58386840337352),
         major=(-0.9309575239014576, -0.3651274964875519), a=0.03554998117390791, b=0.03,
     )
     g = record["geometry"]
     params = arc_step(record)
     assert params["points"][0] == pytest.approx(mm(g["start"]), abs=1e-6)
     assert params["points"][-1] == pytest.approx(mm(g["end"]), abs=1e-6)
+    assert span_midpoints(params) == [pytest.approx(p, abs=1e-9) for p in ellipse_midpoints(at, start, end - start, 1)]
 
 
 def test_elliptical_arc_with_downward_normal_runs_the_recorded_way():
-    record, _ = elliptical_arc(0.5, 2.0, normal=(0, 0, -1))
+    record, at = elliptical_arc(0.5, 2.0, normal=(0, 0, -1))
     g = record["geometry"]
     params = arc_step(record)
     assert params["points"][0] == pytest.approx(mm(g["start"]), abs=1e-6)
     assert params["points"][-1] == pytest.approx(mm(g["end"]), abs=1e-6)
+    assert span_midpoints(params) == [pytest.approx(p, abs=1e-9) for p in ellipse_midpoints(at, 0.5, 1.5, 1)]
+
+
+@pytest.mark.parametrize("normal", [(0, 0, 1), (0, 0, -1)])
+def test_offset_of_an_elliptical_arc_takes_its_side_on_the_curve(normal):
+    parent, _ = elliptical_arc(0.2, 1.4, normal=normal)
+    child, at = elliptical_arc(0.2, 1.4, a=2.3, b=1.3, normal=normal)
+    parent["id"], child["id"] = "ep", "ec"
+    record = sketch([parent, child], constraints=[{"type": "OffsetConstraint", "entities": ["ep", "ec"]}],
+                    dimensions=[{"type": "SketchOffsetDimension", "entities": ["ep", "ec"], "expression": "3",
+                                 "value": 0.3}])
+    steps, _ = sketch_steps(2, record, PMAP)
+    assert offset_params(steps)[0]["side"] == pytest.approx(mm(at(0.8)), abs=1e-9)
+
+
+def test_offset_of_an_ellipse_takes_its_side_on_the_curve():
+    def ellipse(cid, a, b):
+        return curve(cid, "SketchEllipse", {"center": [1, 2, 0], "major_axis": [0, 3, 0], "major_radius": a,
+                                            "minor_radius": b})
+
+    record = sketch([ellipse("ep", 2.0, 1.0), ellipse("ec", 2.3, 1.3)],
+                    constraints=[{"type": "OffsetConstraint", "entities": ["ep", "ec"]}],
+                    dimensions=[{"type": "SketchOffsetDimension", "entities": ["ep", "ec"], "expression": "3",
+                                 "value": 0.3}])
+    steps, _ = sketch_steps(2, record, PMAP)
+    assert offset_params(steps)[0]["side"] == pytest.approx(mm([1.0, 2.0 + 2.3]), abs=1e-9)
 
 
 def test_elliptical_arc_center_constraint_is_dropped_and_end_constraint_kept():
@@ -269,7 +317,7 @@ def test_offset_constraint_maps_to_sketch_offset():
 
 
 def test_refused_offset_draws_the_curves_and_drops_the_constraint():
-    steps, losses = sketch_steps(2, offset_sketch(), PMAP, None, {("f_p1",)})
+    steps, losses = sketch_steps(2, offset_sketch(), PMAP, None, {key_of_first_offset(offset_sketch())})
     assert "sketch.offset" not in commands(steps)
     assert commands(steps).count("sketch.line") == 3
     assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]
@@ -721,19 +769,39 @@ def test_offset_of_two_separate_curves_is_open():
 
 def test_offset_of_circles_and_arcs_that_close_is_a_loop():
     half = {"center": [0, 0, 0], "radius": 1.0}
-    curves = [curve("c", "SketchCircle", half),
+    curves = [curve("c", "SketchCircle", {"center": [5, 0, 0], "radius": 1.0}),
               curve("a1", "SketchArc", dict(half, start=[1, 0, 0], end=[-1, 0, 0])),
               curve("a2", "SketchArc", dict(half, start=[-1, 0, 0], end=[1, 0, 0])),
+              curve("oc", "SketchCircle", {"center": [5, 0, 0], "radius": 0.7}),
               curve("oa1", "SketchArc", {"center": [0, 0, 0], "radius": 0.7, "start": [0.7, 0, 0], "end": [-0.7, 0, 0]}),
               curve("oa2", "SketchArc", {"center": [0, 0, 0], "radius": 0.7, "start": [-0.7, 0, 0], "end": [0.7, 0, 0]})]
-    record = sketch(curves, constraints=[{"type": "Offset", "entities": ["a1", "a2", "oa1", "oa2"]}],
+    record = sketch(curves, constraints=[{"type": "Offset", "entities": ["c", "a1", "a2", "oc", "oa1", "oa2"]}],
                     dimensions=[{"type": "OffsetCurves", "entities": [], "expression": "-3 mm", "value": -0.3}])
     steps, _ = sketch_steps(2, record, PMAP)
+    assert offset_params(steps)[0]["curves"][0] == "c1"
     assert "chain" not in offset_params(steps)[0]
 
 
+def test_offset_pairing_checks_the_spacing_to_the_nearest_parallel_parent():
+    """oa lies 3 mm from a but 1 mm from b, so this order pairing of the constraint with the 3 mm dimension is wrong."""
+    curves = [curve("a", "SketchLine", {"start": [0, 0, 0], "end": [4, 0, 0]}),
+              curve("b", "SketchLine", {"start": [0, 0.4, 0], "end": [4, 0.4, 0]}),
+              curve("oa", "SketchLine", {"start": [0, 0.3, 0], "end": [4, 0.3, 0]}),
+              curve("ob", "SketchLine", {"start": [0, 0.7, 0], "end": [4, 0.7, 0]})]
+    record = sketch(curves, constraints=[{"type": "Offset", "entities": ["a", "b", "oa", "ob"]}],
+                    dimensions=[{"type": "OffsetCurves", "entities": [], "expression": "3 mm", "value": 0.3}])
+    steps, losses = sketch_steps(2, record, PMAP)
+    assert "sketch.offset" not in commands(steps)
+    assert "no distance dimension" in losses[0].message
+
+
+def key_of_first_offset(record):
+    steps, _ = sketch_steps(2, record, PMAP)
+    return offset_key(offset_params(steps)[0])
+
+
 def test_lost_offset_gives_one_loss_that_names_the_constraint_and_the_dimension():
-    steps, losses = sketch_steps(2, rectangle(), PMAP, None, {("f_a", "f_b", "f_c")})
+    steps, losses = sketch_steps(2, rectangle(), PMAP, None, {key_of_first_offset(rectangle())})
     assert "sketch.offset" not in commands(steps) and "sketch.dimension" not in commands(steps)
     assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]
     assert "Offset" in losses[0].message and "a, b, c, oa, ob, oc" in losses[0].message
@@ -750,7 +818,7 @@ def test_trimmed_offset_gives_one_loss_and_keeps_the_reason():
 
 
 def test_refusal_reason_goes_into_the_one_loss():
-    reasons = {("f_a", "f_b", "f_c"): "SolidCraft made 4 curves where Fusion recorded 3"}
+    reasons = {key_of_first_offset(rectangle()): "SolidCraft made 4 curves where Fusion recorded 3"}
     _, losses = sketch_steps(2, rectangle(), PMAP, None, reasons)
     assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]
     assert "made 4 curves" in losses[0].message
@@ -758,8 +826,32 @@ def test_refusal_reason_goes_into_the_one_loss():
 
 def test_offset_counts_name_the_recorded_children():
     counts = {}
-    sketch_build(2, rectangle(), PMAP, offset_counts=counts)
-    assert counts == {("f_a", "f_b", "f_c"): 3}
+    steps, _, _ = sketch_build(2, rectangle(), PMAP, offset_counts=counts)
+    assert counts == {offset_key(offset_params(steps)[0]): 3}
+
+
+def two_offsets_of_one_line():
+    """The line p1 with two offset copies: o1 at 3 mm and o2 at 5 mm."""
+    curves = [
+        curve("p1", "SketchLine", {"start": [0, 0, 0], "end": [2, 0, 0]}),
+        curve("o1", "SketchLine", {"start": [0, 0.3, 0], "end": [2, 0.3, 0]}),
+        curve("o2", "SketchLine", {"start": [0, 0.5, 0], "end": [2, 0.5, 0]}),
+    ]
+    constraints = [{"type": "OffsetConstraint", "entities": ["p1", "o1"]},
+                   {"type": "OffsetConstraint", "entities": ["p1", "o2"]}]
+    dimensions = [{"type": "SketchOffsetDimension", "entities": ["p1", "o1"], "expression": "3", "value": 0.3},
+                  {"type": "SketchOffsetDimension", "entities": ["p1", "o2"], "expression": "5", "value": 0.5}]
+    return sketch(curves, constraints=constraints, dimensions=dimensions)
+
+
+def test_two_offsets_of_the_same_curves_have_their_own_keys():
+    counts = {}
+    steps, _, _ = sketch_build(2, two_offsets_of_one_line(), PMAP, offset_counts=counts)
+    first, second = offset_params(steps)
+    assert counts == {offset_key(first): 1, offset_key(second): 1}
+    refused_steps, losses = sketch_steps(2, two_offsets_of_one_line(), PMAP, None, {offset_key(first)})
+    assert offset_params(refused_steps) == [second]
+    assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]
 
 
 @pytest.mark.solidcraft

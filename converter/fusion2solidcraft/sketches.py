@@ -58,13 +58,9 @@ def _xy(p) -> List[float]:
 _FULL_TURN_TOL = 1e-6  # rad: a sweep this close to 2 pi is a full ellipse that the recorded angles rounded
 
 
-def _elliptical_arc(g: dict) -> Tuple[List[List[float]], List[float], List[float]]:
-    """Control points (cm), knots and weights of an elliptical arc as an exact rational quadratic B-spline.
-
-    The angles run from the major axis, counterclockwise about `normal`. The sweep splits into spans of at most 90 degrees.
-    Each span has the circle's quadratic control points on the unit circle, with the middle weight cos(span / 2), and is
-    then scaled by the radii and placed on the major and minor axes.
-    """
+def _ellipse_place(g: dict) -> Callable[[float, float], List[float]]:
+    """The map from a point (x, y) of the unit circle to the ellipse in cm. The angles run from the major axis,
+    counterclockwise about `normal`."""
     cx, cy = g["center"][0], g["center"][1]
     ux, uy = g["major_axis"][0], g["major_axis"][1]
     length = math.hypot(ux, uy) or 1.0
@@ -76,12 +72,29 @@ def _elliptical_arc(g: dict) -> Tuple[List[List[float]], List[float], List[float
     def place(x: float, y: float) -> List[float]:
         return [cx + a * x * ux + b * y * vx, cy + a * x * uy + b * y * vy]
 
+    return place
+
+
+def _arc_sweep(g: dict) -> Tuple[float, float]:
+    """The start angle and the sweep (0 to 2 pi) of an elliptical arc in radians."""
     start = g["start_angle"]
     sweep = g["end_angle"] - start
     if abs(sweep - 2 * math.pi) <= _FULL_TURN_TOL:
         sweep = 2 * math.pi
     elif sweep < 1e-9 or sweep > 2 * math.pi:
         sweep = sweep % (2 * math.pi) or 2 * math.pi
+    return start, sweep
+
+
+def _elliptical_arc(g: dict) -> Tuple[List[List[float]], List[float], List[float]]:
+    """Control points (cm), knots and weights of an elliptical arc as an exact rational quadratic B-spline.
+
+    The angles run from the major axis, counterclockwise about `normal`. The sweep splits into spans of at most 90 degrees.
+    Each span has the circle's quadratic control points on the unit circle, with the middle weight cos(span / 2), and is
+    then scaled by the radii and placed on the major and minor axes.
+    """
+    place = _ellipse_place(g)
+    start, sweep = _arc_sweep(g)
     spans = max(1, math.ceil(sweep / (math.pi / 2) - 1e-9))
     step = sweep / spans
     weight = math.cos(step / 2)
@@ -127,6 +140,12 @@ def _sample(curve: dict, kind: str) -> List[float]:
         mid = a0 + (-sweep if clockwise else sweep) / 2
         r = math.hypot(s[0] - c[0], s[1] - c[1])
         return _xy([c[0] + r * math.cos(mid), c[1] + r * math.sin(mid)])
+    if kind == "e":
+        return _xy(_ellipse_place(g)(1.0, 0.0))
+    if _norm(curve["type"]) == "ellipticalarc":
+        start, sweep = _arc_sweep(g)
+        mid = start + sweep / 2
+        return _xy(_ellipse_place(g)(math.cos(mid), math.sin(mid)))
     pts = g.get("fit_points") or g.get("control_points") or [g.get("center", [0, 0])]
     return _xy(pts[len(pts) // 2])
 
@@ -207,6 +226,15 @@ def _closed_loop(curves: List[dict]) -> bool:
     return all(any(j != i and math.dist(p, q) < _TOL for j, q in points) for i, p in points)
 
 
+OffsetKey = Tuple[Tuple[str, ...], object, Tuple[float, ...]]
+
+
+def offset_key(params: dict) -> OffsetKey:
+    """The key of a sketch.offset step: its parent curve ids, its distance and its side point. Two offsets of the same
+    curves have different keys when their distance or side differs."""
+    return tuple(params["curves"]), params["distance"], tuple(params["side"])
+
+
 class _Offset:
     def __init__(self, parents: List[str], children: List[str], distance: dict, distance_index: int):
         self.parents, self.children = parents, children
@@ -223,8 +251,8 @@ class _Builder:
         sketch: dict,
         params: ParamMap,
         body_name: Optional[BodyName] = None,
-        refused_offsets: Collection[Tuple[str, ...]] = (),
-        offset_counts: Optional[Dict[Tuple[str, ...], int]] = None,
+        refused_offsets: Collection[OffsetKey] = (),
+        offset_counts: Optional[Dict[OffsetKey, int]] = None,
     ):
         self.index, self.sketch, self.params, self.body_name = index, sketch, params, body_name
         self.refused_offsets = refused_offsets
@@ -273,19 +301,15 @@ class _Builder:
         return found
 
     def _spacing_matches(self, off: _Offset) -> bool:
-        """True unless the recorded spacing of a measurable parent and child differs from the dimension value. The order
+        """True unless a child's spacing to its nearest measurable parent differs from the dimension value. The order
         pairing of an OffsetCurves dimension with no entities is only a guess, and a wrong pair gives a wrong distance."""
         value = off.distance.get("value")
         if value is None:
             return True
         parents = [self.curves[p] for p in off.parents if p in self.curves]
         for child in (self.curves[c] for c in off.children if c in self.curves):
-            if len(off.parents) == 1 and len(parents) == 1:
-                spacings = [_spacing(parents[0], child)]
-            else:
-                spacings = [s for s in (_spacing(p, child) for p in parents) if s is not None]
-                spacings = [min(spacings, key=lambda s: abs(s - abs(value)))] if spacings else [None]
-            if spacings[0] is not None and abs(spacings[0] - abs(value)) > _TOL:
+            spacings = [s for s in (_spacing(p, child) for p in parents) if s is not None]
+            if spacings and abs(min(spacings) - abs(value)) > _TOL:
                 return False
         return True
 
@@ -409,11 +433,6 @@ class _Builder:
     def _offset(self, off: _Offset) -> Optional[str]:
         """Add the sketch.offset step for `off` and return None, or return why the curves are drawn as recorded."""
         parents = [self.ids.get(p) for p in off.parents]
-        key = tuple(parents)
-        if key in self.refused_offsets:
-            if isinstance(self.refused_offsets, Mapping):
-                return self.refused_offsets[key]
-            return "SolidCraft refused the offset"
         if any(p is None for p in parents):
             return "a parent curve was not drawn"
         kinds = [_curve_kind(self.curves[c]) for c in off.children if c in self.curves]
@@ -430,6 +449,11 @@ class _Builder:
         if len(off.parents) == 1 or not _closed_loop([self.curves[p] for p in off.parents if p in self.curves]):
             # Without this SolidCraft offsets the whole chain that the curves touch, and Fusion offsets only these.
             params["chain"] = False
+        key = offset_key(params)
+        if key in self.refused_offsets:
+            if isinstance(self.refused_offsets, Mapping):
+                return self.refused_offsets[key]
+            return "SolidCraft refused the offset"
         self.steps.append({"command": "sketch.offset", "params": params})
         self.offset_counts[key] = len(off.children)
         if len(off.parents) == 1 and len(off.children) == 1:
@@ -601,16 +625,16 @@ def sketch_build(
     sketch: dict,
     params: ParamMap,
     body_name: Optional[BodyName] = None,
-    refused_offsets: Collection[Tuple[str, ...]] = (),
-    offset_counts: Optional[Dict[Tuple[str, ...], int]] = None,
+    refused_offsets: Collection[OffsetKey] = (),
+    offset_counts: Optional[Dict[OffsetKey, int]] = None,
 ) -> Tuple[List[Step], List[Loss], Dict[str, str]]:
     """Steps that build one sketch, the losses of what they leave out, and the map from the Fusion id of each curve to the
     curve id that SolidCraft gives it. The map leaves out a curve whose SolidCraft id is not known (an offset of a chain made
     it) and every projected curve, whose numbering is not checked. The sketch always maps. `body_name` gives the SolidCraft
-    name of a Fusion body token, or None for a body that SolidCraft does not have. An offset whose parent curve ids are in
-    `refused_offsets` is not made: its curves are drawn as they are, and a mapping from those ids to a reason puts the reason
+    name of a Fusion body token, or None for a body that SolidCraft does not have. An offset whose `offset_key` is in
+    `refused_offsets` is not made: its curves are drawn as they are, and a mapping from that key to a reason puts the reason
     into the loss. `offset_counts`, when given, receives the number of curves that Fusion recorded for each offset step, by
-    the ids of its parent curves."""
+    its `offset_key`."""
     builder = _Builder(index, sketch, params, body_name, refused_offsets, offset_counts)
     builder.build()
     return builder.steps, builder.losses, {k: v for k, v in builder.ids.items() if k in builder.curves and k not in builder.projected_ids}
@@ -621,7 +645,7 @@ def sketch_steps(
     sketch: dict,
     params: ParamMap,
     body_name: Optional[BodyName] = None,
-    refused_offsets: Collection[Tuple[str, ...]] = (),
+    refused_offsets: Collection[OffsetKey] = (),
 ) -> Tuple[List[Step], List[Loss]]:
     """`sketch_build` without the curve map."""
     steps, losses, _ = sketch_build(index, sketch, params, body_name, refused_offsets)

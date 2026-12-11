@@ -70,6 +70,30 @@ def test_derive_imports_with_transform_and_loss(tmp_path):
     assert ctx.bodies.sc_name("tk") == "Chassis" and ctx.bodies.find("Body", "Chassis") == "tk"
 
 
+def test_derive_of_a_held_name_moves_and_binds_the_renamed_body(tmp_path):
+    """SolidCraft refuses the name of a removed body, so the import gives `Chassis (2)`: the move, the body map and a
+    warning use that name."""
+    session = FakeSession()
+    session.held_names = {"Chassis"}
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 20, 10, 10)]
+    ctx = context(derive_bundle(tmp_path, feature=derive_feature(transform=TRANSLATE)), session)
+    steps = MAPPERS["Derive"](ctx)
+    assert steps[0]["params"]["bodies"] == ["Chassis (2)"]
+    assert ctx.bodies.sc_name("tk") == "Chassis (2)"
+    assert [w for w in ctx.warnings if "'Chassis (2)'" in w and "'Chassis'" in w] != []
+
+
+def test_derive_whose_import_is_refused_does_not_map(tmp_path):
+    from fusion2solidcraft.session import ImportRefused
+
+    session = FakeSession()
+    session.import_error = ImportRefused("the STEP file is refused")
+    ctx = context(derive_bundle(tmp_path), session)
+    with pytest.raises(NotMapped, match="the STEP file is refused"):
+        MAPPERS["Derive"](ctx)
+    assert not ctx.bodies.has("tk")
+
+
 def test_derive_without_transform_is_the_identity(tmp_path):
     session = FakeSession()
     session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 20, 10, 10)]

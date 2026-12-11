@@ -29,7 +29,7 @@ from .report import (
 )
 from .session import StepFailed
 from .shape import TOLERANCE_MM, Undecided, deviation
-from .sketches import sketch_build
+from .sketches import OffsetKey, offset_key, sketch_build
 from .units import point_mm
 
 SHAPE_CHECKPOINT = "shape"
@@ -192,8 +192,8 @@ def _sketch(state: _State, item) -> List[Loss]:
     def bodies(token: str) -> Optional[str]:
         return state.bodies.sc_name(token) if state.bodies.has(token) else None
 
-    refused: Dict[Tuple[str, ...], str] = {}  # the parent curve ids of each offset that is drawn as recorded, and why
-    counts: Dict[Tuple[str, ...], int] = {}  # the number of curves that Fusion recorded for each offset step
+    refused: Dict[OffsetKey, str] = {}  # each offset step that is drawn as recorded, and why
+    counts: Dict[OffsetKey, int] = {}  # the number of curves that Fusion recorded for each offset step
     dropped_steps: List[dict] = []
 
     curve_ids: Dict[str, str] = {}
@@ -219,8 +219,6 @@ def _sketch(state: _State, item) -> List[Loss]:
                 break
             key, made = wrong
             refused[key] = f"SolidCraft made {made} curves where Fusion recorded {counts[key]}"
-            steps, built = build()
-            continue
         except StepFailed as err:
             step = steps[err.step] if 0 <= err.step < len(steps) else None
             command = step["command"] if step else "?"
@@ -229,26 +227,27 @@ def _sketch(state: _State, item) -> List[Loss]:
                 state.sketch_names.add(name)
                 renames += 1
                 name = _free_sketch_name(state, fusion_name)
-                steps, built = build()
-                continue
-            if command == "sketch.offset" and tuple(step["params"]["curves"]) not in refused:
+            elif command == "sketch.offset" and offset_key(step["params"]) not in refused:
                 # SolidCraft cannot make this offset (its curves would cross): draw the curves as Fusion has them.
-                refused[tuple(step["params"]["curves"])] = f"SolidCraft refused sketch.offset: {err.message}"
-                steps, built = build()
-                continue
-            if not dropped and (command.startswith("sketch.constraint.") or command == "sketch.dimension"):
+                refused[offset_key(step["params"])] = f"SolidCraft refused sketch.offset: {err.message}"
+            elif not dropped and (command.startswith("sketch.constraint.") or command == "sketch.dimension"):
                 dropped = True
                 extra.append(Loss(SKETCH_CONSTRAINT_DROPPED, item.index,
                                    f"SolidCraft refused {command} {step['params']}: {err.message}",
                                    "Add the constraint in SolidCraft if the sketch must stay constrained."))
                 dropped_steps.append(step)
                 steps = steps[: err.step] + steps[err.step + 1:]
-                continue
-            return _sketch_failed(state, item, built + extra, name, f"step {command}: {err.message}")
+                continue  # the same steps without the refused one: no new build
+            else:
+                return _sketch_failed(state, item, built + extra, name, f"step {command}: {err.message}")
         except (McpServerExited, McpTimeout):
             raise
         except McpError as err:
             return _sketch_failed(state, item, built + extra, name, str(err))
+        try:
+            steps, built = build()
+        except Exception as err:
+            return _sketch_failed(state, item, built + extra, name, f"{type(err).__name__}: {err}")
     losses = built + extra
     state.sketches[item.index] = name
     state.sketch_names.add(name)
@@ -282,9 +281,9 @@ def _made_curves(reply) -> Optional[int]:
     return len(curves) if isinstance(curves, list) else None
 
 
-def _batch_checked(session, steps: List[dict], counts: Dict[Tuple[str, ...], int]):
+def _batch_checked(session, steps: List[dict], counts: Dict[OffsetKey, int]):
     """Run the sketch steps. When an offset made another number of curves than Fusion recorded for it, SolidCraft has
-    offset more or fewer curves than Fusion did, so the sketch is taken back and the parent ids of that offset are
+    offset more or fewer curves than Fusion did, so the sketch is taken back and the key of that offset step is
     returned with the number made. The result is (results, None) otherwise. A sketch without an offset needs no checkpoint."""
     if not any(step["command"] == "sketch.offset" for step in steps):
         return session.batch(steps), None
@@ -294,12 +293,13 @@ def _batch_checked(session, steps: List[dict], counts: Dict[Tuple[str, ...], int
     except (McpServerExited, McpTimeout):
         raise
     except Exception:
-        session.forget(SKETCH_GUARD)
+        # A batch is all or nothing, but the restore makes sure that no part of a refused batch stays.
+        session.restore(SKETCH_GUARD)
         raise
     for step, reply in zip(steps, results):
         if step["command"] != "sketch.offset":
             continue
-        key, made = tuple(step["params"]["curves"]), _made_curves(reply)
+        key, made = offset_key(step["params"]), _made_curves(reply)
         if made is not None and key in counts and made != counts[key]:
             session.restore(SKETCH_GUARD)
             return results, (key, made)
@@ -427,7 +427,7 @@ def _check_shape(ctx: FeatureContext, subset: List[dict], expected: dict, hints:
     """The check again for a feature that failed on the face or edge counts alone: the bodies must agree in volume,
     area and bounding box, and each SolidCraft body must lie within TOLERANCE_MM of Fusion's body from
     results/<index>.step. The count differences go into `notes`. Any other outcome is `counted` with the reasons
-    that the shape compare adds."""
+    that the shape compare adds. A SolidCraft error in the compare is one of those reasons."""
     geometry = check_result({"bodies": subset}, expected, hints, counts=False)
     data = ctx.bundle.result_step(ctx.index)
     if not geometry.ok or data is None:
@@ -436,29 +436,45 @@ def _check_shape(ctx: FeatureContext, subset: List[dict], expected: dict, hints:
     session = ctx.session
     session.checkpoint(SHAPE_CHECKPOINT)
     try:
-        taken = set(session.body_names())
-        created = session.insert_step(data, sc_component(session, bodies[0].get("component")))
-        if len(created) != len(bodies) or taken & set(created):
-            return counted
-        found = {b["token"]: name for b, name in zip(bodies, created)}
-        reasons = []
-        for token, partner in geometry.pairs.items():
-            try:
-                largest = deviation(session, partner, found[token]).max_mm
-            except Undecided as err:
-                reasons.append(f"{partner}: SolidCraft could not compare the shape with Fusion's body ({err})")
-                continue
-            if largest > TOLERANCE_MM:
-                reasons.append(f"{partner}: shape differs from Fusion's body: the surfaces deviate by up to "
-                               f"{largest:.4g} mm (limit {TOLERANCE_MM:g} mm)")
-    finally:
+        reasons = _shape_reasons(session, data, bodies, geometry.pairs)
+    except (McpServerExited, McpTimeout):
+        raise  # the server cannot restore after it stopped or hung
+    except McpError as err:
         session.restore(SHAPE_CHECKPOINT)
+        return CheckOutcome(False, counted.reasons + [f"the shape compare with Fusion's bodies could not run: {err}"])
+    except BaseException:
+        session.restore(SHAPE_CHECKPOINT)
+        raise
+    session.restore(SHAPE_CHECKPOINT)
+    if reasons is None:
+        return counted
     if reasons:
         return CheckOutcome(False, counted.reasons + reasons)
     measured = {b["name"]: sc_body(b) for b in subset}
     notes = [f"{partner}: {note}" for token, partner in geometry.pairs.items()
              for note in count_differences(measured[partner], fusion_body(next(b for b in bodies if b["token"] == token)))]
     return CheckOutcome(True, [], geometry.pairs, notes)
+
+
+def _shape_reasons(session, data: bytes, bodies: List[dict], pairs: Dict[str, str]) -> Optional[List[str]]:
+    """Import Fusion's bodies from `data` and compare each SolidCraft partner with its Fusion body. Returns the shape
+    differences, or None when the import did not give one new body for each Fusion body."""
+    taken = set(session.body_names())
+    created = session.insert_step(data, sc_component(session, bodies[0].get("component")))
+    if len(created) != len(bodies) or taken & set(created):
+        return None
+    found = {b["token"]: name for b, name in zip(bodies, created)}
+    reasons = []
+    for token, partner in pairs.items():
+        try:
+            largest = deviation(session, partner, found[token]).max_mm
+        except Undecided as err:
+            reasons.append(f"{partner}: SolidCraft could not compare the shape with Fusion's body ({err})")
+            continue
+        if largest > TOLERANCE_MM:
+            reasons.append(f"{partner}: shape differs from Fusion's body: the surfaces deviate by up to "
+                           f"{largest:.4g} mm (limit {TOLERANCE_MM:g} mm)")
+    return reasons
 
 
 def _seams(session, body: dict) -> int:

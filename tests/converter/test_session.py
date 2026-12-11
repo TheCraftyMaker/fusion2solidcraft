@@ -87,11 +87,66 @@ def test_import_step_takes_the_second_name_when_only_the_wanted_one_is_held(fake
     assert fake_session.body_names() == ["B", "C", "Body1 (2)", "Body"]
 
 
+def name_attempts(session, wanted):
+    """The names that the session tried to give a body after the temporary one: `wanted` and its numbered names."""
+    steps = [s["params"] for c in fake_log(session) if c[0] == "batch" for s in c[1]["commands"]]
+    return [p["name"] for p in steps if p["name"] == wanted or p["name"].startswith(wanted + " (")]
+
+
 def test_import_step_with_every_candidate_name_held_raises_import_refused(fake_session):
     fake_session._client.call("hold", {"names": ["Body1"] + [f"Body1 ({n})" for n in range(2, sc.MAX_NAME_TRIES + 1)]})
     with pytest.raises(sc.ImportRefused):
         fake_session.import_step(b"x", ["Body1", "Body"])
     assert fake_session.body_names() == ["B", "C"]
+    assert len(name_attempts(fake_session, "Body1")) == sc.MAX_NAME_TRIES
+
+
+def test_import_step_takes_the_last_candidate_name(fake_session):
+    fake_session._client.call("hold", {"names": ["Body1"] + [f"Body1 ({n})" for n in range(2, sc.MAX_NAME_TRIES)]})
+    last = f"Body1 ({sc.MAX_NAME_TRIES})"
+    assert fake_session.import_step(b"x", ["Body1", "Body"]) == [last, "Body"]
+
+
+class StubClient:
+    """A client without a server: checkpoints count up, file.insert_step raises `insert_error`, and every restore
+    raises McpError."""
+
+    def __init__(self, insert_error):
+        self.insert_error = insert_error
+        self.calls = []
+        self.checkpoints = 0
+
+    def call(self, tool, args, timeout=None):
+        self.calls.append((tool, args))
+        if tool == "inspect_design":
+            return {"bodies": []}
+        if args.get("id") == sc.CMD_CHECKPOINT:
+            self.checkpoints += 1
+            return {"checkpoint": self.checkpoints}
+        if args.get("id") == sc.CMD_IMPORT_STEP:
+            raise self.insert_error
+        if args.get("id") == sc.CMD_RESTORE:
+            raise sc.McpError("the restore failed")
+        return {}
+
+
+@pytest.mark.parametrize("error_type", [sc.McpServerExited, sc.McpTimeout])
+def test_a_dead_or_hung_server_during_the_import_skips_the_restore(tmp_path, error_type):
+    client = StubClient(error_type("gone"))
+    session = SolidCraftSession(client, str(tmp_path))
+    with pytest.raises(sc.McpError) as caught:
+        session.import_step(b"x", ["Wall"])
+    assert type(caught.value) is error_type
+    assert [a["id"] for t, a in client.calls if t == "call_command" and a["id"] == sc.CMD_RESTORE] == []
+
+
+def test_cli_version_with_a_non_zero_exit_raises(monkeypatch):
+    def run(argv, **kwargs):
+        return sc.subprocess.CompletedProcess(argv, 3, stdout="solidcraft-cli 0.60.1\n", stderr="licence missing\n")
+
+    monkeypatch.setattr(sc.subprocess, "run", run)
+    with pytest.raises(sc.McpError, match="licence missing"):
+        sc._cli_version("solidcraft-cli")
 
 
 def test_refused_insert_step_raises_import_refused_and_restores_design(fake_session):

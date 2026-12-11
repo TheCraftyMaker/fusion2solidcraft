@@ -128,9 +128,12 @@ class SolidCraftSession:
             missing = [n for n in final if n not in present]
             if missing:
                 raise ValueError(f"the imported bodies could not take the names {missing}")
+        except (McpServerExited, McpTimeout):
+            # The server cannot restore after it stopped or hung, and a second wait gains nothing.
+            raise
         except Exception as err:
             self._command(CMD_RESTORE, {"checkpoint": guard})
-            if isinstance(err, (StepFailed, McpError)) and not isinstance(err, (McpServerExited, McpTimeout)):
+            if isinstance(err, (StepFailed, McpError)):
                 raise ImportRefused(str(err)) from err
             raise
         self._command(CMD_RESTORE, {"checkpoint": guard, "forget": True})
@@ -145,7 +148,7 @@ class SolidCraftSession:
         final = []
         for temp, wanted in zip(temps, names):
             candidate, n, last = wanted, 2, None
-            while n <= MAX_NAME_TRIES:
+            while n <= MAX_NAME_TRIES + 1:  # the wanted name, then the numbered names (2) to (MAX_NAME_TRIES)
                 if candidate not in used and candidate not in names[len(final) + 1:]:
                     self._command(CMD_CHECKPOINT, {})
                     attempt = self._last_checkpoint_id
@@ -218,6 +221,8 @@ def _cli_version(cli):
         done = subprocess.run([cli, "--version"], capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.SubprocessError) as err:
         raise McpError(f"{cli} --version failed: {err}") from err
+    if done.returncode != 0:
+        raise McpError(f"{cli} --version exited with code {done.returncode}: {(done.stdout + done.stderr).strip()}")
     return done.stdout + done.stderr
 
 

@@ -213,6 +213,7 @@ def test_offset_that_solidcraft_refuses_keeps_the_sketch(make_bundle):
     assert [i["status"] for i in report.items] == ["sketch", "converted"]
     assert [loss.code for loss in report.items[0]["losses"]] == [SKETCH_CONSTRAINT_DROPPED]
     assert [s["command"] for s in session.calls("batch")[-2][1]].count("sketch.offset") == 0
+    assert ("restore", SKETCH_GUARD) in session.log and ("forget", SKETCH_GUARD) not in session.log
 
 
 def three_side_offset_bundle(make_bundle):
@@ -256,6 +257,37 @@ def test_offset_that_makes_the_recorded_number_of_curves_is_kept(make_bundle):
     assert report.items[0]["losses"] == []
     assert sum("sketch.offset" in [s["command"] for s in steps] for _, steps in session.calls("batch")) == 1
     assert session._snapshots == {}
+
+
+def _sketch_build_fails_on_retry(monkeypatch):
+    from fusion2solidcraft import convert as convert_module
+
+    real, calls = convert_module.sketch_build, []
+
+    def build(*args, **kwargs):
+        calls.append(1)
+        if len(calls) > 1:
+            raise RuntimeError("broken retry")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(convert_module, "sketch_build", build)
+
+
+@pytest.mark.parametrize("retry", ["wrong-count", "refused-offset", "rename"])
+def test_a_failed_retry_build_loses_only_the_sketch(make_bundle, monkeypatch, retry):
+    session = fake()
+    if retry == "wrong-count":
+        session.effects["sketch.offset"] = offset_made(["l1", "l2", "l3", "l4"])
+    elif retry == "refused-offset":
+        session.fail["sketch.offset"] = lambda params: True
+    else:
+        session.fail["sketch.create"] = lambda params: StepFailed(0, "another feature is called `Sketch1`")
+    _sketch_build_fails_on_retry(monkeypatch)
+    report, _ = run(three_side_offset_bundle(make_bundle), session)
+    assert report.items[0]["status"] == "sketch"
+    assert report.items[0]["losses"][-1].code == FEATURE_NOT_SUPPORTED
+    assert "broken retry" in report.items[0]["losses"][-1].message
+    assert report.items[1]["status"] == "fallback"
 
 
 def test_sketch_without_offset_makes_no_checkpoint(make_bundle):
@@ -577,6 +609,31 @@ def test_feature_compare_leaves_no_bodies(make_bundle, monkeypatch):
     run(plate_bundle(make_bundle), session)
     assert seen == [(["Body1"], ["Body1"], True)]
     assert len(session.calls("compare")) == 1
+    assert ("restore", "shape") in session.log
+
+
+@pytest.mark.parametrize("error_name", ["McpTimeout", "McpServerExited"])
+def test_a_dead_or_hung_server_in_the_shape_compare_skips_the_restore(make_bundle, error_name):
+    from fusion2solidcraft import mcp_client
+
+    session = counts_only(fake(), 0.001)
+    _failing(session, "insert_step", getattr(mcp_client, error_name)("gone"))
+    with pytest.raises(ConversionError):
+        run(plate_bundle(make_bundle), session)
+    assert ("restore", "shape") not in session.log
+
+
+def test_a_refused_shape_import_keeps_the_geometry_loss(make_bundle):
+    from fusion2solidcraft.mcp_client import McpError
+
+    session = counts_only(fake(), 0.001)
+    _failing(session, "insert_step", McpError("the STEP file is refused"), lambda data, component=0: data == b"STEP-1")
+    report, _ = run(plate_bundle(make_bundle), session)
+    item = report.items[1]
+    assert item["status"] == "fallback"
+    assert [loss.code for loss in item["losses"]] == [FEATURE_GEOMETRY_DIFFERS]
+    assert "edges 14, Fusion 12" in item["losses"][0].message
+    assert "the STEP file is refused" in item["losses"][0].message
     assert ("restore", "shape") in session.log
 
 
