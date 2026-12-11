@@ -1,0 +1,8 @@
+{
+  "path": ["converter", "addin", "tests", "spike"],
+  "format": ["python"],
+  "ignore": ["tests/fixtures/**", "**/__pycache__/**", "**/.venv/**"],
+  "threshold": 0,
+  "minLines": 5,
+  "minTokens": 50
+}
