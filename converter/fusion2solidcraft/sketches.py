@@ -58,13 +58,9 @@ def _xy(p) -> List[float]:
 _FULL_TURN_TOL = 1e-6  # rad: a sweep this close to 2 pi is a full ellipse that the recorded angles rounded
 
 
-def _elliptical_arc(g: dict) -> Tuple[List[List[float]], List[float], List[float]]:
-    """Control points (cm), knots and weights of an elliptical arc as an exact rational quadratic B-spline.
-
-    The angles run from the major axis, counterclockwise about `normal`. The sweep splits into spans of at most 90 degrees.
-    Each span has the circle's quadratic control points on the unit circle, with the middle weight cos(span / 2), and is
-    then scaled by the radii and placed on the major and minor axes.
-    """
+def _ellipse_place(g: dict) -> Callable[[float, float], List[float]]:
+    """The map from a point (x, y) of the unit circle to the ellipse in cm. The angles run from the major axis,
+    counterclockwise about `normal`."""
     cx, cy = g["center"][0], g["center"][1]
     ux, uy = g["major_axis"][0], g["major_axis"][1]
     length = math.hypot(ux, uy) or 1.0
@@ -76,12 +72,29 @@ def _elliptical_arc(g: dict) -> Tuple[List[List[float]], List[float], List[float
     def place(x: float, y: float) -> List[float]:
         return [cx + a * x * ux + b * y * vx, cy + a * x * uy + b * y * vy]
 
+    return place
+
+
+def _arc_sweep(g: dict) -> Tuple[float, float]:
+    """The start angle and the sweep (0 to 2 pi) of an elliptical arc in radians."""
     start = g["start_angle"]
     sweep = g["end_angle"] - start
     if abs(sweep - 2 * math.pi) <= _FULL_TURN_TOL:
         sweep = 2 * math.pi
     elif sweep < 1e-9 or sweep > 2 * math.pi:
         sweep = sweep % (2 * math.pi) or 2 * math.pi
+    return start, sweep
+
+
+def _elliptical_arc(g: dict) -> Tuple[List[List[float]], List[float], List[float]]:
+    """Control points (cm), knots and weights of an elliptical arc as an exact rational quadratic B-spline.
+
+    The angles run from the major axis, counterclockwise about `normal`. The sweep splits into spans of at most 90 degrees.
+    Each span has the circle's quadratic control points on the unit circle, with the middle weight cos(span / 2), and is
+    then scaled by the radii and placed on the major and minor axes.
+    """
+    place = _ellipse_place(g)
+    start, sweep = _arc_sweep(g)
     spans = max(1, math.ceil(sweep / (math.pi / 2) - 1e-9))
     step = sweep / spans
     weight = math.cos(step / 2)
@@ -127,6 +140,12 @@ def _sample(curve: dict, kind: str) -> List[float]:
         mid = a0 + (-sweep if clockwise else sweep) / 2
         r = math.hypot(s[0] - c[0], s[1] - c[1])
         return _xy([c[0] + r * math.cos(mid), c[1] + r * math.sin(mid)])
+    if kind == "e":
+        return _xy(_ellipse_place(g)(1.0, 0.0))
+    if _norm(curve["type"]) == "ellipticalarc":
+        start, sweep = _arc_sweep(g)
+        mid = start + sweep / 2
+        return _xy(_ellipse_place(g)(math.cos(mid), math.sin(mid)))
     pts = g.get("fit_points") or g.get("control_points") or [g.get("center", [0, 0])]
     return _xy(pts[len(pts) // 2])
 
@@ -282,19 +301,15 @@ class _Builder:
         return found
 
     def _spacing_matches(self, off: _Offset) -> bool:
-        """True unless the recorded spacing of a measurable parent and child differs from the dimension value. The order
+        """True unless a child's spacing to its nearest measurable parent differs from the dimension value. The order
         pairing of an OffsetCurves dimension with no entities is only a guess, and a wrong pair gives a wrong distance."""
         value = off.distance.get("value")
         if value is None:
             return True
         parents = [self.curves[p] for p in off.parents if p in self.curves]
         for child in (self.curves[c] for c in off.children if c in self.curves):
-            if len(off.parents) == 1 and len(parents) == 1:
-                spacings = [_spacing(parents[0], child)]
-            else:
-                spacings = [s for s in (_spacing(p, child) for p in parents) if s is not None]
-                spacings = [min(spacings, key=lambda s: abs(s - abs(value)))] if spacings else [None]
-            if spacings[0] is not None and abs(spacings[0] - abs(value)) > _TOL:
+            spacings = [s for s in (_spacing(p, child) for p in parents) if s is not None]
+            if spacings and abs(min(spacings) - abs(value)) > _TOL:
                 return False
         return True
 
