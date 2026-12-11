@@ -101,7 +101,8 @@ class BodyMap:
 @dataclass
 class FeatureContext:
     """One timeline item for a mapper. `sketches` maps a sketch's timeline index to its SolidCraft name, or to None
-    when the sketch could not be built. Losses that a mapper records go to `losses`, notes for the whole report to `warnings`."""
+    when the sketch could not be built. `sketch_refs` maps it to the feature id that SolidCraft gave the sketch and the map
+    from Fusion curve ids to SolidCraft curve ids. Losses that a mapper records go to `losses`, notes for the whole report to `warnings`."""
 
     bundle: Any
     index: int
@@ -110,6 +111,7 @@ class FeatureContext:
     params: ParamMap
     session: Any
     sketches: Dict[int, Optional[str]] = field(default_factory=dict)
+    sketch_refs: Dict[int, Tuple[int, Dict[str, str]]] = field(default_factory=dict)
     losses: List[Loss] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     _topology: Dict[str, dict] = field(default_factory=dict, repr=False)
@@ -132,6 +134,14 @@ class FeatureContext:
         if text and not is_formula(text):
             return self.params.convert(text)
         return f"{cm_to_mm(value['value'])} mm"
+
+    def sketch_ref(self, sketch_index: int, curve_id: str) -> Optional[Tuple[int, str]]:
+        """The SolidCraft sketch feature id (an integer) and curve id of a Fusion sketch curve, or None when the sketch did not
+        build or SolidCraft's id for the curve is not known."""
+        ref = self.sketch_refs.get(sketch_index)
+        if ref is None or curve_id not in ref[1]:
+            return None
+        return ref[0], ref[1][curve_id]
 
     def result_bodies(self) -> List[dict]:
         """The bodies of results/<index>.json, or an empty list when the feature has no result."""

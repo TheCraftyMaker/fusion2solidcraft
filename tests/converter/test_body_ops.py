@@ -61,14 +61,15 @@ def bodymap(*tokens):
     return bodies
 
 
-def context(make_bundle, feature, result=None, bodies=None, session=None, sketch=None, params=()):
+def context(make_bundle, feature, result=None, bodies=None, session=None, sketch=None, params=(), sketch_refs=None):
     kind = feature["type"]
     path = make_bundle([timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, feature["name"], kind)],
                        features={1: feature}, sketches={0: sketch or rect_sketch(0)},
                        results={1: result} if result is not None else None)
     bundle = load_bundle(path)
     return FeatureContext(bundle=bundle, index=1, feature=bundle.feature(1), bodies=bodies or BodyMap(),
-                          params=ParamMap(list(params)), session=session or FakeSession(), sketches={0: "Sketch1"})
+                          params=ParamMap(list(params)), session=session or FakeSession(), sketches={0: "Sketch1"},
+                          sketch_refs=sketch_refs if sketch_refs is not None else {})
 
 
 def mapped(ctx, kind):
@@ -419,12 +420,36 @@ def test_split_by_a_sketch_line_on_a_moved_sketch(make_bundle):
     assert p["plane"]["origin"] == [5.0, 0.0, 5.0]
 
 
-def test_split_by_a_sketch_arc_does_not_map(make_bundle):
+def test_split_by_arc_uses_sketch_feature_id(make_bundle):
+    """The step holds the integer feature id that sketch.create returned in `sketch`, not the sketch name, and the SolidCraft curve id."""
+    ctx = context(make_bundle, split([body_pick("t1", "Body1", "bodies"), curve_tool("c1")]), bodies=bodymap("t1"),
+                  session=split_session(), sketch=line_sketch(), sketch_refs={0: (7, {"c0": "f_c0", "c1": "f_c1"})})
+    p = one_step(ctx, "SplitBody", "solid.split_body")
+    assert p["body"] == "Body1" and p["sketch"] == 7 and p["line"] == "f_c1" and "plane" not in p
+    assert type(p["sketch"]) is int
+
+
+def test_split_by_curve_of_unbuilt_sketch_not_mapped(make_bundle):
     ctx = context(make_bundle, split([body_pick("t1", "Body1", "bodies"), curve_tool("c1")]), bodies=bodymap("t1"),
                   session=split_session(), sketch=line_sketch())
     with pytest.raises(NotMapped) as err:
         mapped(ctx, "SplitBody")
-    assert "straight" in err.value.reason
+    assert "did not build" in err.value.reason
+
+
+def test_split_by_curve_without_a_solidcraft_id_not_mapped(make_bundle):
+    ctx = context(make_bundle, split([body_pick("t1", "Body1", "bodies"), curve_tool("c1")]), bodies=bodymap("t1"),
+                  session=split_session(), sketch=line_sketch(), sketch_refs={0: (7, {"c0": "f_c0"})})
+    with pytest.raises(NotMapped):
+        mapped(ctx, "SplitBody")
+
+
+def test_split_of_two_bodies_by_an_arc_makes_one_step_each(make_bundle):
+    picks = [body_pick("t1", "Body1", "bodies"), body_pick("t2", "Body2", "bodies"), curve_tool("c1")]
+    ctx = context(make_bundle, split(picks), bodies=bodymap("t1", "t2"), session=split_session(), sketch=line_sketch(),
+                  sketch_refs={0: (7, {"c1": "f_c1"})})
+    steps = mapped(ctx, "SplitBody")
+    assert [(s["params"]["body"], s["params"]["name"]) for s in steps] == [("Body1", "Split1"), ("Body2", "Split1 (2)")]
 
 
 def test_split_by_a_sketch_line_that_is_not_extended_does_not_map(make_bundle):
@@ -521,6 +546,36 @@ def test_live_split_body(solidcraft_cli, tmp_path):
     assert by_name["Split1"] == "converted" and by_name["Split2"] == "converted", report.items
     assert report.final_check["ok"] is True, report.final_check
     assert len(bodies) == 6
+
+
+@pytest.mark.solidcraft
+@pytest.mark.parametrize("kind", ["arc", "spline"])
+def test_live_split_by_a_sketch_curve(solidcraft_cli, kind):
+    """A box split by an arc or a spline (probe p6): the sketch feature id from the sketch.create reply and the curve id
+    from the curve map give two bodies."""
+    from fusion2solidcraft.sketches import sketch_build
+    from test_sketches import curve, nurbs, sketch as sketch_record, PMAP
+    geometry = {"SketchArc": {"center": [0.5, -0.3333333333, 0], "normal": [0, 0, 1], "reference_vector": [1, 0, 0],
+                              "radius": 1.1333333333, "start_angle": 0.0, "end_angle": 3.0, "start": [1.5, 0.2, 0],
+                              "end": [-0.5, 0.2, 0]},
+                "SketchFittedSpline": nurbs([[-0.5, 0.2, 0], [0.5, 0.8, 0], [1.5, 0.2, 0]], 2)}
+    ctype = "SketchArc" if kind == "arc" else "SketchFittedSpline"
+    record = sketch_record([curve("k", ctype, geometry[ctype])], name="SplitS")
+    steps, losses, ids = sketch_build(2, record, PMAP)
+    box = {"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10, "corner": [0, 0, 0],
+                                              "operation": "new", "body_name": "A", "name": "A"}}
+    session = open_session(cli=solidcraft_cli)
+    try:
+        results = session.batch([box] + steps)
+        feature = results[1]["sketch"]
+        ctx = FeatureContext(bundle=None, index=3, feature={}, bodies=BodyMap(), params=ParamMap([]), session=session,
+                             sketch_refs={2: (feature, ids)})
+        sketch_id, line = ctx.sketch_ref(2, "k")
+        reply = session.batch([{"command": "solid.split_body", "params": {"body": "A", "sketch": sketch_id, "line": line}}])[0]
+        bodies = [b["name"] for b in session.measure()["bodies"]]
+    finally:
+        session.close()
+    assert isinstance(feature, int) and len(bodies) == 2, (reply, bodies)
 
 
 @pytest.mark.solidcraft
