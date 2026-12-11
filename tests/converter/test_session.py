@@ -163,3 +163,41 @@ def test_save_overwrites_the_given_path(fake_session, tmp_path):
     fake_session.save(str(tmp_path / "out.sc"))
     save = next(c for c in fake_log(fake_session) if c[0] == sc.CMD_SAVE)
     assert save[1]["path"].endswith("out.sc") and save[1]["overwrite"] is True
+
+
+def import_calls(session):
+    """The commands that moved an import, in order: the insert, the move of its feature and the removal of its component."""
+    wanted = (sc.CMD_IMPORT_STEP, sc.CMD_MOVE_FEATURES, sc.CMD_DELETE_COMPONENT)
+    return [c for c in fake_log(session) if c[0] in wanted]
+
+
+def test_import_step_makes_an_independent_copy(fake_session):
+    fake_session.import_step(b"x", ["Wall", "Roof"])
+    insert = import_calls(fake_session)[0]
+    assert insert[1]["link"] is False and insert[1]["flatten"] is True
+
+
+def test_import_step_moves_the_import_into_the_component_and_removes_the_import_component(fake_session):
+    fake_session.import_step(b"x", ["Wall", "Roof"], "Supports")
+    assert [c[0] for c in import_calls(fake_session)] == [sc.CMD_IMPORT_STEP, sc.CMD_MOVE_FEATURES, sc.CMD_DELETE_COMPONENT]
+    assert import_calls(fake_session)[1][1] == {"features": [9], "component": "Supports"}
+    assert import_calls(fake_session)[2][1] == {"component": 7}
+
+
+def test_import_step_into_the_root_moves_to_the_root(fake_session):
+    fake_session.import_step(b"x", ["Wall", "Roof"])
+    assert import_calls(fake_session)[1][1] == {"features": [9], "component": 0}
+
+
+def test_import_step_leaves_the_import_component_when_the_move_is_refused(fake_session):
+    """A component that is placed more than once refuses component.move_features. The import then stays in its own
+    component, which is better than losing Fusion's bodies."""
+    fake_session._client.call("flags", {"refuse_move": True})
+    assert fake_session.import_step(b"x", ["Wall", "Roof"], "Supports") == ["Wall", "Roof"]
+    assert [c[0] for c in import_calls(fake_session)] == [sc.CMD_IMPORT_STEP, sc.CMD_MOVE_FEATURES]
+
+
+def test_insert_step_makes_an_independent_copy_and_keeps_the_import_component(fake_session):
+    assert fake_session.insert_step(b"x") == ["X1", "X2"]
+    assert [c[0] for c in import_calls(fake_session)] == [sc.CMD_IMPORT_STEP]
+    assert import_calls(fake_session)[0][1]["link"] is False

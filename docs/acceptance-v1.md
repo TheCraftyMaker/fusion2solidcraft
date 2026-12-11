@@ -128,6 +128,18 @@ So the rebuild has no error, but the two parameters do not drive the geometry, a
 
 Counted over all 236 items, including the 48 sketches, the efficiency of v1 is 105 of 236, which is 44.5%.
 
+### Component structure: pass
+
+A fallback import goes into the Fusion component of its bodies. The converter inserts the STEP file as an independent copy,
+moves the import feature into that component, and deletes the empty `importN` component.
+The conversion of the same bundle then has no `importN` component and no linked source. The counts are the same as before
+(105 converted, 83 fallback, 48 sketches), no item changed its status, and the final compare agrees.
+The component tree matches the Fusion design:
+
+- Root `Body`: 31 bodies, among them `Body86`, `Body87`, `Body91` and `Body92`, which Fusion also holds in the root.
+- `Supports`: 12 bodies.
+- `Window`: 1 body, in a component directly under the root.
+
 ## Fallbacks by reason
 
 The 83 fallback items, grouped by the first loss of each item:

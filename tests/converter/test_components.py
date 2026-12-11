@@ -34,7 +34,8 @@ def test_occurrence_places_component(bundle):
     """The first Occurrence makes the component Support and leaves it at the origin, because a second Occurrence of
     Support follows. That one moves Support:1 to x = 30 mm, then places a copy turned 90 degrees at y = 40 mm."""
     ctx = context(bundle, 0)
-    assert MAPPERS["Occurrence"](ctx) == [{"command": "component.create", "params": {"name": "Support", "grounded": False}}]
+    assert MAPPERS["Occurrence"](ctx) == [{"command": "component.create", "params": {
+        "name": "Support", "parent": 0, "grounded": False}}]
     assert ctx.losses == []
     assert MAPPERS["Occurrence"](context(bundle, 3)) == [
         {"command": "occurrence.move", "params": {"occurrence": "Support:1", "to_matrix": [

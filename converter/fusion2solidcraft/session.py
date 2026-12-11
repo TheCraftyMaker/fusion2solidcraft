@@ -1,5 +1,6 @@
 """A SolidCraft session: the commands that one `solidcraft-cli mcp` server takes while it builds the whole design."""
 
+import logging
 import os
 import shutil
 
@@ -19,7 +20,12 @@ CMD_ACTIVATE = "component.activate"
 CMD_COMPONENTS = "component.list"
 CMD_VISIBILITY = "browser.visibility"
 
+CMD_MOVE_FEATURES = "component.move_features"
+CMD_DELETE_COMPONENT = "component.delete"
+
 MAX_NAME_TRIES = 50
+
+log = logging.getLogger(__name__)
 
 
 class ImportRefused(Exception):
@@ -97,8 +103,9 @@ class SolidCraftSession:
 
     def import_step(self, data, names, component=0):
         """Import STEP bytes as bodies into a component (the root by default) and rename them, in order, to `names`.
-        Returns the final names. The import goes into the active component and takes its placement, so the component
-        is activated first.
+        Returns the final names. SolidCraft puts an import in a new component of the active component, named after the
+        file, so the component is activated first. The import feature then moves into `component` itself, and the new
+        component is deleted: the bodies belong to `component`, as they do in Fusion, with no `importN` component.
 
         On any failure the design goes back to its state before the call.
         """
@@ -108,9 +115,11 @@ class SolidCraftSession:
         self._command(CMD_CHECKPOINT, {})
         guard = self._last_checkpoint_id
         try:
-            created = self.insert_step(data, component)
+            reply = self._insert(data, component)
+            created = reply.get("created_bodies", [])
             if len(created) != len(names):
                 raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")
+            self._move_import(reply, component)
             # Two phases through unique temporary names, so a swap such as [A, B] -> [B, A] cannot collide.
             temps = [f"__f2s_tmp_{self._import_count}_{i}" for i in range(len(created))]
             self.batch([{"command": CMD_RENAME, "params": {"body": o, "name": t}} for o, t in zip(created, temps)])
@@ -162,13 +171,35 @@ class SolidCraftSession:
 
     def insert_step(self, data, component=0):
         """Import STEP bytes as bodies into a component and return the names that SolidCraft gives them. Nothing is
-        renamed: body.rename also renames a removed body of the same name in the features that use it."""
+        renamed: body.rename also renames a removed body of the same name in the features that use it. The bodies stay
+        in the import's own component."""
+        return self._insert(data, component).get("created_bodies", [])
+
+    def _insert(self, data, component):
+        """Run file.insert_step on STEP bytes in a component. The reply names the import's feature and component.
+        The copy is independent (no source link), because the temporary file goes away with the session."""
         self._import_count += 1
         path = os.path.join(self._workdir, f"import{self._import_count}.step")
         with open(path, "wb") as handle:
             handle.write(data)
         self.activate(component)
-        return self._command(CMD_IMPORT_STEP, {"path": path, "flatten": True}).get("created_bodies", [])
+        return self._command(CMD_IMPORT_STEP, {"path": path, "flatten": True, "link": False})
+
+    def _move_import(self, reply, component):
+        """Move the import feature, with its bodies, from the import's own component into `component` and delete the
+        empty import component. The geometry stays where it is in the world. SolidCraft refuses the move for a component
+        that has more than one placement and changes nothing then, so the import stays in its own component. A failed
+        move or delete never costs the import itself."""
+        feature, own = reply.get("feature"), reply.get("component")
+        if feature is None or own is None:
+            return
+        try:
+            self._command(CMD_MOVE_FEATURES, {"features": [feature], "component": component})
+            self._command(CMD_DELETE_COMPONENT, {"component": own})
+        except (McpServerExited, McpTimeout):
+            raise
+        except McpError as err:
+            log.warning("the import stays in its own component %r: %s", reply.get("component_name"), err)
 
     def remove_bodies(self, names):
         self.batch([{"command": CMD_REMOVE_BODY, "params": {"bodies": list(names)}}])

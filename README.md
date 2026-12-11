@@ -57,6 +57,15 @@ target, or that meet a profile that does, and builds each other profile with `op
 with a probe: it joins the profiles in a checkpoint, counts the shells of the design, and goes back. When the shells cannot
 be read or SolidCraft refuses the probe, the extrude stays one join and the usual check decides whether it converts.
 
+### Fallback bodies and components
+
+The converter keeps the Fusion component of each body. When a feature falls back, it imports Fusion's result bodies from
+`results/<index>.step`. `file.insert_step` puts an import in a new component named after the file. The converter makes the
+import an independent copy (`link: false`), moves the import feature into the Fusion component with
+`component.move_features`, and deletes the empty import component. The bodies then sit directly in their component, and
+the geometry stays where it is in the world. A body of the Fusion root design, and a body of a derive, go to the root.
+When SolidCraft refuses the move, which it does for a component that has more than one placement, the import stays in its own component.
+
 ### Exit codes
 
 - 0: done. The code is also 0 when the final compare with `export.step` differs. The console and the report show the difference.

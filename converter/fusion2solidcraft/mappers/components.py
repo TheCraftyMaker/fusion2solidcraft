@@ -71,7 +71,8 @@ def map_occurrence(ctx: FeatureContext) -> List[dict]:
                 "occurrence": f"{component}:1", "to_matrix": _matrix_mm(earlier[0]["transform"])}})
         # A copy takes the transform of its source, so it always moves.
         return steps + [{"command": "occurrence.copy", "params": {"component": component}}, move]
-    steps = [{"command": "component.create", "params": {"name": component, "grounded": False}}]
+    # Only top-level occurrences map, so the component goes under the root, not under the component that is active.
+    steps = [{"command": "component.create", "params": {"name": component, "parent": 0, "grounded": False}}]
     if not _is_identity(matrix) and not later:
         raise NotMapped(f"the component {component} would move at once, and its features would be built in the world "
                         "frame, while Fusion's results are in the component frame", SUGGESTION)
