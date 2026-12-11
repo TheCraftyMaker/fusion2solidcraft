@@ -10,7 +10,7 @@ from fusion2solidcraft.mappers import MAPPERS
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.picks import Unresolved
 from fusion2solidcraft.report import Report
-from fusion2solidcraft.session import open_session
+from fusion2solidcraft.launch import open_session
 from scfakes import FakeSession, box_cm, box_mm, box_topology, rect_sketch, timeline_item
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bundles" / "emboss.fusion-bundle"

@@ -3,7 +3,8 @@ import math
 import pytest
 
 from fusion2solidcraft.params import ParamMap
-from fusion2solidcraft.session import open_session
+from fusion2solidcraft.launch import open_session
+from fusion2solidcraft.sketch_offsets import OffsetSteps
 from fusion2solidcraft.sketches import offset_key, sketch_build, sketch_steps
 
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -825,9 +826,9 @@ def test_refusal_reason_goes_into_the_one_loss():
 
 
 def test_offset_counts_name_the_recorded_children():
-    counts = {}
-    steps, _, _ = sketch_build(2, rectangle(), PMAP, offset_counts=counts)
-    assert counts == {offset_key(offset_params(steps)[0]): 3}
+    offsets = OffsetSteps()
+    steps, _, _ = sketch_build(2, rectangle(), PMAP, offsets=offsets)
+    assert offsets.counts == {offset_key(offset_params(steps)[0]): 3}
 
 
 def two_offsets_of_one_line():
@@ -845,10 +846,10 @@ def two_offsets_of_one_line():
 
 
 def test_two_offsets_of_the_same_curves_have_their_own_keys():
-    counts = {}
-    steps, _, _ = sketch_build(2, two_offsets_of_one_line(), PMAP, offset_counts=counts)
+    offsets = OffsetSteps()
+    steps, _, _ = sketch_build(2, two_offsets_of_one_line(), PMAP, offsets=offsets)
     first, second = offset_params(steps)
-    assert counts == {offset_key(first): 1, offset_key(second): 1}
+    assert offsets.counts == {offset_key(first): 1, offset_key(second): 1}
     refused_steps, losses = sketch_steps(2, two_offsets_of_one_line(), PMAP, None, {offset_key(first)})
     assert offset_params(refused_steps) == [second]
     assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]

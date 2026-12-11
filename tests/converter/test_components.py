@@ -8,7 +8,7 @@ from fusion2solidcraft.convert import convert
 from fusion2solidcraft.mappers import MAPPERS
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import Report
-from fusion2solidcraft.session import open_session
+from fusion2solidcraft.launch import open_session
 from scfakes import FakeSession
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bundles" / "components.fusion-bundle"

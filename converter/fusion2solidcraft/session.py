@@ -1,14 +1,9 @@
-"""A SolidCraft session: one `solidcraft-cli mcp` server that builds the whole design."""
+"""A SolidCraft session: the commands that one `solidcraft-cli mcp` server takes while it builds the whole design."""
 
 import os
-import re
 import shutil
-import subprocess
-import tempfile
 
-from .mcp_client import McpClient, McpError, McpServerExited, McpTimeout
-
-MIN_VERSION = (0, 60, 1)
+from .mcp_client import McpError, McpServerExited, McpTimeout
 
 # SolidCraft command ids, found with find_commands.
 CMD_CHECKPOINT = "edit.checkpoint"
@@ -23,10 +18,6 @@ CMD_SKETCH_INSPECT = "sketch.inspect"
 CMD_ACTIVATE = "component.activate"
 CMD_COMPONENTS = "component.list"
 CMD_VISIBILITY = "browser.visibility"
-
-CONNECT_ENV = "SOLIDCRAFT_CONNECT"
-TOKEN_ENV = "SOLIDCRAFT_TOKEN"
-
 
 MAX_NAME_TRIES = 50
 
@@ -206,53 +197,3 @@ class SolidCraftSession:
         if command_id == CMD_CHECKPOINT:
             self._last_checkpoint_id = reply["checkpoint"]
         return reply
-
-
-def check_version(text):
-    """Raise McpError unless `solidcraft-cli --version` output names a version of at least MIN_VERSION."""
-    found = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
-    if found is None or tuple(int(n) for n in found.groups()) < MIN_VERSION:
-        needed = ".".join(str(n) for n in MIN_VERSION)
-        raise McpError(f"SolidCraft {needed} or later is required, but the CLI says {text.strip()!r}")
-
-
-def _cli_version(cli):
-    try:
-        done = subprocess.run([cli, "--version"], capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError) as err:
-        raise McpError(f"{cli} --version failed: {err}") from err
-    if done.returncode != 0:
-        raise McpError(f"{cli} --version exited with code {done.returncode}: {(done.stdout + done.stderr).strip()}")
-    return done.stdout + done.stderr
-
-
-def open_session(connect=False, cli="solidcraft-cli", allow_paths=()):
-    """Start a SolidCraft MCP server and return a session.
-
-    connect=True drives the running app at the address in SOLIDCRAFT_CONNECT (host:port, and SOLIDCRAFT_TOKEN if the app
-    needs one). Otherwise a headless server runs. The server may read and write only the session's temp folder and
-    `allow_paths`.
-    """
-    check_version(_cli_version(cli))
-    workdir = tempfile.mkdtemp(prefix="f2s-")
-    argv = [cli, "mcp", "--structured"]
-    if connect:
-        address = os.environ.get(CONNECT_ENV)
-        if not address:
-            shutil.rmtree(workdir, ignore_errors=True)
-            raise McpError(f"set {CONNECT_ENV} to the app's host:port to use connect=True")
-        argv += ["--connect", address]
-        if os.environ.get(TOKEN_ENV):
-            argv += ["--token", os.environ[TOKEN_ENV]]
-    else:
-        argv.append("--headless")
-    for folder in (workdir, *allow_paths):
-        argv += ["--allow-path", os.path.abspath(folder)]
-    client = McpClient(argv)
-    try:
-        client.start()
-    except Exception:
-        client.close()
-        shutil.rmtree(workdir, ignore_errors=True)
-        raise
-    return SolidCraftSession(client, workdir)

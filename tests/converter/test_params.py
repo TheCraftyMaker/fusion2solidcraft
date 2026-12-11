@@ -3,7 +3,7 @@ import re
 import pytest
 
 from fusion2solidcraft.params import ParamMap, write_parameters
-from fusion2solidcraft.session import open_session
+from fusion2solidcraft.launch import open_session
 
 FACTORS = {"mm": 1.0, "cm": 10.0, "in": 25.4}
 

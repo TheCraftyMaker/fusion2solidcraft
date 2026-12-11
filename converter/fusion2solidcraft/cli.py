@@ -15,7 +15,7 @@ from .bundle import BundleRefused, load_bundle
 from .convert import ConversionError, convert
 from .mcp_client import McpError
 from .report import Report
-from .session import open_session
+from .launch import open_session
 
 log = logging.getLogger(__name__)
 

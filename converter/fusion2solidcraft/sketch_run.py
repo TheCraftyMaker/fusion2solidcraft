@@ -11,7 +11,7 @@ from .mcp_client import McpError, McpServerExited, McpTimeout
 from .offset_check import batch_checked
 from .report import FEATURE_NOT_SUPPORTED, SKETCH_CONSTRAINT_DROPPED, Loss
 from .session import StepFailed
-from .sketch_offsets import OffsetKey, offset_key
+from .sketch_offsets import OffsetKey, OffsetSteps, offset_key
 from .sketches import sketch_build
 from .topology import edge_at
 from .units import point_mm
@@ -74,7 +74,7 @@ class _SketchRun:
         self.sketch["name"] = self.name
         self.counts.clear()
         built, built_losses, ids = sketch_build(self.item.index, self.sketch, self.state.params, self._body,
-                                                self.refused, self.counts)
+                                                OffsetSteps(self.refused, self.counts))
         self.curve_ids.clear()
         self.curve_ids.update(ids)
         built = [s for s in built if s not in self.dropped_steps]

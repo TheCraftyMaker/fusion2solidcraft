@@ -5,7 +5,8 @@ import copy
 import pytest
 
 from fusion2solidcraft.mcp_client import McpError, McpServerExited
-from fusion2solidcraft.session import StepFailed, open_session
+from fusion2solidcraft.launch import open_session
+from fusion2solidcraft.session import StepFailed
 from fusion_bundle_export.zipwriter import BundleWriter
 
 FIELDS = {
