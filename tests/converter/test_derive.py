@@ -262,7 +262,8 @@ def test_a_failed_hide_is_a_note_and_the_compare_still_counts(tmp_path):
 @pytest.mark.solidcraft
 def test_live_hidden_body_is_left_out_of_the_compare_and_hidden_in_the_design(solidcraft_cli, tmp_path):
     """The export holds only the plate. Chassis is hidden in Fusion, so the compare leaves it out and SolidCraft hides it."""
-    from fusion2solidcraft.convert import _final_compare, _hide_in_design
+    from fusion2solidcraft.convert import _final_compare
+    from fusion2solidcraft.parity import hide_in_design as _hide_in_design
 
     export = live_step(solidcraft_cli, tmp_path, [[20, 10, 5, [0, 0, 0]]])
     session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])

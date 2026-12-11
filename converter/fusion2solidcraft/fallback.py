@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 from typing import List, Optional, Set, Tuple
 
@@ -9,6 +10,8 @@ from .context import NotMapped, sc_component, type_key
 from .mcp_client import McpServerExited, McpTimeout
 from .report import DERIVE_BASE_BODY, Loss
 from .session import ImportRefused
+
+log = logging.getLogger(__name__)
 
 
 class FallbackError(Exception):
@@ -161,6 +164,9 @@ def _derive_fallback(ctx) -> Optional[str]:
     except (McpServerExited, McpTimeout):
         raise
     except Exception as err:
+        # The derived bodies stay out and the reason goes into the loss, so the conversion goes on. The traceback goes
+        # to the log.
+        log.exception("timeline item %d: the derived bodies could not be moved to the Fusion transform", ctx.index)
         ctx.session.restore(DERIVE_CHECKPOINT)
         ctx.bodies.restore(DERIVE_CHECKPOINT)
         ctx.losses[:] = [l for l in ctx.losses if l.code != DERIVE_BASE_BODY]

@@ -1,21 +1,32 @@
-"""Shape parity for the final compare: two paired bodies agree when their surfaces deviate by at most TOLERANCE_MM.
+"""The final compare of the design with export.step, and its shape parity: two paired bodies agree when their surfaces
+deviate by at most TOLERANCE_MM.
 
 Volume, area and bounding box only pair the bodies. `inspect.compare` then measures the surface deviation of each
-pair, both ways. It changes no body, so neither input changes.
+pair, both ways. It changes no body, so neither input changes. The bodies of export.step are imported between two
+checkpoints, so the design is back as it was after the compare.
 """
 
 from __future__ import annotations
 
+import logging
+import re
+from collections import Counter
 from typing import Dict, List
 
-from .check import count_differences, differences, geometry_partners
+from .check import count_differences, differences, geometry_partners, sc_body
+from .mcp_client import McpError, McpServerExited, McpTimeout
 from .shape import TOLERANCE_MM, Undecided, deviation
 
+log = logging.getLogger(__name__)
 PASS, FAIL, UNDECIDED = "pass", "fail", "undecided"
 
 
 class ParityStopped(Exception):
     """The design may hold the bodies of export.step, so the final compare cannot go on."""
+
+
+# The errors that stop the conversion: no SolidCraft server is left, or the design may hold the bodies of export.step.
+FATAL_ERRORS = (McpServerExited, McpTimeout, ParityStopped)
 
 
 def judge(session, ours: dict, theirs: dict) -> dict:
@@ -67,3 +78,87 @@ def final_check(session, ours: List[dict], theirs: List[dict]) -> dict:
         out["notes"] = notes
     return out
 
+
+def hidden_names(bundle, bodies, session) -> List[str]:
+    """The SolidCraft bodies that stand for a body that Fusion hides. `bodies` is the BodyMap of the conversion."""
+    present = set(session.body_names())
+    tokens = bundle.hidden_body_tokens()
+    return sorted({bodies.sc_name(t) for t in tokens if bodies.has(t)} & present)
+
+
+def hide_in_design(session, names: List[str], check: dict) -> None:
+    """Hide the bodies in SolidCraft, as in Fusion, and name them in the notes of the final check."""
+    notes = check.setdefault("notes", [])
+    notes.append("hidden in Fusion, not in export.step: " + ", ".join(names))
+    try:
+        session.hide_bodies(names)
+    except (McpServerExited, McpTimeout):
+        raise
+    except McpError as err:
+        notes.append(f"SolidCraft could not hide these bodies: {', '.join(names)} ({err})")
+
+
+def compare_in_checkpoint(bundle, session, hidden) -> dict:
+    """Compare the bodies of the design, without the bodies in `hidden`, with the bodies of export.step, and take the
+    import back. Raises ParityStopped when the checkpoint cannot be restored."""
+    current = [b for b in session.measure()["bodies"] if b["name"] not in hidden]
+    session.checkpoint("final-compare")
+    try:
+        outcome = _compare_with_export(bundle, session, current)
+    except BaseException as first:
+        try:
+            session.restore("final-compare")
+        except Exception as err:
+            # The first error is raised, so the restore error and its traceback go to the log.
+            log.exception("The checkpoint could not be restored after an error in the final compare")
+            if isinstance(first, FATAL_ERRORS) or not isinstance(first, Exception):
+                raise first  # the first error says more than a failed restore after it
+            raise ParityStopped(f"the design may hold the bodies of export.step: {first}; "
+                                f"the checkpoint could not be restored: {err}") from first
+        raise
+    try:
+        session.restore("final-compare")
+    except FATAL_ERRORS:
+        raise
+    except McpError as err:
+        raise ParityStopped(f"the design may hold the bodies of export.step: the checkpoint could not be restored: {err}") from err
+    return outcome
+
+
+_STEP_BODY = re.compile(rb"(?:MANIFOLD_SOLID_BREP|BREP_WITH_VOIDS)\s*\(\s*'((?:[^']|'')*)'")
+
+
+def _step_body_names(data: bytes) -> List[str]:
+    return [m.group(1).replace(b"''", b"'").decode("latin-1") for m in _STEP_BODY.finditer(data)]
+
+
+def _count_reason(current: List[dict], data: bytes, imported: int) -> str:
+    """The body count difference, with the names that only one side has when export.step names its bodies."""
+    reason = f"body count {len(current)} in SolidCraft, {imported} in export.step"
+    step_names = _step_body_names(data)
+    if len(step_names) != imported:
+        return reason
+    ours = Counter(b["name"] for b in current)
+    theirs = Counter(step_names)
+    for side, names in (("SolidCraft", ours - theirs), ("export.step", theirs - ours)):
+        if names:
+            reason += f"; only in {side}: " + ", ".join(sorted(names.elements()))
+    return reason
+
+
+def _compare_with_export(bundle, session, current: List[dict]) -> dict:
+    data = bundle.export_step()
+    taken = set(session.body_names())
+    try:
+        created = session.insert_step(data)
+    except (McpServerExited, McpTimeout):
+        raise
+    except McpError as err:
+        return {"ok": False, "reasons": [f"export.step could not be imported: {err}"]}
+    if taken & set(created):
+        return {"ok": False, "reasons": [f"export.step bodies took names already in use: "
+                                         f"{', '.join(sorted(taken & set(created)))}"]}
+    if len(created) != len(current):
+        return {"ok": False, "reasons": [_count_reason(current, data, len(created))]}
+    imported = session.measure(created)["bodies"]
+    return final_check(session, [sc_body(b) for b in current], [sc_body(b) for b in imported])

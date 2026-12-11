@@ -69,6 +69,15 @@ def is_seam(edge: dict) -> bool:
     return "|" not in edge.get("name", "|")
 
 
+def seam_count(session, body: dict) -> int:
+    """SolidCraft's seam edges of a measured body. Only a closed curved face has one, so a body of planes needs no
+    topology."""
+    types = body.get("face_types")
+    if isinstance(types, dict) and set(types) <= {"plane"}:
+        return 0
+    return sum(1 for e in session.topology(body["name"]).get("edges", []) if is_seam(e))
+
+
 def _circle_distance(edge: dict, faces_by_name: dict, p: Sequence[float]) -> Optional[float]:
     """Distance from p to the circle of a curved edge that bounds a cylinder face, or None."""
     for face_name in edge.get("name", "").split("|"):

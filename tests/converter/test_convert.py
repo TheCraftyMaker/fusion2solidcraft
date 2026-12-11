@@ -1,7 +1,8 @@
 import pytest
 
 from fusion2solidcraft.bundle import load_bundle
-from fusion2solidcraft.convert import SKETCH_GUARD, ConversionError, convert
+from fusion2solidcraft.convert import ConversionError, convert
+from fusion2solidcraft.offset_check import SKETCH_GUARD
 from fusion2solidcraft.report import (
     FEATURE_GEOMETRY_DIFFERS,
     FEATURE_NOT_SUPPORTED,
@@ -260,7 +261,7 @@ def test_offset_that_makes_the_recorded_number_of_curves_is_kept(make_bundle):
 
 
 def _sketch_build_fails_on_retry(monkeypatch):
-    from fusion2solidcraft import convert as convert_module
+    from fusion2solidcraft import sketch_run as convert_module
 
     real, calls = convert_module.sketch_build, []
 
