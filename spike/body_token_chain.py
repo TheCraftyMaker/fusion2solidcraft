@@ -12,8 +12,34 @@ import adsk.core
 import adsk.fusion
 import json
 import time
+from collections import Counter
 
-from spike_common import PICK_FIELDS, as_list, kind_of
+
+
+# Properties of each feature type that hold the entities the user picked (targets, tools, faces, edges).
+PICK_FIELDS = {
+    'SplitBodyFeature': ['splitBodies', 'splittingTool'], 'RemoveFeature': ['itemToRemove'],
+    'CombineFeature': ['targetBody', 'toolBodies'], 'FilletFeature': ['edgeSets'], 'ShellFeature': ['inputEntities'],
+    'DeleteFaceFeature': ['deletedFaces'], 'MoveFeature': ['inputEntities'], 'OffsetFacesFeature': ['inputFaces'],
+}
+
+
+def as_list(v):
+    # Turns a Fusion collection (count and item), a list, an indexable object or one entity into a list.
+    if v is None:
+        return []
+    if hasattr(v, 'count') and hasattr(v, 'item') and not isinstance(v, (list, tuple)):
+        return [v.item(i) for i in range(v.count)]
+    if isinstance(v, (list, tuple)):
+        return list(v)
+    if hasattr(v, '__len__') and hasattr(v, '__getitem__'):
+        return [v[i] for i in range(len(v))]
+    return [v]
+
+
+def kind_of(ent):
+    return ent.objectType.split('::')[-1] if ent else 'None'
+
 
 PICK_TYPES = tuple(PICK_FIELDS)
 
@@ -33,29 +59,14 @@ def state_bodies(design):
 
 
 def duplicate_names(rows):
-    seen = {}
-    for r in rows:
-        key = (r['comp'], r['name'])
-        seen[key] = seen.get(key, 0) + 1
-    return sum(1 for n in seen.values() if n > 1)
-
-
-def owner_body(v):
-    # The body that a picked entity is, or belongs to. None for any other entity.
-    k = kind_of(v)
-    if k == 'BRepBody':
-        return v
-    return v.body if k in ('BRepFace', 'BRepEdge') else None
+    return sum(1 for n in Counter((r['comp'], r['name']) for r in rows).values() if n > 1)
 
 
 def picked_entities(ent, field):
     # The picks in one property, with the edges of a fillet edge set in place of the set.
     flat = []
     for v in as_list(getattr(ent, field)):
-        if kind_of(v).endswith('FilletEdgeSet'):
-            flat.extend(as_list(getattr(v, 'edges', None)))
-        else:
-            flat.append(v)
+        flat.extend(as_list(getattr(v, 'edges', None)) if kind_of(v).endswith('FilletEdgeSet') else [v])
     return flat
 
 
@@ -71,7 +82,8 @@ def picked_bodies(ent):
             continue
         for v in flat:
             try:
-                body = owner_body(v)
+                k = kind_of(v)
+                body = v if k == 'BRepBody' else (v.body if k in ('BRepFace', 'BRepEdge') else None)
                 if body is not None:
                     out[body.entityToken] = body_row(body)
             except RuntimeError as ex:
@@ -91,19 +103,14 @@ def latest_reporting_item(result, k, b):
     return None
 
 
-def state_distinct_tokens(state, k, b):
-    key = b['comp'] + '/' + b['name']
-    return len(set(st[key][0] for p, st in state.items() if p <= k and key in st))
-
-
 def body_case(b, k, kinds, result, state):
     # Compares the token of picked body b at marker k with the token that the latest reporting feature j recorded.
     j = latest_reporting_item(result, k, b)
-    case = {'state_distinct_tokens': None, 'k': k, 'ktype': kinds[k], 'j': j, 'jtype': None, 'body': b['name'],
-            'comp': b['comp'], 'verdict': 'unknown', 'T': b['tok'], 'Tj': None, 'proxy_k': b['proxy'],
-            'proxy_tok': b['proxy_tok']}
+    case = {'state_distinct_tokens': None, 'k': k, 'ktype': kinds[k], 'j': j, 'jtype': None, 'body': b['name'], 'comp': b['comp'],
+            'verdict': 'unknown', 'T': b['tok'], 'Tj': None, 'proxy_k': b['proxy'], 'proxy_tok': b['proxy_tok']}
     if j is None:
-        case['state_distinct_tokens'] = state_distinct_tokens(state, k, b)
+        key = b['comp'] + '/' + b['name']
+        case['state_distinct_tokens'] = len(set(st[key][0] for p, st in state.items() if p <= k and key in st))
         return case
     case['Tj'] = next(r['tok'] for r in result[j] if same_body(r, b))
     case['jtype'] = kinds[j]
@@ -113,8 +120,7 @@ def body_case(b, k, kinds, result, state):
 
 def record_results(tl, design, n):
     # Phase A: the bodies that each feature reports, and the state of all bodies after each item.
-    result, state, dup_positions, no_bodies_attr = {}, {}, {}, 0
-    t0 = time.perf_counter()
+    result, state, dup_positions, no_bodies_attr, t0 = {}, {}, {}, 0, time.perf_counter()
     for i in range(n):
         tl.markerPosition = i + 1
         ent = tl.item(i).entity
@@ -179,9 +185,8 @@ def main(cfg):
     start = tl.markerPosition
     t_start = time.perf_counter()
     try:
-        n = tl.count
-        kinds = [kind_of(tl.item(i).entity) for i in range(n)]
-        result, state, dup_positions = record_results(tl, design, n)
+        kinds = [kind_of(tl.item(i).entity) for i in range(tl.count)]
+        result, state, dup_positions = record_results(tl, design, len(kinds))
         cases, dup_at_k = compare_picks(tl, design, kinds, result, state)
         print_report(cases, dup_positions, dup_at_k, cfg.get('list_max', 60))
         with open(cfg['out_path'], 'w') as fh:

@@ -6,11 +6,35 @@
 # export of the root component, and the Fusion process memory. It never saves.
 import adsk.core
 import adsk.fusion
+import ctypes
+import ctypes.wintypes as wt
 import json
 import os
 import time
 
-from spike_common import kind_of, process_memory_gb
+
+class _PMC(ctypes.Structure):
+    _fields_ = [('cb', wt.DWORD), ('PageFaultCount', wt.DWORD), ('PeakWorkingSetSize', ctypes.c_size_t),
+                ('WorkingSetSize', ctypes.c_size_t), ('QuotaPeakPagedPoolUsage', ctypes.c_size_t),
+                ('QuotaPagedPoolUsage', ctypes.c_size_t), ('QuotaPeakNonPagedPoolUsage', ctypes.c_size_t),
+                ('QuotaNonPagedPoolUsage', ctypes.c_size_t), ('PagefileUsage', ctypes.c_size_t),
+                ('PeakPagefileUsage', ctypes.c_size_t), ('PrivateUsage', ctypes.c_size_t)]
+
+
+def process_memory_gb():
+    # Returns (private memory, peak private memory since the process started) of the Fusion process, in GiB.
+    k = ctypes.WinDLL('kernel32')
+    k.GetCurrentProcess.restype = wt.HANDLE
+    ps = ctypes.WinDLL('psapi')
+    ps.GetProcessMemoryInfo.argtypes = [wt.HANDLE, ctypes.POINTER(_PMC), wt.DWORD]
+    p = _PMC()
+    p.cb = ctypes.sizeof(p)
+    ps.GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(p), p.cb)
+    return round(p.PrivateUsage / 2**30, 3), round(p.PeakPagefileUsage / 2**30, 3)
+
+
+def kind_of(ent):
+    return ent.objectType.split('::')[-1] if ent else 'None'
 
 
 def mem_gb():

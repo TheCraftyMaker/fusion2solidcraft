@@ -4,18 +4,58 @@
 # The script never saves. It records the marker position at the start and puts it back in a finally block.
 import adsk.core
 import adsk.fusion
+import ctypes
+import ctypes.wintypes as wt
 import json
+import statistics
 import time
 
-from spike_common import PICK_FIELDS, as_list, kind_of, process_memory_gb
+# Properties of each feature type that hold the entities the user picked (targets, tools, faces, edges).
+ROLLBACK_PICK_FIELDS = {
+    'SplitBodyFeature': ['splitBodies', 'splittingTool'], 'RemoveFeature': ['itemToRemove'],
+    'CombineFeature': ['targetBody', 'toolBodies'], 'FilletFeature': ['edgeSets'], 'ShellFeature': ['inputEntities'],
+    'DeleteFaceFeature': ['deletedFaces'], 'MoveFeature': ['inputEntities'], 'OffsetFacesFeature': ['inputFaces'],
+    'ExtrudeFeature': ['profile'],
+}
 
-ROLLBACK_PICK_FIELDS = dict(PICK_FIELDS, ExtrudeFeature=['profile'])
-SLOW_ROLLBACK_S = 120
+
+class _PMC(ctypes.Structure):
+    _fields_ = [('cb', wt.DWORD), ('PageFaultCount', wt.DWORD), ('PeakWorkingSetSize', ctypes.c_size_t),
+                ('WorkingSetSize', ctypes.c_size_t), ('QuotaPeakPagedPoolUsage', ctypes.c_size_t),
+                ('QuotaPagedPoolUsage', ctypes.c_size_t), ('QuotaPeakNonPagedPoolUsage', ctypes.c_size_t),
+                ('QuotaNonPagedPoolUsage', ctypes.c_size_t), ('PagefileUsage', ctypes.c_size_t),
+                ('PeakPagefileUsage', ctypes.c_size_t), ('PrivateUsage', ctypes.c_size_t)]
 
 
 def mem_gb():
-    private, peak = process_memory_gb()
-    return {'private': private, 'peak_private': peak}
+    # Private memory and peak private memory since the process started, of the Fusion process, in GiB.
+    k = ctypes.WinDLL('kernel32')
+    k.GetCurrentProcess.restype = wt.HANDLE
+    ps = ctypes.WinDLL('psapi')
+    ps.GetProcessMemoryInfo.argtypes = [wt.HANDLE, ctypes.POINTER(_PMC), wt.DWORD]
+    p = _PMC()
+    p.cb = ctypes.sizeof(p)
+    ps.GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(p), p.cb)
+    return {'private': round(p.PrivateUsage / 2**30, 3), 'peak_private': round(p.PeakPagefileUsage / 2**30, 3)}
+
+
+def as_list(v):
+    # Turns a Fusion collection (count and item), a list, an indexable object or one entity into a list.
+    if v is None:
+        return []
+    if hasattr(v, 'count') and hasattr(v, 'item') and not isinstance(v, (list, tuple)):
+        return [v.item(i) for i in range(v.count)]
+    if isinstance(v, (list, tuple)):
+        return list(v)
+    if hasattr(v, '__len__') and hasattr(v, '__getitem__'):
+        return [v[i] for i in range(len(v))]
+    return [v]
+
+
+def kind_of(ent):
+    return ent.objectType.split('::')[-1] if ent else 'None'
+
+
 
 
 def capture(ent):
@@ -40,14 +80,6 @@ def capture(ent):
     else:
         out.update(tok=getattr(ent, 'entityToken', None))
     return out
-
-
-def read_picks(ent):
-    picks = []
-    for f in ROLLBACK_PICK_FIELDS.get(kind_of(ent), []):
-        for x in as_list(getattr(ent, f)):
-            picks.append(capture(x))
-    return picks
 
 
 def profile_read_failure(tl, i, ent):
@@ -90,7 +122,8 @@ def time_item(tl, i, kind, cfg):
     row['roll_s'] = round(time.perf_counter() - t0, 3)
     t1 = time.perf_counter()
     try:
-        picks = read_picks(tl.item(i).entity)
+        ent = tl.item(i).entity
+        picks = [capture(x) for f in ROLLBACK_PICK_FIELDS.get(kind_of(ent), []) for x in as_list(getattr(ent, f))]
         row['n'] = len(picks)
         if cfg.get('sample'):
             row['sample'] = picks[0] if picks else None
@@ -109,7 +142,7 @@ def time_items(tl, todo, cfg, t_start, rows):
         rows.append(row)
         if not cfg.get('quiet'):
             print(json.dumps(row))
-        if row['roll_s'] > SLOW_ROLLBACK_S:
+        if row['roll_s'] > 120:
             return 'slow_rollback'
     return 'ok'
 
@@ -125,12 +158,6 @@ def time_jumps(tl, start):
                           'forward_to_start_s': round(time.perf_counter() - t0, 3)}))
 
 
-def median(sorted_values):
-    n = len(sorted_values)
-    mid = n // 2
-    return sorted_values[mid] if n % 2 else (sorted_values[mid - 1] + sorted_values[mid]) / 2
-
-
 def print_type_summaries(rows):
     by = {}
     for r in rows:
@@ -138,7 +165,7 @@ def print_type_summaries(rows):
     for k, v in by.items():
         rs = sorted(r['roll_s'] for r in v)
         cs = [r['cap_s'] for r in v]
-        print(json.dumps({'type': k, 'n': len(v), 'roll_median_s': round(median(rs), 3), 'roll_max_s': rs[-1],
+        print(json.dumps({'type': k, 'n': len(v), 'roll_median_s': round(statistics.median(rs), 3), 'roll_max_s': rs[-1],
                           'roll_total_s': round(sum(rs), 3), 'cap_median_s': round(sorted(cs)[len(cs) // 2], 3),
                           'cap_total_s': round(sum(cs), 3), 'errors': sum('err' in r for r in v),
                           'items_with_no_picks': sum(1 for r in v if r.get('n') == 0)}))
