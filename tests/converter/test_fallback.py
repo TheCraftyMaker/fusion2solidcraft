@@ -83,6 +83,7 @@ def test_fallback_goes_on_when_solidcraft_refuses_the_import(make_bundle):
     apply_fallback(ctx, "item-4", loss())
     assert not bodies.has("ta")
     assert "SolidCraft refused the import" in ctx.losses[-1].message
+    assert "removed" in ctx.losses[-1].message and "A (token ta)" in ctx.losses[-1].message
     assert ctx.losses[-1].code == FEATURE_NOT_SUPPORTED
     assert any("refused the import" in w for w in ctx.warnings)
 

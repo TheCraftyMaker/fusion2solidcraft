@@ -7,6 +7,7 @@ within TOLERANCE_MM. Face and edge counts do not decide: they only describe how 
 
 from __future__ import annotations
 
+import math
 from typing import NamedTuple
 
 from .mcp_client import McpError, McpServerExited, McpTimeout
@@ -36,4 +37,6 @@ def deviation(session, a: str, b: str) -> Deviation:
     largest = measured.get("max_mm") if isinstance(measured, dict) else None
     if isinstance(largest, bool) or not isinstance(largest, (int, float)):
         raise Undecided("the reply of inspect.compare has no max_mm")
+    if not (math.isfinite(largest) and largest >= 0):
+        raise Undecided(f"the reply of inspect.compare has max_mm {largest}, which is not a distance")
     return Deviation(float(largest), bool(reply.get("identical")))

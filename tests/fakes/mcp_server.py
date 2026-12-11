@@ -4,7 +4,10 @@ import json
 import sys
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "normal"
-state = {"initialized": False, "client": None, "checkpoints": 0, "snapshots": {}, "bodies": ["B", "C"], "held": [], "refuse_insert": False, "exit_on_rename": False, "log": []}
+state = {
+    "initialized": False, "client": None, "checkpoints": 0, "snapshots": {}, "bodies": ["B", "C"], "held": [],
+    "refuse_insert": False, "exit_on_rename": False, "log": [],
+}
 
 
 def reply(request_id, result=None, error=None):

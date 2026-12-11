@@ -33,7 +33,9 @@ def test_deviation_reads_reply():
 
 
 @pytest.mark.parametrize("reply", [{}, {"identical": True}, {"deviation": {}}, {"deviation": {"max_mm": None}},
-                                   {"deviation": {"max_mm": "far"}}, {"deviation": [1.0]}, None])
+                                   {"deviation": {"max_mm": "far"}}, {"deviation": [1.0]}, None,
+                                   {"deviation": {"max_mm": float("nan")}}, {"deviation": {"max_mm": float("inf")}},
+                                   {"deviation": {"max_mm": float("-inf")}}, {"deviation": {"max_mm": -0.5}}])
 def test_deviation_undecided_without_number(reply):
     with pytest.raises(Undecided):
         deviation(Answering(reply), "A", "B")
