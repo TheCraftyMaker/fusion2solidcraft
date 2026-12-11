@@ -1,7 +1,8 @@
 # Acceptance of version 1
 
 This page gives the result of each acceptance line of the spec. The test design is the police station "Body" design with
-236 timeline items. The bundle, the `.sc` file and the report are kept outside the repository.
+236 timeline items. The conversion ran on SolidCraft 0.60.1. The bundle, the `.sc` file and the report are kept outside
+the repository.
 
 ## Result
 
@@ -13,7 +14,7 @@ This page gives the result of each acceptance line of the spec. The test design 
 | `convert` refuses a test bundle with a broken item | Pass (unit tests) |
 | `convert` turns the bundle into an `.sc` file | Pass |
 | The report lists each of the 236 items and names each loss | Pass |
-| The final design agrees with `export.step` | Partial: 42 of 43 bodies proven equal, 1 undecided |
+| The final design agrees with `export.step` | Pass: 43 of 43 bodies proven equal |
 | A change to `body_wall_thickness` and `detail_depth` rebuilds without an error | Partial |
 | The report gives the efficiency next to Dutchman 0.5.1 | Pass |
 
@@ -55,8 +56,8 @@ below passed):
 
 - Command: `python -m fusion2solidcraft convert police-body.fusion-bundle police-body.sc --report police-body.report.json`,
   run from the repository with `PYTHONPATH=converter`.
-- Exit code 0. Time 405 s. The `.sc` file is 34,986,414 bytes.
-- The final compare found 44 bodies in SolidCraft: 43 paired with `export.step`, and the hidden body `Chassis`.
+- Exit code 0. Time 252 s, with no other SolidCraft conversion running. The `.sc` file is 33,684,730 bytes.
+- The final compare paired 43 bodies of SolidCraft with `export.step`. The hidden body `Chassis` has no partner.
 - The peak memory of the converter and of SolidCraft was not measured.
 - The converter exits with 0 when the final compare is not ok. The report and the console give the result.
 
@@ -66,43 +67,38 @@ The report has 236 items. Each item has one status:
 
 | Status | Items |
 | --- | --- |
-| converted | 62 |
-| fallback | 126 |
+| converted | 99 |
+| fallback | 89 |
 | sketch | 48 |
 
 Each loss has a code. No fallback item is without a loss. The loss counts by code:
 
 | Code | Count |
 | --- | --- |
-| `fusion/feature.not-supported` | 132 |
-| `fusion/sketch.constraint-dropped` | 103 |
-| `fusion/selection.unresolved` | 28 |
-| `fusion/feature.geometry-differs` | 23 |
+| `fusion/sketch.constraint-dropped` | 79 |
+| `fusion/selection.unresolved` | 43 |
+| `fusion/feature.not-supported` | 42 |
+| `fusion/feature.geometry-differs` | 5 |
 
 The other three codes (`derive.base-body`, `bundle.incomplete`, `bundle.unhealthy`) have no loss in this run.
-One item can have more than one loss. 56 of the `not-supported` losses and all `constraint-dropped` losses are on
-items that are not fallbacks.
+One item can have more than one loss. All `constraint-dropped` losses and 1 of the `not-supported` losses are on
+sketch items. The other losses are on fallback items.
 
 ### The final design agrees with `export.step`: partial
 
 The final compare pairs each SolidCraft body with a body of `export.step` by volume, area and bounding box. Then it proves
-shape parity with a symmetric difference: SolidCraft cuts each body of a pair from the other one, and both remainders must
-be empty or below the volume limit. Face and edge counts are notes only.
+shape parity with `inspect.compare`: the maximum surface deviation must be 0.01 mm or less in both directions. Face and
+edge counts are notes only.
 
-- 43 pairs. 42 pass with both remainders at 0 mm3.
-- 1 pair is undecided: `Body (2) (2) (1)`. SolidCraft could not compute the cut. Its boolean failed on two coincident
-  edges ("another entity is already related to the other one"). An undecided pair is never a pass, so `final_check.ok`
-  is false.
+- 43 pairs. All 43 pass. The largest maximum surface deviation is 0.0026 mm. `final_check.ok` is true.
+- No pair is undecided and no pair has a note.
 - The body `Chassis` is hidden in Fusion, and `export.step` does not hold hidden bodies. The compare leaves it out, the
   report names it, and the converter hides it in the `.sc` file.
-- One `Window` body has 109 edges in SolidCraft and 111 edges in `export.step`. Its shape is equal: both remainders are
-  0 mm3.
-- SolidCraft has no query for the distance from a point to a body. A thin needle or fin with a volume below the limit can
-  therefore pass. The spec states this limit.
 
 ### A parameter change rebuilds without an error: partial
 
-I opened a copy of the `.sc` file in SolidCraft and changed both parameters in one batch with `coalesce_parameters: true`.
+I opened a copy of the `.sc` file of the `rerun4` conversion in SolidCraft and changed both parameters in one batch with
+`coalesce_parameters: true`. This test has not been repeated on the 0.60.1 output.
 
 - `body_wall_thickness` 1.2 to 1.6 and `detail_depth` 0.5 to 0.7: SolidCraft refused the change. The message is:
   sketch `Sketch2`: the new values would flip the sketch over (k16 would change orientation). Nothing was changed.
@@ -118,33 +114,33 @@ So the rebuild has no error, but the two parameters do not drive the geometry, a
 
 | Tool | Converted items | Solid items | Efficiency |
 | --- | --- | --- | --- |
-| fusion2solidcraft v1 | 62 | 188 (62 converted and 126 fallback) | 33.0% |
+| fusion2solidcraft v1 | 99 | 188 (99 converted and 89 fallback) | 52.7% |
 | Dutchman 0.5.1 | 2 | 188 | 1.1% |
 
-Counted over all 236 items, including the 48 sketches, the efficiency of v1 is 62 of 236, which is 26.3%.
+Counted over all 236 items, including the 48 sketches, the efficiency of v1 is 99 of 236, which is 41.9%.
 
 ## Fallbacks by reason
 
-The 126 fallback items, grouped by the first loss of each item:
+The 89 fallback items, grouped by the first loss of each item:
 
 | Reason | Items |
 | --- | --- |
-| SolidCraft refused the step (kernel error such as offset, fillet, boolean or shell, or an input error) | 37 |
-| The sketch of the feature was not built in SolidCraft | 29 |
-| A pick did not resolve (the face, edge or sketch region differs from the Fusion pick) | 28 |
-| The feature failed its check (a body has no partner, by face count, edge count or volume) | 23 |
-| The split tool is a sketch curve that is not a straight line | 4 |
+| SolidCraft refused the step (kernel error such as offset, fillet, boolean or shell, or an input error) | 36 |
+| A face or edge pick did not resolve (the area, length or surface type differs from the Fusion pick) | 30 |
+| No region of the sketch has the area of the Fusion profile | 12 |
+| The feature failed its check (a body has no partner, or the body count differs) | 5 |
 | The extrude records no profile | 2 |
 | The derive source could not be imported as the recorded bodies, item 0 | 1 |
+| The body `Chassis` is not in SolidCraft, item 1 | 1 |
 | The picks lie on more than one body, item 73 | 1 |
 | The plane is not an offset plane, item 211 | 1 |
 
-15 of the 23 check failures differ only in the edge count: items 33, 84, 96, 99, 153, 154, 157, 160, 163, 174, 175,
-177, 181, 182 and 186. The check after each feature still requires equal face and edge counts.
+The check after each feature compares the shape with `inspect.compare` and passes when the maximum surface deviation is
+0.01 mm or less. Face and edge count differences stay in the report as notes.
 
 The report gives the full message and the timeline index of each item.
 
 ## Files
 
-The bundle is in `C:\source\personal\fusion2solidcraft-acceptance\rerun2\`. The `.sc` file, the report and `convert.log`
-are in `C:\source\personal\fusion2solidcraft-acceptance\rerun4\`.
+The bundle is in `C:\source\personal\fusion2solidcraft-acceptance\rerun2\`. The `.sc` file, the report and the time-stamped
+log are in `C:\source\personal\fusion2solidcraft-acceptance\rerun8-sc060\`.
