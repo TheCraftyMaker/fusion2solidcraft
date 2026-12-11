@@ -3,7 +3,9 @@ import pytest
 
 from fusion2solidcraft.bundle import BundleRefused, load_bundle
 from fusion2solidcraft.context import BodyMap, NotMapped
-from fusion2solidcraft.convert import _State, _enter_component, convert
+from fusion2solidcraft.conversion_state import ConversionState as _State
+from fusion2solidcraft.convert import convert
+from fusion2solidcraft.item_component import enter_component as _enter_component
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import FEATURE_NOT_SUPPORTED, Report
 from scfakes import FakeSession, box_cm, box_mm, extrude_feature, rect_sketch, timeline_item

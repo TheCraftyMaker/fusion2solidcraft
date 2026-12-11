@@ -7,7 +7,8 @@ import pytest
 import fusion as fx
 from fusion2solidcraft.bundle import load_bundle, validate
 from fusion2solidcraft.params import ParamMap
-from fusion2solidcraft.sketches import _curve_kind, sketch_steps
+from fusion2solidcraft.sketch_curves import curve_kind as _curve_kind
+from fusion2solidcraft.sketches import sketch_steps
 from fusion_bundle_export.common import member
 from fusion_bundle_export.export_components import read_components
 from fusion_bundle_export.export_params import read_parameters

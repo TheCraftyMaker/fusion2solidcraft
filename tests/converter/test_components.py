@@ -71,7 +71,7 @@ def test_new_component_at_the_origin_is_not_moved(bundle):
 
 
 def state(bundle, names=("Support",)):
-    from fusion2solidcraft.convert import _State
+    from fusion2solidcraft.conversion_state import ConversionState as _State
     session = FakeSession()
     session.components = list(names)
     return _State(bundle, session, ParamMap([]))
@@ -79,13 +79,13 @@ def state(bundle, names=("Support",)):
 
 def test_items_run_in_the_component_of_their_result_body(bundle):
     """The sketch takes the component of the extrude that uses it. Occurrence items change nothing."""
-    from fusion2solidcraft.convert import _target_component
+    from fusion2solidcraft.item_component import target_component as _target_component
     st = state(bundle)
     assert [_target_component(st, i) for i in (0, 1, 2, 3)] == [None, "Support", "Support", None]
 
 
 def test_entering_a_component_activates_it_or_the_root(bundle):
-    from fusion2solidcraft.convert import _enter_component
+    from fusion2solidcraft.item_component import enter_component as _enter_component
     st = state(bundle)
     _enter_component(st, bundle.timeline[1])
     st.session.components = []
@@ -95,7 +95,7 @@ def test_entering_a_component_activates_it_or_the_root(bundle):
 
 def test_expected_box_of_a_moved_component_is_in_world_space(bundle):
     """Fusion's result box is in the component frame. After the second Occurrence, Support:1 stands at x = 30 mm."""
-    from fusion2solidcraft.convert import _expected_in_world
+    from fusion2solidcraft.item_component import expected_in_world as _expected_in_world
     expected = {"bodies": [{"token": "t", "component": "Support", "bbox_cm": [0, 0, 0, 2, 1, 1]},
                            {"token": "r", "component": "Other", "bbox_cm": [0, 0, 0, 2, 1, 1]}]}
     assert _expected_in_world(bundle, 4, expected)["bodies"][0]["bbox_cm"] == pytest.approx([3, 0, 0, 5, 1, 1])
