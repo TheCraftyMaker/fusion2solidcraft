@@ -7,6 +7,7 @@ from fusion2solidcraft.context import BodyMap, FeatureContext
 from fusion2solidcraft.fallback import FallbackError, apply_fallback
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import FEATURE_NOT_SUPPORTED, Loss
+from fusion2solidcraft.session import ImportRefused
 from scfakes import FakeSession, box_cm, box_mm, extrude_feature, rect_sketch, timeline_item
 
 # As the add-in writes a Combine: PICK_FIELDS roles "target" and "tools", snake_case properties.
@@ -65,6 +66,26 @@ def test_fallback_removes_then_imports_and_binds(make_bundle):
     assert not bodies.has("tb") and not bodies.has("tnew")
     assert bodies.sc_name("to") == "Other"
     assert ctx.losses == [loss()]
+
+
+def test_fallback_binds_the_name_that_the_import_gave(make_bundle):
+    ctx, session, bodies = setup(make_bundle)
+    session.held_names = {"A"}
+    apply_fallback(ctx, "item-4", loss())
+    assert sorted(session.bodies) == ["A (2)", "Other"]
+    assert bodies.sc_name("ta") == "A (2)"
+    assert any("'A'" in w and "'A (2)'" in w for w in ctx.warnings)
+
+
+def test_fallback_goes_on_when_solidcraft_refuses_the_import(make_bundle):
+    ctx, session, bodies = setup(make_bundle)
+    session.import_error = ImportRefused("step 1: no")
+    apply_fallback(ctx, "item-4", loss())
+    assert not bodies.has("ta")
+    assert "SolidCraft refused the import" in ctx.losses[-1].message
+    assert "removed" in ctx.losses[-1].message and "A (token ta)" in ctx.losses[-1].message
+    assert ctx.losses[-1].code == FEATURE_NOT_SUPPORTED
+    assert any("refused the import" in w for w in ctx.warnings)
 
 
 def test_fallback_keeps_tool_bodies_when_fusion_keeps_them(make_bundle):

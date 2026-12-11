@@ -5,9 +5,9 @@ from __future__ import annotations
 import copy
 import re
 from collections import Counter
-from typing import Callable, Dict, List, Optional, Set
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
-from .check import CheckOutcome, check_result, sc_body
+from .check import CheckOutcome, check_result, count_differences, fusion_body, sc_body
 from .context import BodyMap, FeatureContext, NotMapped, sc_component, type_key
 from .fallback import FallbackError, apply_fallback
 from .mappers import mapper_for
@@ -28,9 +28,11 @@ from .report import (
     Report,
 )
 from .session import StepFailed
-from .sketches import sketch_steps
+from .shape import TOLERANCE_MM, Undecided, deviation
+from .sketches import sketch_build
 from .units import point_mm
 
+SHAPE_CHECKPOINT = "shape"
 Progress = Callable[[int, int, str], None]
 GONE_RULE_OFF = ("components.json does not list the bodies of each component, so the fallback does not remove "
                  "picked bodies that Fusion no longer has: that rule is off")
@@ -61,13 +63,15 @@ class _State:
         self.params = params
         self.bodies = BodyMap()
         self.sketches: Dict[int, Optional[str]] = {}
+        self.sketch_refs: Dict[int, Tuple[int, Dict[str, str]]] = {}
         self.sketch_names: Set[str] = set()
+        self.bundle_sketch_names = {i.name for i in bundle.timeline if type_key(i.type) == "Sketch"}
         self.has_components = bool(bundle.components()["occurrences"])
         self.sketch_components = _sketch_components(bundle) if self.has_components else {}
 
     def context(self, index: int, feature: dict) -> FeatureContext:
         return FeatureContext(bundle=self.bundle, index=index, feature=feature, bodies=self.bodies, params=self.params,
-                              session=self.session, sketches=self.sketches, warnings=self.warnings)
+                              session=self.session, sketches=self.sketches, sketch_refs=self.sketch_refs, warnings=self.warnings)
 
 
 def _result_component(bundle, index: int) -> Optional[str]:
@@ -182,35 +186,78 @@ def _sketch(state: _State, item) -> List[Loss]:
         if isinstance(source, dict) and source.get("kind") == "edge" and not _source_resolves(ctx, source):
             curve["projected_from"] = None
             curve["reference"] = True
-    name, n = sketch["name"], 2
-    while name in state.sketch_names:
-        name, n = f"{sketch['name']} ({n})", n + 1
-    sketch["name"] = name
+    fusion_name = sketch["name"]
+    name = sketch["name"] = _free_sketch_name(state, fusion_name)
+
+    def bodies(token: str) -> Optional[str]:
+        return state.bodies.sc_name(token) if state.bodies.has(token) else None
+
+    refused: Dict[Tuple[str, ...], str] = {}  # the parent curve ids of each offset that is drawn as recorded, and why
+    counts: Dict[Tuple[str, ...], int] = {}  # the number of curves that Fusion recorded for each offset step
+    dropped_steps: List[dict] = []
+
+    curve_ids: Dict[str, str] = {}
+    def build() -> Tuple[List[dict], List[Loss]]:
+        sketch["name"] = name
+        counts.clear()
+        built, built_losses, ids = sketch_build(item.index, sketch, state.params, bodies, refused, counts)
+        curve_ids.clear()
+        curve_ids.update(ids)
+        built = [s for s in built if s not in dropped_steps]
+        return built + [{"command": "sketch.solve", "params": {"sketch": name}}], built_losses
+
     try:
-        steps, losses = sketch_steps(item.index, sketch, state.params)
+        steps, built = build()
     except Exception as err:
         return _sketch_failed(state, item, [], name, f"{type(err).__name__}: {err}")
-    steps.append({"command": "sketch.solve", "params": {"sketch": name}})
-    for attempt in (1, 2):
+    extra: List[Loss] = []  # what SolidCraft refused, on top of what the mapper itself leaves out
+    dropped, renames = False, 0
+    while True:
         try:
-            results = state.session.batch(steps)
-            break
+            results, wrong = _batch_checked(state.session, steps, counts)
+            if wrong is None:
+                break
+            key, made = wrong
+            refused[key] = f"SolidCraft made {made} curves where Fusion recorded {counts[key]}"
+            steps, built = build()
+            continue
         except StepFailed as err:
             step = steps[err.step] if 0 <= err.step < len(steps) else None
             command = step["command"] if step else "?"
-            if attempt == 1 and (command.startswith("sketch.constraint.") or command == "sketch.dimension"):
-                losses.append(Loss(SKETCH_CONSTRAINT_DROPPED, item.index,
+            if command == "sketch.create" and "is called" in err.message and renames < MAX_SKETCH_RENAMES:
+                # SolidCraft already has a feature of this name, such as the sketch that it made for an extrude of a body face.
+                state.sketch_names.add(name)
+                renames += 1
+                name = _free_sketch_name(state, fusion_name)
+                steps, built = build()
+                continue
+            if command == "sketch.offset" and tuple(step["params"]["curves"]) not in refused:
+                # SolidCraft cannot make this offset (its curves would cross): draw the curves as Fusion has them.
+                refused[tuple(step["params"]["curves"])] = f"SolidCraft refused sketch.offset: {err.message}"
+                steps, built = build()
+                continue
+            if not dropped and (command.startswith("sketch.constraint.") or command == "sketch.dimension"):
+                dropped = True
+                extra.append(Loss(SKETCH_CONSTRAINT_DROPPED, item.index,
                                    f"SolidCraft refused {command} {step['params']}: {err.message}",
                                    "Add the constraint in SolidCraft if the sketch must stay constrained."))
+                dropped_steps.append(step)
                 steps = steps[: err.step] + steps[err.step + 1:]
                 continue
-            return _sketch_failed(state, item, losses, name, f"step {command}: {err.message}")
+            return _sketch_failed(state, item, built + extra, name, f"step {command}: {err.message}")
         except (McpServerExited, McpTimeout):
             raise
         except McpError as err:
-            return _sketch_failed(state, item, losses, name, str(err))
+            return _sketch_failed(state, item, built + extra, name, str(err))
+    losses = built + extra
     state.sketches[item.index] = name
     state.sketch_names.add(name)
+    feature_id = results[0].get("sketch") if results and isinstance(results[0], dict) else None
+    if isinstance(feature_id, int) and not isinstance(feature_id, bool):
+        state.sketch_refs[item.index] = (feature_id, dict(curve_ids))
+    if name != fusion_name:
+        state.warnings.append(f"timeline item {item.index} ({fusion_name}): the sketch is called {name} in SolidCraft, "
+                              "because SolidCraft or an earlier sketch already uses its name")
     solved = results[-1] if results and isinstance(results[-1], dict) else {}
     dof = solved.get("dof")
     if isinstance(dof, (int, float)) and dof > 0:
@@ -220,8 +267,61 @@ def _sketch(state: _State, item) -> List[Loss]:
     return losses
 
 
+MAX_SKETCH_RENAMES = 50
+SKETCH_GUARD = "sketch-offset-guard"
+
+
+def _made_curves(reply) -> Optional[int]:
+    """The number of curves that a sketch.offset reply says it made, or None when the reply does not say."""
+    if not isinstance(reply, dict):
+        return None
+    created = reply.get("created")
+    curves = created.get("curves") if isinstance(created, dict) else reply.get("curves")
+    if curves is None and isinstance(reply.get("sides"), list):
+        curves = [c for side in reply["sides"] if isinstance(side, dict) for c in side.get("curves") or []]
+    return len(curves) if isinstance(curves, list) else None
+
+
+def _batch_checked(session, steps: List[dict], counts: Dict[Tuple[str, ...], int]):
+    """Run the sketch steps. When an offset made another number of curves than Fusion recorded for it, SolidCraft has
+    offset more or fewer curves than Fusion did, so the sketch is taken back and the parent ids of that offset are
+    returned with the number made. The result is (results, None) otherwise. A sketch without an offset needs no checkpoint."""
+    if not any(step["command"] == "sketch.offset" for step in steps):
+        return session.batch(steps), None
+    session.checkpoint(SKETCH_GUARD)
+    try:
+        results = session.batch(steps)
+    except (McpServerExited, McpTimeout):
+        raise
+    except Exception:
+        session.forget(SKETCH_GUARD)
+        raise
+    for step, reply in zip(steps, results):
+        if step["command"] != "sketch.offset":
+            continue
+        key, made = tuple(step["params"]["curves"]), _made_curves(reply)
+        if made is not None and key in counts and made != counts[key]:
+            session.restore(SKETCH_GUARD)
+            return results, (key, made)
+    session.forget(SKETCH_GUARD)
+    return results, None
+
+
+def _free_sketch_name(state: _State, base: str) -> str:
+    """The sketch name itself when no sketch has it yet, else `base (2)`, `base (3)` and so on. The numbered names skip the
+    names of every sketch in the bundle, so a sketch that comes later still gets its own name."""
+    if base not in state.sketch_names:
+        return base
+    name, n = f"{base} (2)", 2
+    while name in state.sketch_names or name in state.bundle_sketch_names:
+        n += 1
+        name = f"{base} ({n})"
+    return name
+
+
 def _sketch_failed(state: _State, item, losses: List[Loss], name: str, why: str) -> List[Loss]:
     state.sketches[item.index] = None
+    state.sketch_refs.pop(item.index, None)
     losses.append(Loss(FEATURE_NOT_SUPPORTED, item.index, f"the sketch {name} could not be built: {why}",
                        "The features that use this sketch fall back."))
     return losses
@@ -274,6 +374,7 @@ def _feature(state: _State, item):
             outcome = _check(ctx, before, results, expected)
             if not outcome.ok:
                 raise _Failed(FEATURE_GEOMETRY_DIFFERS, "; ".join(outcome.reasons), _suggestion(steps))
+            ctx.warnings.extend(f"timeline item {item.index} ({item.name}): {note}" for note in outcome.notes)
     except _Failed as failed:
         apply_fallback(ctx, checkpoint, Loss(failed.code, item.index, failed.message, failed.suggestion))
         return FALLBACK, ctx.losses
@@ -308,6 +409,8 @@ def _check(ctx: FeatureContext, before: Set[str], results: list, expected: dict)
     measured = ctx.session.measure(sorted(touched))["bodies"] if touched else []
     subset = [dict(b, edges=b["edges"] - _seams(ctx.session, b)) for b in measured]
     outcome = check_result({"bodies": subset}, expected, mapped)
+    if not outcome.ok:
+        outcome = _check_shape(ctx, subset, expected, mapped, outcome)
     if outcome.ok:
         fusion = {b["token"]: b for b in expected["bodies"]}
         for token, sc_name in outcome.pairs.items():
@@ -317,6 +420,45 @@ def _check(ctx: FeatureContext, before: Set[str], results: list, expected: dict)
             if sc_name not in names:
                 ctx.bodies.drop(token)
     return outcome
+
+
+def _check_shape(ctx: FeatureContext, subset: List[dict], expected: dict, hints: Dict[str, str],
+                 counted: CheckOutcome) -> CheckOutcome:
+    """The check again for a feature that failed on the face or edge counts alone: the bodies must agree in volume,
+    area and bounding box, and each SolidCraft body must lie within TOLERANCE_MM of Fusion's body from
+    results/<index>.step. The count differences go into `notes`. Any other outcome is `counted` with the reasons
+    that the shape compare adds."""
+    geometry = check_result({"bodies": subset}, expected, hints, counts=False)
+    data = ctx.bundle.result_step(ctx.index)
+    if not geometry.ok or data is None:
+        return counted
+    bodies = expected["bodies"]
+    session = ctx.session
+    session.checkpoint(SHAPE_CHECKPOINT)
+    try:
+        taken = set(session.body_names())
+        created = session.insert_step(data, sc_component(session, bodies[0].get("component")))
+        if len(created) != len(bodies) or taken & set(created):
+            return counted
+        found = {b["token"]: name for b, name in zip(bodies, created)}
+        reasons = []
+        for token, partner in geometry.pairs.items():
+            try:
+                largest = deviation(session, partner, found[token]).max_mm
+            except Undecided as err:
+                reasons.append(f"{partner}: SolidCraft could not compare the shape with Fusion's body ({err})")
+                continue
+            if largest > TOLERANCE_MM:
+                reasons.append(f"{partner}: shape differs from Fusion's body: the surfaces deviate by up to "
+                               f"{largest:.4g} mm (limit {TOLERANCE_MM:g} mm)")
+    finally:
+        session.restore(SHAPE_CHECKPOINT)
+    if reasons:
+        return CheckOutcome(False, counted.reasons + reasons)
+    measured = {b["name"]: sc_body(b) for b in subset}
+    notes = [f"{partner}: {note}" for token, partner in geometry.pairs.items()
+             for note in count_differences(measured[partner], fusion_body(next(b for b in bodies if b["token"] == token)))]
+    return CheckOutcome(True, [], geometry.pairs, notes)
 
 
 def _seams(session, body: dict) -> int:
@@ -351,7 +493,7 @@ FATAL_ERRORS = (McpServerExited, McpTimeout, ParityStopped)
 
 def _final_compare(bundle, session, hidden=()) -> dict:
     """Compare the bodies of the design with the bodies of export.step: pair them by volume, area and bounding box, then
-    prove the shape of each pair with a symmetric difference (see parity.py). The bodies in `hidden` are not in
+    prove the shape of each pair with the surface deviation (see parity.py). The bodies in `hidden` are not in
     export.step, so the compare leaves them out. A SolidCraft error or bad measure data that stops only the compare
     gives a failed compare, so the finished design is kept; the errors in FATAL_ERRORS go on."""
     try:

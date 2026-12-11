@@ -4,7 +4,7 @@ import copy
 
 import pytest
 
-from fusion2solidcraft.mcp_client import McpServerExited
+from fusion2solidcraft.mcp_client import McpError, McpServerExited
 from fusion2solidcraft.session import StepFailed, open_session
 from fusion_bundle_export.zipwriter import BundleWriter
 
@@ -89,9 +89,9 @@ class FakeSession:
         self.components = []
         self.hidden = []
         self.hide_error = None
-        self.leftovers = {}
+        self.deviations = {}
         self.import_names = None
-        self.effects["solid.combine"] = lambda _session, params: self._cut(params)
+        self.held_names = set()
         self._snapshots = {}
         self._batches = 0
 
@@ -121,22 +121,6 @@ class FakeSession:
             self.bodies = before
             raise
         return results
-
-    def _cut(self, params):
-        """solid.combine cut. Bodies with the same `shape` cancel out. Otherwise the target keeps the pieces in
-        `leftovers[(target shape, tool shape)]` (none removes it), by default one 2 mm cube."""
-        target, tool = params["target"], params["tools"][0]
-        key = (self.bodies[target].get("shape"), self.bodies[tool].get("shape"))
-        pieces = self.leftovers.get(key, [] if key[0] == key[1] else [box_mm(0, 0, 0, 2, 2, 2)])
-        if not pieces:
-            del self.bodies[target]
-            return {"changed_bodies": [], "created_bodies": [], "removed_bodies": [target]}
-        self.bodies[target] = copy.deepcopy(pieces[0])
-        extra = []
-        for n, piece in enumerate(pieces[1:], 2):
-            self.bodies["%s (%d)" % (target, n)] = copy.deepcopy(piece)
-            extra.append("%s (%d)" % (target, n))
-        return {"changed_bodies": [target], "created_bodies": extra, "removed_bodies": []}
 
     def _note_sketch_lines(self, steps):
         """A fake sketch has one profile: the box around its lines, in sketch mm."""
@@ -183,6 +167,25 @@ class FakeSession:
                                                       "mid": [0, 0, 0.5], "length": 1.0}
                                                      for i in range(self.bodies.get(body, {}).get("edges", 0))]}
 
+    def compare(self, a, b, tolerance_mm):
+        """inspect.compare in the fake: bodies with the same `shape` agree, and a pair of two shapes deviates by
+        `deviations[(shape of a, shape of b)]` (5 mm by default). `fail["inspect.compare"]` and
+        `effects["inspect.compare"]` take the place of the answer."""
+        self.log.append(("compare", a, b, tolerance_mm))
+        params = {"a": a, "b": b, "tolerance": tolerance_mm}
+        failure = self.fail.get("inspect.compare")
+        outcome = failure(params) if failure is not None else None
+        if isinstance(outcome, Exception):
+            raise outcome
+        if outcome:
+            raise McpError("refused by the fake")
+        effect = self.effects.get("inspect.compare")
+        if effect is not None:
+            return effect(self, params)
+        shapes = (self.bodies[a].get("shape"), self.bodies[b].get("shape"))
+        gap = 0.0 if shapes[0] == shapes[1] else self.deviations.get(shapes, 5.0)
+        return {"deviation": {"max_mm": gap}, "identical": gap <= tolerance_mm}
+
     def component_names(self):
         return list(self.components)
 
@@ -198,9 +201,14 @@ class FakeSession:
             raise ValueError("the STEP data holds %d bodies but %d names were given" % (len(made), len(names)))
         if set(names) & set(self.bodies):
             raise ValueError("body names already in use")
+        final = []
         for name, body in zip(names, made):
+            wanted, n = name, 2
+            while name in self.held_names:
+                name, n = f"{wanted} ({n})", n + 1
             self.bodies[name] = copy.deepcopy(body)
-        return list(names)
+            final.append(name)
+        return final
 
     def insert_step(self, data, component=0):
         """The bodies take the names step:<n>, as SolidCraft gives its own names to imported bodies."""

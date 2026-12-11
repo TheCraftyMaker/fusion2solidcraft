@@ -55,15 +55,17 @@ def test_task3_sketch_validates_and_maps():
         "sketch.circle.center",
         "sketch.ellipse",
         "sketch.spline.control_knots",
+        "sketch.spline.control_knots",
         "sketch.project",
         "sketch.point",
         "sketch.constraint.horizontal",
         "sketch.dimension",
         "sketch.finish",
     ]
-    assert steps[6]["params"] == {"ref": {"edge": [5.0, 0.0, 2.5]}}
-    assert steps[5]["params"]["knots"] == [0, 0, 0, 0, 1, 1, 1, 1]
-    assert sorted((l.code, l.index) for l in losses) == [("fusion/feature.not-supported", 4)] * 2
+    assert steps[7]["params"] == {"ref": {"edge": [5.0, 0.0, 2.5]}}
+    assert steps[5]["params"]["degree"] == 2 and steps[5]["params"]["weights"][0] == 1.0
+    assert steps[6]["params"]["knots"] == [0, 0, 0, 0, 1, 1, 1, 1]
+    assert sorted((l.code, l.index) for l in losses) == [("fusion/feature.not-supported", 4)]
 
 
 def test_old_projected_from_shape_is_refused():

@@ -1,0 +1,198 @@
+{
+  "a": {
+    "area_mm2": 600.0,
+    "bbox": {
+      "max": [
+        10.0,
+        10.0,
+        10.0
+      ],
+      "min": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "center_of_mass": [
+      4.999999999999999,
+      5.000000000000001,
+      5.0
+    ],
+    "closed": true,
+    "edges": 12,
+    "face_types": {
+      "plane": 6
+    },
+    "faces": 6,
+    "kernel": {
+      "edges": 12,
+      "faces": 6,
+      "shells": 1,
+      "vertices": 8
+    },
+    "measured_by": "smlib",
+    "name": "A",
+    "notes": [],
+    "vertices": 8,
+    "volume_mm3": 1000.0
+  },
+  "b": {
+    "area_mm2": 612.0,
+    "bbox": {
+      "max": [
+        10.0,
+        10.0,
+        10.3
+      ],
+      "min": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "center_of_mass": [
+      4.999999999999999,
+      5.0,
+      5.1499999999999995
+    ],
+    "closed": true,
+    "edges": 12,
+    "face_types": {
+      "plane": 6
+    },
+    "faces": 6,
+    "kernel": {
+      "edges": 12,
+      "faces": 6,
+      "shells": 1,
+      "vertices": 8
+    },
+    "measured_by": "smlib",
+    "name": "B",
+    "notes": [],
+    "vertices": 8,
+    "volume_mm3": 1030.0
+  },
+  "deviation": {
+    "a_to_b": {
+      "area_beyond_mm2": 100.0,
+      "area_mm2": 600.0,
+      "at": [
+        0.3125,
+        0.3125,
+        10.0
+      ],
+      "max_mm": 0.3000000000000007,
+      "mean_mm": 0.04706488715277778,
+      "points": 18434
+    },
+    "b_to_a": {
+      "area_beyond_mm2": 112.875,
+      "area_mm2": 612.0,
+      "at": [
+        0.3125,
+        0.3125,
+        10.3
+      ],
+      "max_mm": 0.3000000000000007,
+      "mean_mm": 0.051945146548203217,
+      "points": 18434
+    },
+    "max_mm": 0.3000000000000007
+  },
+  "difference": {
+    "area_mm2": 12.0,
+    "bbox_max": [
+      0.0,
+      0.0,
+      0.3000000000000007
+    ],
+    "bbox_min": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "center_of_mass": [
+      0.0,
+      -8.881784197001252e-16,
+      0.14999999999999947
+    ],
+    "center_of_mass_distance_mm": 0.14999999999999947,
+    "volume_mm3": 30.0,
+    "volume_percent": 3.0
+  },
+  "identical": false,
+  "only_in_a": {
+    "regions": 0,
+    "volume_mm3": 0.0
+  },
+  "only_in_b": {
+    "regions": 1,
+    "volume_mm3": 29.999999999999893
+  },
+  "regions": [
+    {
+      "area_a_mm2": 100.0,
+      "area_b_mm2": 112.875,
+      "area_mm2": 212.875,
+      "at": [
+        0.3125,
+        0.3125,
+        10.0
+      ],
+      "bbox": {
+        "max": [
+          10.0,
+          10.0,
+          10.3
+        ],
+        "min": [
+          0.0,
+          0.0,
+          9.999999999999998
+        ]
+      },
+      "center": [
+        4.999999999999999,
+        5.0,
+        10.15
+      ],
+      "faces_a": [
+        0
+      ],
+      "faces_b": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "index": 1,
+      "material_of": "B",
+      "max_deviation_mm": 0.3000000000000007,
+      "measured_by": "boolean",
+      "not_measured": null,
+      "resolution": {
+        "along": "Z",
+        "line_spacing_mm": [
+          0.055,
+          0.055
+        ],
+        "lines": 40000,
+        "skipped_lines": 0
+      },
+      "side": "only_in_b",
+      "volume_mm3": 29.999999999999893
+    }
+  ],
+  "sampling": {
+    "chord_mm": 0.0025,
+    "spacing_mm": 0.5,
+    "triangles_a": 12,
+    "triangles_b": 12
+  },
+  "tolerance_mm": 0.01,
+  "unlisted_regions": 0,
+  "verdict": "1 region differs by more than 0.01 mm: 0 with material only in `A` (0.000 mm\u00c2\u00b3), 1 only in `B` (30.000 mm\u00c2\u00b3)",
+  "warnings": []
+}

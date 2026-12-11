@@ -1,12 +1,16 @@
 """A SolidCraft session: one `solidcraft-cli mcp` server that builds the whole design."""
 
 import os
+import re
 import shutil
+import subprocess
 import tempfile
 
-from .mcp_client import McpClient, McpError
+from .mcp_client import McpClient, McpError, McpServerExited, McpTimeout
 
-# SolidCraft 0.58 command ids, found with find_commands.
+MIN_VERSION = (0, 60, 1)
+
+# SolidCraft command ids, found with find_commands.
 CMD_CHECKPOINT = "edit.checkpoint"
 CMD_RESTORE = "edit.restore_checkpoint"
 CMD_IMPORT_STEP = "file.insert_step"
@@ -14,6 +18,7 @@ CMD_REMOVE_BODY = "solid.remove"
 CMD_RENAME = "body.rename"
 CMD_SAVE = "file.save"
 CMD_MEASURE = "inspect.measure"
+CMD_COMPARE = "inspect.compare"
 CMD_SKETCH_INSPECT = "sketch.inspect"
 CMD_ACTIVATE = "component.activate"
 CMD_COMPONENTS = "component.list"
@@ -21,6 +26,13 @@ CMD_VISIBILITY = "browser.visibility"
 
 CONNECT_ENV = "SOLIDCRAFT_CONNECT"
 TOKEN_ENV = "SOLIDCRAFT_TOKEN"
+
+
+MAX_NAME_TRIES = 50
+
+
+class ImportRefused(Exception):
+    """SolidCraft refused a STEP import. The design is back in its state before the import."""
 
 
 class StepFailed(Exception):
@@ -72,6 +84,10 @@ class SolidCraftSession:
             return self._client.call("measure", {}, self._timeout_s)
         return self._command(CMD_MEASURE, {"bodies": list(bodies)})
 
+    def compare(self, a, b, tolerance_mm):
+        """The raw reply of inspect.compare for the bodies `a` and `b`: the surface deviation both ways."""
+        return self._command(CMD_COMPARE, {"a": a, "b": b, "tolerance": tolerance_mm})
+
     def topology(self, body):
         return self._client.call("body_topology", {"body": body}, self._timeout_s)
 
@@ -106,19 +122,49 @@ class SolidCraftSession:
                 raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")
             # Two phases through unique temporary names, so a swap such as [A, B] -> [B, A] cannot collide.
             temps = [f"__f2s_tmp_{self._import_count}_{i}" for i in range(len(created))]
-            self.batch(
-                [{"command": CMD_RENAME, "params": {"body": o, "name": t}} for o, t in zip(created, temps)]
-                + [{"command": CMD_RENAME, "params": {"body": t, "name": n}} for t, n in zip(temps, names)]
-            )
+            self.batch([{"command": CMD_RENAME, "params": {"body": o, "name": t}} for o, t in zip(created, temps)])
+            final = self._rename_to_free_names(temps, names)
             present = self.body_names()
-            missing = [n for n in names if n not in present]
+            missing = [n for n in final if n not in present]
             if missing:
                 raise ValueError(f"the imported bodies could not take the names {missing}")
-        except Exception:
+        except Exception as err:
             self._command(CMD_RESTORE, {"checkpoint": guard})
+            if isinstance(err, (StepFailed, McpError)) and not isinstance(err, (McpServerExited, McpTimeout)):
+                raise ImportRefused(str(err)) from err
             raise
         self._command(CMD_RESTORE, {"checkpoint": guard, "forget": True})
-        return list(names)
+        return final
+
+    def _rename_to_free_names(self, temps, names):
+        """Rename each temporary body to its wanted name. SolidCraft keeps the name of a body that a feature removed
+        and refuses a rename to it, and it does not list that name, so a refused name gives way to `<name> (2)`,
+        `<name> (3)` and so on. Every attempt runs between two checkpoints, because a refusal can leave the design
+        changed. Returns the names that the bodies took."""
+        used = set(self.body_names())
+        final = []
+        for temp, wanted in zip(temps, names):
+            candidate, n, last = wanted, 2, None
+            while n <= MAX_NAME_TRIES:
+                if candidate not in used and candidate not in names[len(final) + 1:]:
+                    self._command(CMD_CHECKPOINT, {})
+                    attempt = self._last_checkpoint_id
+                    try:
+                        self.batch([{"command": CMD_RENAME, "params": {"body": temp, "name": candidate}}])
+                    except (McpServerExited, McpTimeout):
+                        raise
+                    except (StepFailed, McpError) as err:
+                        last = err
+                        self._command(CMD_RESTORE, {"checkpoint": attempt})
+                    else:
+                        self._command(CMD_RESTORE, {"checkpoint": attempt, "forget": True})
+                        break
+                candidate, n = f"{wanted} ({n})", n + 1
+            else:
+                raise last or ValueError(f"no free name for {wanted!r} after {MAX_NAME_TRIES} tries")
+            used.add(candidate)
+            final.append(candidate)
+        return final
 
     def insert_step(self, data, component=0):
         """Import STEP bytes as bodies into a component and return the names that SolidCraft gives them. Nothing is
@@ -159,6 +205,22 @@ class SolidCraftSession:
         return reply
 
 
+def check_version(text):
+    """Raise McpError unless `solidcraft-cli --version` output names a version of at least MIN_VERSION."""
+    found = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
+    if found is None or tuple(int(n) for n in found.groups()) < MIN_VERSION:
+        needed = ".".join(str(n) for n in MIN_VERSION)
+        raise McpError(f"SolidCraft {needed} or later is required, but the CLI says {text.strip()!r}")
+
+
+def _cli_version(cli):
+    try:
+        done = subprocess.run([cli, "--version"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as err:
+        raise McpError(f"{cli} --version failed: {err}") from err
+    return done.stdout + done.stderr
+
+
 def open_session(connect=False, cli="solidcraft-cli", allow_paths=()):
     """Start a SolidCraft MCP server and return a session.
 
@@ -166,6 +228,7 @@ def open_session(connect=False, cli="solidcraft-cli", allow_paths=()):
     needs one). Otherwise a headless server runs. The server may read and write only the session's temp folder and
     `allow_paths`.
     """
+    check_version(_cli_version(cli))
     workdir = tempfile.mkdtemp(prefix="f2s-")
     argv = [cli, "mcp", "--structured"]
     if connect:

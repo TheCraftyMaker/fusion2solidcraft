@@ -37,6 +37,7 @@ python -m fusion2solidcraft convert <bundle> <out.sc> --report <report.json>
 
 Run the command from the `converter` folder, or add that folder to `PYTHONPATH`. The default report is `<out>.report.json`.
 The converter starts a headless `solidcraft-cli`. Use `--cli <program>` to name a different program.
+The converter needs SolidCraft 0.60.1 or later and refuses an older `solidcraft-cli`.
 
 To use the running SolidCraft app, set `SOLIDCRAFT_CONNECT` to the host and port of the app, then add `--connect`:
 

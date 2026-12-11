@@ -1,14 +1,15 @@
 import pytest
 
 from fusion2solidcraft.bundle import load_bundle
-from fusion2solidcraft.convert import ConversionError, convert
+from fusion2solidcraft.convert import SKETCH_GUARD, ConversionError, convert
 from fusion2solidcraft.report import (
     FEATURE_GEOMETRY_DIFFERS,
     FEATURE_NOT_SUPPORTED,
     SKETCH_CONSTRAINT_DROPPED,
     Report,
 )
-from scfakes import FakeSession, box_cm, box_mm, extrude_feature, rect_sketch, timeline_item
+from fusion2solidcraft.session import StepFailed
+from scfakes import FakeSession, box_cm, box_mm, box_topology, extrude_feature, rect_sketch, timeline_item
 
 PLATE = (0, 0, 0, 20, 10, 5)
 TALLER = (0, 0, 0, 20, 10, 8)
@@ -148,6 +149,119 @@ def test_sketch_that_cannot_build_makes_its_extrude_fall_back(make_bundle):
     assert report.items[0]["losses"][0].code == FEATURE_NOT_SUPPORTED
     assert report.items[1]["status"] == "fallback"
     assert "sketch (timeline index 0)" in report.items[1]["losses"][0].message
+
+
+def sketch_names(session):
+    return [step["params"]["name"] for _, steps in session.calls("batch") for step in steps if step["command"] == "sketch.create"]
+
+
+def test_duplicate_sketch_names_stay_unique(make_bundle):
+    """The second `Sketch1` takes the next free `(n)` name: `Sketch1 (2)` is the third sketch's own name. Its extrude uses it."""
+    session = fake()
+    names = ["Sketch1", "Sketch1", "Sketch1 (2)"]
+    timeline = [timeline_item(i, n, "Sketch") for i, n in enumerate(names)] + [timeline_item(3, "Extrude1", "Extrude")]
+    sketches = {i: rect_sketch(i, name=n) for i, n in enumerate(names)}
+    path = make_bundle(timeline, features={3: extrude_feature(3, "Extrude1", sketch=1)}, sketches=sketches,
+                       results={3: [box_cm("t1", "Body1", *PLATE)]}, steps={3: b"STEP-1"})
+    report, _ = run(path, session)
+    assert sketch_names(session) == ["Sketch1", "Sketch1 (3)", "Sketch1 (2)"]
+    assert [i["status"] for i in report.items] == ["sketch", "sketch", "sketch", "converted"]
+    assert session.calls("batch")[-1][1][0]["params"]["sketch"] == "Sketch1 (3)"
+    assert any("Sketch1 (3)" in w for w in report.warnings)
+
+
+def test_sketch_name_that_solidcraft_already_uses_is_renamed(make_bundle):
+    """SolidCraft names the sketch that an extrude of a body face makes `Sketch<n>`, so a later Fusion sketch can clash."""
+    session = fake()
+    session.fail["sketch.create"] = lambda params: (
+        StepFailed(0, "another feature is called `Sketch1`") if params["name"] == "Sketch1" else None)
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert sketch_names(session) == ["Sketch1", "Sketch1 (2)"]
+    assert [i["status"] for i in report.items] == ["sketch", "converted"]
+    assert session.calls("batch")[-1][1][0]["params"]["sketch"] == "Sketch1 (2)"
+    assert any("Sketch1 (2)" in w for w in report.warnings)
+
+
+def test_projected_edge_names_its_body(make_bundle):
+    """An edge that lies on two bodies needs `body`: the body map gives the SolidCraft name of the source body."""
+    session = fake()
+    session.topo["Body1"] = box_topology("Body1", *PLATE)
+    sketch = rect_sketch(2)
+    sketch["curves"][0]["projected_from"] = {"kind": "edge", "point": [1.0, 0.0, 0.0], "body": "t1"}
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
+                timeline_item(2, "Sketch2", "Sketch")]
+    path = make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: rect_sketch(0), 2: sketch},
+                       results={1: [box_cm("t1", "Body1", *PLATE)]}, steps={1: b"STEP-1"})
+    run(path, session)
+    project = [s for _, steps in session.calls("batch") for s in steps if s["command"] == "sketch.project"]
+    assert [p["params"]["ref"] for p in project] == [{"edge": [10.0, 0.0, 0.0], "body": "Body1"}]
+
+
+def test_offset_that_solidcraft_refuses_keeps_the_sketch(make_bundle):
+    """The sketch is built again with the offset curves drawn as they are, so the extrude that uses it still converts."""
+    session = fake()
+    session.fail["sketch.offset"] = lambda params: True
+    sketch = rect_sketch(0)
+    sketch["curves"].append({"id": "o0", "type": "SketchLine", "construction": False, "reference": False,
+                             "geometry": {"start": [0, 0.3, 0], "end": [2, 0.3, 0]}, "projected_from": None})
+    sketch["constraints"] = [{"type": "Offset", "entities": ["l0", "o0"]}]
+    sketch["dimensions"] = [{"type": "OffsetCurves", "entities": [], "expression": "3 mm", "value": 0.3}]
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
+    path = make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: sketch},
+                       results={1: [box_cm("t1", "Body1", *PLATE)]}, steps={1: b"STEP-1"})
+    report, _ = run(path, session)
+    assert [i["status"] for i in report.items] == ["sketch", "converted"]
+    assert [loss.code for loss in report.items[0]["losses"]] == [SKETCH_CONSTRAINT_DROPPED]
+    assert [s["command"] for s in session.calls("batch")[-2][1]].count("sketch.offset") == 0
+
+
+def three_side_offset_bundle(make_bundle):
+    """Sketch 0: a rectangle whose sides l0, l1 and l2 have an inner copy (o0, o1, o2), as Fusion records an offset of
+    3 sides. Extrude 1 uses it."""
+    sketch = rect_sketch(0)
+    inner = [[[0, 0.3, 0], [2, 0.3, 0]], [[1.7, 0.3, 0], [1.7, 1, 0]], [[2, 0.7, 0], [0, 0.7, 0]]]
+    for i, (a, b) in enumerate(inner):
+        sketch["curves"].append({"id": "o%d" % i, "type": "SketchLine", "construction": False, "reference": False,
+                                 "geometry": {"start": a, "end": b}, "projected_from": None})
+    sketch["constraints"] = [{"type": "Offset", "entities": ["l0", "l1", "l2", "o0", "o1", "o2"]}]
+    sketch["dimensions"] = [{"type": "OffsetCurves", "entities": [], "expression": "3 mm", "value": 0.3}]
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
+    return make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: sketch},
+                       results={1: [box_cm("t1", "Body1", *PLATE)]}, steps={1: b"STEP-1"})
+
+
+def offset_made(curves):
+    return lambda session, params: {"created": {"curves": curves}}
+
+
+def test_offset_that_makes_other_curves_than_fusion_recorded_is_drawn_as_recorded(make_bundle):
+    """Fusion has 3 offset curves and SolidCraft made 4: the sketch is built again without the offset."""
+    session = fake()
+    session.effects["sketch.offset"] = offset_made(["l1", "l2", "l3", "l4"])
+    report, _ = run(three_side_offset_bundle(make_bundle), session)
+    assert [i["status"] for i in report.items] == ["sketch", "converted"]
+    losses = report.items[0]["losses"]
+    assert [l.code for l in losses] == [SKETCH_CONSTRAINT_DROPPED]
+    assert "made 4 curves" in losses[0].message and "recorded 3" in losses[0].message
+    batches = [[s["command"] for s in steps] for _, steps in session.calls("batch")]
+    sketch_batches = [b for b in batches if "sketch.create" in b]
+    assert [b.count("sketch.offset") for b in sketch_batches] == [1, 0]
+    assert session._snapshots == {}
+
+
+def test_offset_that_makes_the_recorded_number_of_curves_is_kept(make_bundle):
+    session = fake()
+    session.effects["sketch.offset"] = offset_made(["l1", "l2", "l3"])
+    report, _ = run(three_side_offset_bundle(make_bundle), session)
+    assert report.items[0]["losses"] == []
+    assert sum("sketch.offset" in [s["command"] for s in steps] for _, steps in session.calls("batch")) == 1
+    assert session._snapshots == {}
+
+
+def test_sketch_without_offset_makes_no_checkpoint(make_bundle):
+    session = fake()
+    run(make_bundle([timeline_item(0, "Sketch1", "Sketch")], sketches={0: rect_sketch(0)}), session)
+    assert SKETCH_GUARD not in [c[1] for c in session.calls("checkpoint")]
 
 
 def test_projected_curve_that_does_not_resolve_is_drawn_and_fixed(make_bundle):
@@ -383,3 +497,143 @@ def test_a_failed_restore_after_a_final_compare_error_stops_the_conversion(make_
     _failing(session, "restore", McpError("no restore"), lambda name: name == "final-compare")
     with pytest.raises(ConversionError, match="no restore"):
         run(plate_bundle(make_bundle, second="Extrude"), session)
+
+
+# --- shape compare in the per-feature check -------------------------------------------------------------------------
+
+def counts_only(session, gap, edges=14):
+    """SolidCraft builds the plate with `edges` edges where Fusion has 12, and inspect.compare finds `gap` mm."""
+
+    def build(s, params):
+        s.bodies[params["body_name"]] = dict(box_mm(*PLATE, edges=edges), shape="sc")
+        return {"created_bodies": [params["body_name"]], "changed_bodies": []}
+
+    session.effects["solid.extrude"] = build
+    session.step_bodies[b"STEP-1"] = [dict(box_mm(*PLATE), shape="fusion")]
+    session.deviations[("sc", "fusion")] = gap
+    return session
+
+
+def test_feature_check_counts_only_uses_compare(make_bundle):
+    session = counts_only(fake(), 0.001)
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "converted"
+    assert report.items[1]["losses"] == []
+    assert [w for w in report.warnings if "edges 14, Fusion 12" in w] == [
+        "timeline item 1 (Extrude1): Body1: edges 14, Fusion 12"]
+    (_, mine, theirs, tolerance), = session.calls("compare")[:1]
+    assert (mine, tolerance) == ("Body1", 0.01) and theirs.startswith("step:")
+    assert session.calls("import_step") == []
+
+
+def test_feature_check_counts_only_fails_over_tolerance(make_bundle):
+    session = counts_only(fake(), 0.5)
+    report, _ = run(plate_bundle(make_bundle), session)
+    item = report.items[1]
+    assert item["status"] == "fallback"
+    assert [loss.code for loss in item["losses"]] == [FEATURE_GEOMETRY_DIFFERS]
+    assert "edges 14, Fusion 12" in item["losses"][0].message
+    assert "deviate by up to 0.5 mm" in item["losses"][0].message
+    assert session.bodies["Body1"]["shape"] == "fusion"
+
+
+def test_feature_check_undecided_compare_falls_back(make_bundle):
+    session = counts_only(fake(), 0.0)
+    session.effects["inspect.compare"] = lambda s, params: {"identical": True}
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "fallback"
+    assert "could not compare" in report.items[1]["losses"][0].message
+
+
+def test_feature_compare_runs_only_when_counts_are_the_only_difference(make_bundle):
+    session = counts_only(fake(), 0.0)
+    build = session.effects["solid.extrude"]
+
+    def off(s, params):
+        result = build(s, params)
+        s.bodies[params["body_name"]]["volume_mm3"] *= 1.001
+        return result
+
+    session.effects["solid.extrude"] = off
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "fallback"
+    assert "volume" in report.items[1]["losses"][0].message
+    assert session.calls("compare") == []
+
+
+def test_feature_compare_leaves_no_bodies(make_bundle, monkeypatch):
+    from fusion2solidcraft import convert as convert_module
+
+    session = counts_only(fake(), 0.001)
+    real, seen = convert_module._check, []
+
+    def spy(ctx, before, results, expected):
+        names = sorted(ctx.session.body_names())
+        outcome = real(ctx, before, results, expected)
+        seen.append((names, sorted(ctx.session.body_names()), outcome.ok))
+        return outcome
+
+    monkeypatch.setattr(convert_module, "_check", spy)
+    run(plate_bundle(make_bundle), session)
+    assert seen == [(["Body1"], ["Body1"], True)]
+    assert len(session.calls("compare")) == 1
+    assert ("restore", "shape") in session.log
+
+
+def split_arc_bundle(make_bundle, sketch_name="Sketch1"):
+    """Sketch 0 (a rectangle), Extrude1, Sketch 2 with an arc c9, and a split of Body1 by that arc."""
+    arc = {"id": "c9", "type": "SketchArc", "construction": False, "reference": False, "projected_from": None,
+           "geometry": {"center": [1, 0, 0], "normal": [0, 0, 1], "reference_vector": [1, 0, 0], "radius": 1.0,
+                        "start_angle": 0.0, "end_angle": 1.0, "start": [2, 0, 0], "end": [1.5, 0.8, 0]}}
+    sketch = rect_sketch(2, name=sketch_name)
+    sketch["curves"].append(arc)
+    split = {"index": 3, "name": "Split1", "type": "SplitBody", "properties": {"is_splitting_tool_extended": True},
+             "picks": [{"kind": "body", "token": "t1", "name": "Body1", "component": "Body", "role": "bodies"},
+                       {"kind": "sketch_curve", "sketch_index": 2, "curve_id": "c9", "point": [1.5, 0.8, 0], "role": "tool"}]}
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
+                timeline_item(2, sketch_name, "Sketch"), timeline_item(3, "Split1", "SplitBody")]
+    return make_bundle(timeline, features={1: extrude_feature(1, "Extrude1"), 3: split},
+                       sketches={0: rect_sketch(0), 2: sketch}, results={1: [box_cm("t1", "Body1", *PLATE)]},
+                       steps={1: b"STEP-1", 3: b"STEP-1"})
+
+
+def split_steps(session):
+    return [s for _, steps in session.calls("batch") for s in steps if s["command"] == "solid.split_body"]
+
+
+def test_split_by_arc_sends_the_feature_id_of_its_sketch(make_bundle):
+    """Sketch 0 gets feature id 4 and sketch 2 feature id 9: the split names sketch 2 by its integer id."""
+    session = fake()
+    ids = iter([4, 9])
+    session.effects["sketch.create"] = lambda s, params: {"sketch": next(ids)}
+    report, _ = run(split_arc_bundle(make_bundle), session)
+    (step,) = split_steps(session)
+    assert step["params"]["sketch"] == 9 and step["params"]["line"] == "f_c9"
+    assert report.items[3]["status"] == "converted", report.items[3]
+
+
+def test_split_by_arc_uses_the_sketch_after_a_rename_retry(make_bundle):
+    """SolidCraft refuses the first name of sketch 2, so it is built again under `Sketch2 (2)`: the split names that build."""
+    session = fake()
+    refused = []
+
+    def clash(params):
+        if params["name"] == "Sketch2" and not refused:
+            refused.append(params["name"])
+            return StepFailed(0, "another feature is called `Sketch2`")
+
+    session.fail["sketch.create"] = clash
+    ids = iter([4, 9])
+    session.effects["sketch.create"] = lambda s, params: {"sketch": next(ids)}
+    run(split_arc_bundle(make_bundle, "Sketch2"), session)
+    assert refused and sketch_names(session) == ["Sketch1", "Sketch2", "Sketch2 (2)"]
+    (step,) = split_steps(session)
+    assert step["params"]["sketch"] == 9
+
+
+def test_split_by_arc_of_a_sketch_that_did_not_build_falls_back(make_bundle):
+    session = fake()
+    session.fail["sketch.arc.center_point"] = lambda params: True
+    report, _ = run(split_arc_bundle(make_bundle), session)
+    assert report.items[2]["status"] == "sketch" and report.items[2]["losses"][0].code == FEATURE_NOT_SUPPORTED
+    assert report.items[3]["status"] == "fallback" and split_steps(session) == []

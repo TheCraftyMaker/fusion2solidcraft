@@ -8,6 +8,7 @@ from typing import List, Optional, Set, Tuple
 from .context import NotMapped, sc_component, type_key
 from .mcp_client import McpServerExited, McpTimeout
 from .report import DERIVE_BASE_BODY, Loss
+from .session import ImportRefused
 
 
 class FallbackError(Exception):
@@ -105,9 +106,27 @@ def apply_fallback(ctx, checkpoint: str, loss: Loss) -> None:
     names = [ctx.bodies.bind(b["token"], b["name"], b.get("component")) for b in result_bodies]
     try:
         # results/<index>.step holds the bodies in the frame of their component, so they go into that component.
-        ctx.session.import_step(data, names, sc_component(ctx.session, result_bodies[0].get("component")))
+        final = ctx.session.import_step(data, names, sc_component(ctx.session, result_bodies[0].get("component")))
+    except ImportRefused as err:
+        # The import changed nothing, but the bodies that this feature changed or used up are already removed, so the run
+        # goes on without them and without Fusion's bodies of this item.
+        for b in result_bodies:
+            ctx.bodies.drop(b["token"])
+        reason = f"the fallback imported nothing: SolidCraft refused the import: {err}"
+        if found:
+            reason += "; the bodies that the feature changed or used up were removed: " + ", ".join(
+                f"{n} (token {t})" for t, n in found)
+        ctx.losses[-1] = replace(ctx.losses[-1], message=f"{ctx.losses[-1].message}; {reason}")
+        ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature.get('name')}): {reason}")
+        return
     except ValueError as err:
         raise FallbackError(f"Fusion's bodies could not be imported: {err}") from err
+    for b, wanted, name in zip(result_bodies, names, final):
+        if name != wanted:
+            ctx.bodies.assign(b["token"], name, b["name"], b.get("component"))
+            ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature.get('name')}): the imported body "
+                                f"{b['name']!r} is named {name!r} in SolidCraft, because SolidCraft refused the "
+                                f"name {wanted!r}")
 
 
 def _derive_fallback(ctx) -> Optional[str]:

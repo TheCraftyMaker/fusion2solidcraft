@@ -109,6 +109,12 @@ def _cutting_chain(ctx: FeatureContext, target: str, planes) -> Tuple[List[float
     return n, sorted(offsets)
 
 
+def _is_line(ctx: FeatureContext, pick: dict) -> bool:
+    sketch = ctx.bundle.sketch(pick["sketch_index"])
+    curve = next((c for c in sketch["curves"] if c["id"] == pick["curve_id"]), None)
+    return curve is not None and curve.get("type") == "SketchLine"
+
+
 def _line_plane(ctx: FeatureContext, pick: dict) -> dict:
     """The plane through a straight sketch line along the sketch normal, in mm."""
     sketch = ctx.bundle.sketch(pick["sketch_index"])
@@ -170,9 +176,17 @@ def map_split_body(ctx: FeatureContext) -> List[dict]:
         if not extended:
             raise NotMapped("a sketch curve that is not extended cuts only where it spans the body",
                             "solid.split_body with extend false")
-        plane = _line_plane(ctx, tool)
-        for target in targets:
-            add({"body": target, "plane": plane})
+        if _is_line(ctx, tool):
+            plane = _line_plane(ctx, tool)
+            for target in targets:
+                add({"body": target, "plane": plane})
+        else:
+            ref = ctx.sketch_ref(tool["sketch_index"], tool["curve_id"])
+            if ref is None:
+                raise NotMapped(f"the splitting tool is the curve {tool['curve_id']} of sketch {tool['sketch_index']}, which "
+                                "did not build in SolidCraft or has no known curve id", "solid.split_body with sketch and line")
+            for target in targets:
+                add({"body": target, "sketch": ref[0], "line": ref[1]})
     else:
         raise NotMapped(f"the splitting tool is a {tool['kind']}, which has no mapping", "solid.split_body")
     return steps
