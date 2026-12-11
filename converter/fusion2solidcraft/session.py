@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tempfile
 
-from .mcp_client import McpClient, McpError
+from .mcp_client import McpClient, McpError, McpServerExited, McpTimeout
 
 MIN_VERSION = (0, 60, 1)
 
@@ -26,6 +26,13 @@ CMD_VISIBILITY = "browser.visibility"
 
 CONNECT_ENV = "SOLIDCRAFT_CONNECT"
 TOKEN_ENV = "SOLIDCRAFT_TOKEN"
+
+
+MAX_NAME_TRIES = 50
+
+
+class ImportRefused(Exception):
+    """SolidCraft refused a STEP import. The design is back in its state before the import."""
 
 
 class StepFailed(Exception):
@@ -115,19 +122,49 @@ class SolidCraftSession:
                 raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")
             # Two phases through unique temporary names, so a swap such as [A, B] -> [B, A] cannot collide.
             temps = [f"__f2s_tmp_{self._import_count}_{i}" for i in range(len(created))]
-            self.batch(
-                [{"command": CMD_RENAME, "params": {"body": o, "name": t}} for o, t in zip(created, temps)]
-                + [{"command": CMD_RENAME, "params": {"body": t, "name": n}} for t, n in zip(temps, names)]
-            )
+            self.batch([{"command": CMD_RENAME, "params": {"body": o, "name": t}} for o, t in zip(created, temps)])
+            final = self._rename_to_free_names(temps, names)
             present = self.body_names()
-            missing = [n for n in names if n not in present]
+            missing = [n for n in final if n not in present]
             if missing:
                 raise ValueError(f"the imported bodies could not take the names {missing}")
-        except Exception:
+        except Exception as err:
             self._command(CMD_RESTORE, {"checkpoint": guard})
+            if isinstance(err, (StepFailed, McpError)) and not isinstance(err, (McpServerExited, McpTimeout)):
+                raise ImportRefused(str(err)) from err
             raise
         self._command(CMD_RESTORE, {"checkpoint": guard, "forget": True})
-        return list(names)
+        return final
+
+    def _rename_to_free_names(self, temps, names):
+        """Rename each temporary body to its wanted name. SolidCraft keeps the name of a body that a feature removed
+        and refuses a rename to it, and it does not list that name, so a refused name gives way to `<name> (2)`,
+        `<name> (3)` and so on. Every attempt runs between two checkpoints, because a refusal can leave the design
+        changed. Returns the names that the bodies took."""
+        used = set(self.body_names())
+        final = []
+        for temp, wanted in zip(temps, names):
+            candidate, n, last = wanted, 2, None
+            while n <= MAX_NAME_TRIES:
+                if candidate not in used and candidate not in names[len(final) + 1:]:
+                    self._command(CMD_CHECKPOINT, {})
+                    attempt = self._last_checkpoint_id
+                    try:
+                        self.batch([{"command": CMD_RENAME, "params": {"body": temp, "name": candidate}}])
+                    except (McpServerExited, McpTimeout):
+                        raise
+                    except (StepFailed, McpError) as err:
+                        last = err
+                        self._command(CMD_RESTORE, {"checkpoint": attempt})
+                    else:
+                        self._command(CMD_RESTORE, {"checkpoint": attempt, "forget": True})
+                        break
+                candidate, n = f"{wanted} ({n})", n + 1
+            else:
+                raise last or ValueError(f"no free name for {wanted!r} after {MAX_NAME_TRIES} tries")
+            used.add(candidate)
+            final.append(candidate)
+        return final
 
     def insert_step(self, data, component=0):
         """Import STEP bytes as bodies into a component and return the names that SolidCraft gives them. Nothing is
