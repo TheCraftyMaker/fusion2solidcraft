@@ -3,9 +3,9 @@ import os
 import tempfile
 
 from .export_derived import step_bytes
-from .common import iterate, member, native_token, point
-from .export_timeline import marker_at_end, read_timeline
-from .linked import linked_objects, marker_index
+from .common import iterate, log, member, native_token, point
+from .export_timeline import marker_at_end, snapshot_timeline
+from .linked import marker_index
 from .rollback import RollbackGuard
 
 
@@ -63,22 +63,15 @@ class ScratchStepExporter:
                 self._origin.activate()
 
     def close(self):
-        """Closes the scratch document without saving and re-activates the origin. Both calls run, and the first error
-        is raised after them."""
-        errors = []
-        if self._scratch is not None:
-            scratch, self._scratch = self._scratch, None
-            try:
+        """Closes the scratch document without saving and re-activates the origin. The origin is activated also when the
+        close fails, and the close error is raised after it."""
+        scratch, self._scratch = self._scratch, None
+        try:
+            if scratch is not None:
                 scratch.close(False)
-            except Exception as exc:
-                errors.append(exc)
-        if self._origin is not None:
-            try:
+        finally:
+            if self._origin is not None:
                 self._origin.activate()
-            except Exception as exc:
-                errors.append(exc)
-        if errors:
-            raise errors[0]
 
 
 def new_step_exporter():
@@ -94,8 +87,24 @@ def _linked_bodies(guard, index, linked):
     return bodies
 
 
-def _write_results(design, writer, progress, items, held, holder, links):
-    timeline = design.timeline
+class _LazyStepExporter:
+    """Opens the scratch document at the first export, so a design with no result bodies never creates one."""
+
+    def __init__(self):
+        self._exporter = None
+
+    def export(self, bodies):
+        if self._exporter is None:
+            self._exporter = new_step_exporter()
+        return self._exporter.export(bodies)
+
+    def close(self):
+        if self._exporter is not None:
+            self._exporter.close()
+
+
+def _write_results(writer, progress, snapshot, steps):
+    timeline, items, held, links = snapshot
     with RollbackGuard(timeline) as guard:
         for item in items:
             i = item["index"]
@@ -112,31 +121,29 @@ def _write_results(design, writer, progress, items, held, holder, links):
             if not bodies:
                 continue
             writer.add_json(member("results/%d.json" % i), {"index": i, "bodies": [body_record(b) for b in bodies]})
-            if not holder:
-                holder.append(new_step_exporter())
-            writer.add_bytes(member("results/%d.step" % i), holder[0].export(bodies))
+            writer.add_bytes(member("results/%d.step" % i), steps.export(bodies))
     return True
+
+
+def _close_after_failure(steps):
+    """Closes the scratch document while another error is in flight. A close error must not replace that error, so it
+    goes to the log."""
+    try:
+        steps.close()
+    except Exception:
+        log.exception("The scratch document did not close after the export stopped")
 
 
 def export_results(design, writer, progress):
     """Writes the result files of each item that reports bodies. Returns False when the user stopped."""
-    timeline = design.timeline
-    with marker_at_end(timeline):
-        items = read_timeline(design)
-        held = [timeline.item(i).entity for i in range(timeline.count)]
-        links = linked_objects(items, held)
-    holder = []
+    snapshot = snapshot_timeline(design)
+    steps = _LazyStepExporter()
     try:
-        done = _write_results(design, writer, progress, items, held, holder, links)
+        done = _write_results(writer, progress, snapshot, steps)
     except BaseException:
-        if holder:
-            try:
-                holder[0].close()
-            except Exception:
-                pass  # the error that stopped the export is the one to report
+        _close_after_failure(steps)
         raise
-    if holder:
-        holder[0].close()
+    steps.close()
     return done
 
 

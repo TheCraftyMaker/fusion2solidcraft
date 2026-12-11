@@ -1,5 +1,8 @@
 """Records the faces, edges and bodies that a feature picks. Read these with the marker just before the feature."""
-from .common import iterate, native_token, point, short_type
+from .common import READ_ERRORS, iterate, native_token, point, short_type
+
+# A pick that cannot be read: a failed Fusion read, or a sketch curve that is not in its own sketch.
+PICK_ERRORS = READ_ERRORS + (ValueError,)
 
 
 def as_list(value):
@@ -96,7 +99,7 @@ def read_picks(feature, fields):
             elif kind in _READERS:
                 try:
                     picks.append(_READERS[kind](entity, role))
-                except Exception:
+                except PICK_ERRORS:
                     unreadable.append(kind)
             else:
                 unreadable.append(kind)
