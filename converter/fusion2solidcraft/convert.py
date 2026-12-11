@@ -196,7 +196,6 @@ def _sketch(state: _State, item) -> List[Loss]:
     dropped_steps: List[dict] = []
 
     curve_ids: Dict[str, str] = {}
-
     def build() -> Tuple[List[dict], List[Loss]]:
         sketch["name"] = name
         built, built_losses, ids = sketch_build(item.index, sketch, state.params, bodies, refused)

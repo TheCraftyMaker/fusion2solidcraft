@@ -548,6 +548,15 @@ def test_live_split_body(solidcraft_cli, tmp_path):
     assert len(bodies) == 6
 
 
+def expected_below(kind):
+    """Volume in mm3 of the part of the 10 mm cube (1000 mm3) under the curve (sketch y below it), 10 mm deep."""
+    if kind == "spline":  # the parabola y = 2 + 12 t - 12 t^2 at x = -5 + 20 t: its area over x in 0..10 is 47.5 mm2
+        return 475.0
+    cy, r, n = -10.0 / 3, 34.0 / 3, 100000  # the arc through (-5, 2), (5, 8), (15, 2): y over x in 0..10, midpoint rule
+    area = sum(min(10.0, max(0.0, cy + (r * r - (5.0 - (i + 0.5) / n * 10.0) ** 2) ** 0.5)) for i in range(n)) * 10.0 / n
+    return area * 10.0
+
+
 @pytest.mark.solidcraft
 @pytest.mark.parametrize("kind", ["arc", "spline"])
 def test_live_split_by_a_sketch_curve(solidcraft_cli, kind):
@@ -572,10 +581,18 @@ def test_live_split_by_a_sketch_curve(solidcraft_cli, kind):
                              sketch_refs={2: (feature, ids)})
         sketch_id, line = ctx.sketch_ref(2, "k")
         reply = session.batch([{"command": "solid.split_body", "params": {"body": "A", "sketch": sketch_id, "line": line}}])[0]
-        bodies = [b["name"] for b in session.measure()["bodies"]]
+        measured = session.measure()["bodies"]
+        bodies = [b["name"] for b in measured]
     finally:
         session.close()
     assert isinstance(feature, int) and len(bodies) == 2, (reply, bodies)
+    volumes = {b["name"]: b["volume_mm3"] for b in measured}
+    assert sum(volumes.values()) == pytest.approx(1000.0)
+    below = expected_below(kind)
+    assert sorted(volumes.values()) == pytest.approx(sorted([below, 1000.0 - below]), rel=1e-3), volumes
+    # SolidCraft keeps the name A on the side to the right of the curve's direction: below the spline (drawn left to right),
+    # above the arc (drawn right to left).
+    assert volumes["A"] == pytest.approx(below if kind == "spline" else 1000.0 - below, rel=1e-3), volumes
 
 
 @pytest.mark.solidcraft

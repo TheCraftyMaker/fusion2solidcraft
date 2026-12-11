@@ -366,9 +366,17 @@ def test_single_curve_offset_registers_child_id():
 
 def test_curve_map_has_the_single_offset_child_and_not_the_loop_children():
     _, _, ids = sketch_build(2, offset_sketch(), PMAP)
-    assert x == "l1" if "o0" in ids else True
+    assert ids == {"p1": "f_p1", "o1": "l1", "l9": "f_l9"}
     _, _, loop = sketch_build(2, loop_offset_sketch([]), PMAP)
-    assert "a" in loop and not any(k.startswith("o") for k in loop)
+    assert loop == {"a": "f_a", "b": "f_b", "c": "f_c", "d": "f_d"}
+
+
+def test_curve_map_leaves_out_projected_curves():
+    source = {"kind": "edge", "point": [0.5, 0, 0], "body": None}
+    curves = [curve("p", "SketchLine", {"start": [0, 0, 0], "end": [1, 0, 0]}, reference=True, projected_from=source),
+              curve("q", "SketchLine", {"start": [0, 1, 0], "end": [1, 1, 0]})]
+    steps, _, ids = sketch_build(2, sketch(curves), PMAP)
+    assert "sketch.project" in commands(steps) and ids == {"q": "f_q"}
 
 
 def test_only_edge_sources_are_projected_once():

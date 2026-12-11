@@ -102,7 +102,8 @@ class BodyMap:
 class FeatureContext:
     """One timeline item for a mapper. `sketches` maps a sketch's timeline index to its SolidCraft name, or to None
     when the sketch could not be built. `sketch_refs` maps it to the feature id that SolidCraft gave the sketch and the map
-    from Fusion curve ids to SolidCraft curve ids. Losses that a mapper records go to `losses`, notes for the whole report to `warnings`."""
+    from Fusion curve ids to SolidCraft curve ids. Losses that a mapper records go to `losses`, notes for the whole report to
+    `warnings`."""
 
     bundle: Any
     index: int
