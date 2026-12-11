@@ -4,7 +4,10 @@ from pathlib import Path
 import pytest
 
 from fusion2solidcraft import cli
-from scfakes import FakeSession, box_cm, box_mm, extrude_feature, live_step, rect_sketch, timeline_item
+from scfakes import FakeSession
+from scshapes import Box, box_cm, box_mm
+from scbundles import extrude_feature, rect_sketch, timeline_item
+from sclive import live_step
 
 GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "broken_message.txt"
 
@@ -12,7 +15,7 @@ GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "broken_message.txt"
 def plate(make_bundle, items=None):
     timeline = items or [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
     return make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: rect_sketch(0)},
-                       results={1: [box_cm("t1", "Body1", 0, 0, 0, 20, 10, 5)]}, steps={1: b"STEP-1"})
+                       results={1: [box_cm("t1", "Body1", Box(0, 0, 0, 20, 10, 5))]}, steps={1: b"STEP-1"})
 
 
 def fake_open(monkeypatch, session):
@@ -30,11 +33,11 @@ def fake():
     session = FakeSession()
 
     def extrude(s, params):
-        s.bodies[params["body_name"]] = box_mm(0, 0, 0, 20, 10, 5)
+        s.bodies[params["body_name"]] = box_mm(Box(0, 0, 0, 20, 10, 5))
         return {"created_bodies": [params["body_name"]]}
 
     session.effects["solid.extrude"] = extrude
-    session.step_bodies = {b"STEP-1": [box_mm(0, 0, 0, 20, 10, 5)], b"STEP-ALL": [box_mm(0, 0, 0, 20, 10, 5)]}
+    session.step_bodies = {b"STEP-1": [box_mm(Box(0, 0, 0, 20, 10, 5))], b"STEP-ALL": [box_mm(Box(0, 0, 0, 20, 10, 5))]}
     return session
 
 
@@ -105,7 +108,7 @@ def test_live_cli_writes_the_sc_file(make_bundle, solidcraft_cli, tmp_path, caps
     export = live_step(solidcraft_cli, tmp_path, [[20, 10, 5, [0, 0, 0]]])
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
     path = make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: rect_sketch(0)},
-                       results={1: [box_cm("t1", "Body1", 0, 0, 0, 20, 10, 5)]}, export=export)
+                       results={1: [box_cm("t1", "Body1", Box(0, 0, 0, 20, 10, 5))]}, export=export)
     out = tmp_path / "plate.sc"
     assert cli.main(["convert", path, str(out), "--cli", solidcraft_cli]) == 0, capsys.readouterr().err
     assert out.stat().st_size > 0
@@ -137,7 +140,7 @@ def test_cli_unexpected_load_error_exit_1(tmp_path, monkeypatch, capsys):
 
 def test_cli_summary_names_a_failed_final_compare(make_bundle, tmp_path, monkeypatch, capsys):
     session = fake()
-    session.step_bodies[b"STEP-ALL"] = [box_mm(0, 0, 0, 20, 10, 9)]
+    session.step_bodies[b"STEP-ALL"] = [box_mm(Box(0, 0, 0, 20, 10, 9))]
     fake_open(monkeypatch, session)
     assert cli.main(["convert", plate(make_bundle), str(tmp_path / "out.sc")]) == 0
     summary = capsys.readouterr().out.splitlines()[-1]

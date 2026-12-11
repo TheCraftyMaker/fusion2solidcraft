@@ -11,7 +11,9 @@ from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.picks import Unresolved
 from fusion2solidcraft.report import Report
 from fusion2solidcraft.launch import open_session
-from scfakes import FakeSession, box_cm, box_mm, box_topology, rect_sketch, timeline_item
+from scfakes import FakeSession
+from scshapes import Box, box_cm, box_mm, box_topology
+from scbundles import rect_sketch, timeline_item
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bundles" / "emboss.fusion-bundle"
 PARAMS = [
@@ -40,13 +42,13 @@ def emboss_feature(depth=("relief", 0.1), face=None, profile=None, **extra):
 
 
 def context(make_bundle, feature, result_volume_cm3, topology=None, volume_mm3=2000.0):
-    result = [box_cm("t1", "Plate", 0, 0, 0, 20, 10, 10)]
+    result = [box_cm("t1", "Plate", Box(0, 0, 0, 20, 10, 10))]
     result[0]["volume_cm3"] = result_volume_cm3
     path = make_bundle([timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Emboss1", "Emboss")],
                        features={1: feature}, sketches={0: rect_sketch(0)}, results={1: result}, parameters=PARAMS)
     bundle = load_bundle(path)
-    session = FakeSession({"Plate": dict(box_mm(0, 0, 0, 20, 10, 10), volume_mm3=volume_mm3)},
-                          {"Plate": topology or box_topology("Plate", 0, 0, 0, 20, 10, 10)})
+    session = FakeSession({"Plate": dict(box_mm(Box(0, 0, 0, 20, 10, 10)), volume_mm3=volume_mm3)},
+                          {"Plate": topology or box_topology("Plate", Box(0, 0, 0, 20, 10, 10))})
     session.profiles["Sketch1"] = [{"index": 0, "area_mm2": 28.0, "centroid_sketch": [10.0, 5.0]}]
     bodies = BodyMap()
     bodies.bind("t1", "Plate")

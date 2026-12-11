@@ -1,3 +1,3 @@
-"""Fixtures for the converter tests. The fakes are in scfakes.py."""
+"""Fixtures for the converter tests. The fixture is in scbundles.py."""
 
-from scfakes import make_bundle  # noqa: F401
+from scbundles import make_bundle  # noqa: F401

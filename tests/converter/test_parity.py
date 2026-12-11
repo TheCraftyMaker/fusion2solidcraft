@@ -9,7 +9,10 @@ from fusion2solidcraft.check import sc_body
 from fusion2solidcraft.mcp_client import McpError, McpServerExited, McpTimeout
 from fusion2solidcraft.parity import FAIL, PASS, UNDECIDED, final_check, judge
 from fusion2solidcraft.shape import TOLERANCE_MM
-from scfakes import FakeSession, box_mm, holed_box_step, holed_box_steps, open_session
+from scfakes import FakeSession
+from scshapes import Box, box_mm
+from sclive import holed_box_step, holed_box_steps
+from fusion2solidcraft.launch import open_session
 from test_convert import TALLER, fake, plate_bundle, run
 
 STEP = b"STEP-ALL"
@@ -28,19 +31,19 @@ def pair_of(session, a="A", b="B"):
 
 
 def test_equal_shapes_pass_and_the_design_is_left_alone(make_bundle):
-    check, session = run_with(make_bundle, box_mm(*TALLER))
+    check, session = run_with(make_bundle, box_mm(TALLER))
     assert check["ok"] is True and check["reasons"] == []
     assert "notes" not in check
     assert check["pairs"] == [{"body": "Body1", "result": "pass", "max_deviation_mm": 0.0, "notes": []}]
     assert list(session.bodies) == ["Body1"]
-    assert session.bodies["Body1"] == box_mm(*TALLER)
+    assert session.bodies["Body1"] == box_mm(TALLER)
     assert [c[3] for c in session.calls("compare")] == [TOLERANCE_MM]
 
 
 def test_a_moved_hole_fails_although_volume_area_and_bbox_agree(make_bundle):
     session = fake()
     session.deviations[(None, "moved")] = 6.5
-    check, session = run_with(make_bundle, dict(box_mm(*TALLER), shape="moved"), session)
+    check, session = run_with(make_bundle, dict(box_mm(TALLER), shape="moved"), session)
     assert check["ok"] is False
     assert check["reasons"] == ["Body1: shape differs: the surfaces deviate by up to 6.5 mm (limit 0.01 mm)"]
     assert check["pairs"][0]["result"] == "fail"
@@ -49,8 +52,8 @@ def test_a_moved_hole_fails_although_volume_area_and_bbox_agree(make_bundle):
 
 
 def test_judge_passes_within_tolerance():
-    session = FakeSession({"A": dict(box_mm(0, 0, 0, 10, 10, 10), shape="x"),
-                           "B": dict(box_mm(0, 0, 0, 10, 10, 10), shape="y")})
+    session = FakeSession({"A": dict(box_mm(Box(0, 0, 0, 10, 10, 10)), shape="x"),
+                           "B": dict(box_mm(Box(0, 0, 0, 10, 10, 10)), shape="y")})
     for gap in (0.0, 0.004, TOLERANCE_MM):
         session.deviations[("x", "y")] = gap
         pair = judge(session, *pair_of(session))
@@ -58,8 +61,8 @@ def test_judge_passes_within_tolerance():
 
 
 def test_judge_fails_over_tolerance():
-    session = FakeSession({"A": dict(box_mm(0, 0, 0, 10, 10, 10), shape="x"),
-                           "B": dict(box_mm(0, 0, 0, 10, 10, 10), shape="y")})
+    session = FakeSession({"A": dict(box_mm(Box(0, 0, 0, 10, 10, 10)), shape="x"),
+                           "B": dict(box_mm(Box(0, 0, 0, 10, 10, 10)), shape="y")})
     session.deviations[("x", "y")] = 0.0101
     pair = judge(session, *pair_of(session))
     assert pair["result"] == FAIL and pair["max_deviation_mm"] == 0.0101
@@ -67,7 +70,7 @@ def test_judge_fails_over_tolerance():
 
 
 def test_a_count_difference_is_a_note_and_not_a_failure(make_bundle):
-    check, _ = run_with(make_bundle, box_mm(*TALLER, faces=6, edges=14))
+    check, _ = run_with(make_bundle, box_mm(TALLER, faces=6, edges=14))
     assert check["ok"] is True and check["reasons"] == []
     assert check["notes"] == ["Body1: edges 12, Fusion 14"]
     assert check["pairs"][0]["notes"] == ["Body1: edges 12, Fusion 14"]
@@ -77,7 +80,7 @@ def test_a_failed_compare_leaves_the_pair_undecided(make_bundle):
     error = McpError("kernel failure")
     session = fake()
     session.fail["inspect.compare"] = lambda params: error
-    check, session = run_with(make_bundle, box_mm(*TALLER), session)
+    check, session = run_with(make_bundle, box_mm(TALLER), session)
     assert check["ok"] is False
     assert check["reasons"] == [f"Body1: SolidCraft could not compute the difference ({error})"]
     assert check["pairs"][0]["result"] == UNDECIDED
@@ -88,7 +91,7 @@ def test_a_reply_without_a_number_leaves_the_pair_undecided(make_bundle):
     for reply in ({}, {"identical": True}, None):
         session = fake()
         session.effects["inspect.compare"] = lambda s, params, reply=reply: reply
-        check, session = run_with(make_bundle, box_mm(*TALLER), session)
+        check, session = run_with(make_bundle, box_mm(TALLER), session)
         assert check["ok"] is False and check["pairs"][0]["result"] == UNDECIDED, reply
         assert "could not compute the difference" in check["reasons"][0]
         assert list(session.bodies) == ["Body1"]
@@ -99,7 +102,7 @@ def test_a_reply_without_a_number_leaves_the_pair_undecided(make_bundle):
 def test_a_server_that_exits_or_hangs_stops_the_compare(make_bundle, error):
     session = fake()
     session.fail["inspect.compare"] = lambda params: error
-    session.step_bodies[STEP] = [box_mm(*TALLER)]
+    session.step_bodies[STEP] = [box_mm(TALLER)]
     with pytest.raises(convert_module.ConversionError, match="final compare"):
         run(plate_bundle(make_bundle, second="Extrude"), session)
 
@@ -115,16 +118,16 @@ def test_a_failed_restore_stops_the_final_compare_even_after_an_undecided_pair(m
         original(name)
 
     session.restore = restore
-    session.step_bodies[STEP] = [box_mm(*TALLER)]
+    session.step_bodies[STEP] = [box_mm(TALLER)]
     with pytest.raises(convert_module.ConversionError, match="may hold the bodies of export.step"):
         run(plate_bundle(make_bundle, second="Extrude"), session)
 
 
 def test_geometry_decides_the_pair_and_the_next_candidate_is_tried():
-    session = FakeSession({"A1": dict(box_mm(0, 0, 0, 10, 10, 10), shape="left"),
-                           "A2": dict(box_mm(0, 0, 0, 10, 10, 10), shape="right"),
-                           "F1": dict(box_mm(0, 0, 0, 10, 10, 10), shape="right"),
-                           "F2": dict(box_mm(0, 0, 0, 10, 10, 10), shape="left")})
+    session = FakeSession({"A1": dict(box_mm(Box(0, 0, 0, 10, 10, 10)), shape="left"),
+                           "A2": dict(box_mm(Box(0, 0, 0, 10, 10, 10)), shape="right"),
+                           "F1": dict(box_mm(Box(0, 0, 0, 10, 10, 10)), shape="right"),
+                           "F2": dict(box_mm(Box(0, 0, 0, 10, 10, 10)), shape="left")})
     measured = {b["name"]: sc_body(b) for b in session.measure()["bodies"]}
     check = final_check(session, [measured["A1"], measured["A2"]], [measured["F1"], measured["F2"]])
     assert check["ok"] is True, check
@@ -133,7 +136,7 @@ def test_geometry_decides_the_pair_and_the_next_candidate_is_tried():
 
 
 def test_no_geometry_partner_is_still_a_failure(make_bundle):
-    check, _ = run_with(make_bundle, box_mm(0, 0, 0, 20, 10, 9))
+    check, _ = run_with(make_bundle, box_mm(Box(0, 0, 0, 20, 10, 9)))
     assert check["ok"] is False
     assert check["reasons"][0].startswith("step:1: no partner; nearest Body1: volume")
     assert "pairs" not in check
@@ -142,7 +145,7 @@ def test_no_geometry_partner_is_still_a_failure(make_bundle):
 def test_imported_bodies_that_take_a_name_in_use_fail_the_compare(make_bundle):
     session = fake()
     session.import_names = ["Body1"]
-    check, _ = run_with(make_bundle, box_mm(*TALLER), session)
+    check, _ = run_with(make_bundle, box_mm(TALLER), session)
     assert check["ok"] is False
     assert "already in use" in check["reasons"][0]
 

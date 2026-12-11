@@ -8,7 +8,10 @@ from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import Report
 from fusion2solidcraft.launch import open_session
 from fusion_bundle_export.zipwriter import BundleWriter
-from scfakes import FIELDS, FakeSession, box_cm, box_mm, live_step
+from scfakes import FakeSession
+from scshapes import Box, box_mm
+from scbundles import FIELDS
+from sclive import live_step
 
 TRANSLATE = [1, 0, 0, 5.0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
@@ -60,7 +63,7 @@ def test_derive_record_matches_its_schema_definition(tmp_path):
 def test_derive_imports_with_transform_and_loss(tmp_path):
     """The body takes its recorded name and token, the transform moves it by 50 mm, and the loss is recorded."""
     session = FakeSession()
-    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 20, 10, 10)]
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(Box(0, 0, 0, 20, 10, 10))]
     ctx = context(derive_bundle(tmp_path, feature=derive_feature(transform=TRANSLATE)), session)
     steps = MAPPERS["Derive"](ctx)
     assert session.calls("import_step") == [("import_step", b"STEP-CHASSIS", ["Chassis"])]
@@ -75,7 +78,7 @@ def test_derive_of_a_held_name_moves_and_binds_the_renamed_body(tmp_path):
     warning use that name."""
     session = FakeSession()
     session.held_names = {"Chassis"}
-    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 20, 10, 10)]
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(Box(0, 0, 0, 20, 10, 10))]
     ctx = context(derive_bundle(tmp_path, feature=derive_feature(transform=TRANSLATE)), session)
     steps = MAPPERS["Derive"](ctx)
     assert steps[0]["params"]["bodies"] == ["Chassis (2)"]
@@ -96,13 +99,13 @@ def test_derive_whose_import_is_refused_does_not_map(tmp_path):
 
 def test_derive_without_transform_is_the_identity(tmp_path):
     session = FakeSession()
-    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 20, 10, 10)]
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(Box(0, 0, 0, 20, 10, 10))]
     assert MAPPERS["Derive"](context(derive_bundle(tmp_path), session)) == []
 
 
 def test_derive_with_a_different_body_count_does_not_map(tmp_path):
     session = FakeSession()
-    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 1, 1, 1), box_mm(0, 0, 0, 1, 1, 1)]
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(Box(0, 0, 0, 1, 1, 1)), box_mm(Box(0, 0, 0, 1, 1, 1))]
     with pytest.raises(NotMapped, match="imported"):
         MAPPERS["Derive"](context(derive_bundle(tmp_path), session))
 
@@ -152,7 +155,7 @@ def test_derive_that_does_not_map_imports_the_source_at_the_transform(tmp_path):
     from fusion2solidcraft.report import Loss
 
     session = FakeSession()
-    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 20, 10, 10)]
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(Box(0, 0, 0, 20, 10, 10))]
     bundle = derive_bundle(tmp_path, feature=derive_feature(transform=TRANSLATE, at_origin=True))
     ctx = fallback_context(bundle, session)
     apply_fallback(ctx, "cp", Loss("fusion/feature.not-supported", 0, "placed at the origin"))
@@ -167,7 +170,7 @@ def test_derive_fallback_with_a_wrong_body_count_records_the_loss_and_goes_on(tm
     from fusion2solidcraft.report import Loss
 
     session = FakeSession()
-    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 1, 1, 1), box_mm(0, 0, 0, 1, 1, 1)]
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(Box(0, 0, 0, 1, 1, 1)), box_mm(Box(0, 0, 0, 1, 1, 1))]
     ctx = fallback_context(derive_bundle(tmp_path), session)
     apply_fallback(ctx, "cp", Loss("fusion/feature.not-supported", 0, "x"))
     assert [loss.code for loss in ctx.losses] == ["fusion/feature.not-supported"]
@@ -199,7 +202,7 @@ def chassis_components(**visibility):
 def hidden_chassis_run(tmp_path, components, session=None):
     """The police station case: Fusion hides Chassis, so export.step holds no body."""
     session = session or FakeSession()
-    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 20, 10, 10)]
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(Box(0, 0, 0, 20, 10, 10))]
     session.step_bodies.setdefault(b"STEP-NONE", [])
     bundle = derive_bundle(tmp_path, export=b"STEP-NONE", components=components)
     report = Report()
@@ -218,7 +221,7 @@ def test_final_compare_leaves_out_a_body_that_is_hidden_in_fusion(tmp_path):
 
 def test_hidden_body_is_still_in_the_design_when_the_compare_has_a_real_difference(tmp_path):
     session = FakeSession()
-    session.step_bodies[b"STEP-NONE"] = [box_mm(0, 0, 0, 1, 1, 1)]
+    session.step_bodies[b"STEP-NONE"] = [box_mm(Box(0, 0, 0, 1, 1, 1))]
     report, _ = hidden_chassis_run(tmp_path, chassis_components(visible=False, is_visible=False), session)
     assert report.final_check["ok"] is False
     assert "body count 0 in SolidCraft, 1 in export.step" in report.final_check["reasons"][0]
@@ -227,7 +230,7 @@ def test_hidden_body_is_still_in_the_design_when_the_compare_has_a_real_differen
 
 def test_visible_body_is_compared_and_nothing_is_hidden(tmp_path):
     session = FakeSession()
-    session.step_bodies[b"STEP-NONE"] = [box_mm(0, 0, 0, 20, 10, 10)]
+    session.step_bodies[b"STEP-NONE"] = [box_mm(Box(0, 0, 0, 20, 10, 10))]
     report, session = hidden_chassis_run(tmp_path, chassis_components(visible=True, is_visible=True), session)
     assert report.final_check["ok"] is True, report.final_check
     assert session.calls("hide_bodies") == []
@@ -235,7 +238,7 @@ def test_visible_body_is_compared_and_nothing_is_hidden(tmp_path):
 
 def test_bundle_without_visibility_keys_behaves_as_before(tmp_path):
     session = FakeSession()
-    session.step_bodies[b"STEP-NONE"] = [box_mm(0, 0, 0, 20, 10, 10)]
+    session.step_bodies[b"STEP-NONE"] = [box_mm(Box(0, 0, 0, 20, 10, 10))]
     report, session = hidden_chassis_run(tmp_path, chassis_components(), session)
     assert report.final_check["ok"] is True, report.final_check
     assert session.calls("hide_bodies") == []
@@ -287,7 +290,7 @@ def test_live_hidden_body_is_left_out_of_the_compare_and_hidden_in_the_design(so
 
 def test_derive_fallback_that_imports_nothing_says_why_in_the_loss_and_the_warnings(tmp_path):
     session = FakeSession()
-    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 1, 1, 1), box_mm(0, 0, 0, 1, 1, 1)]
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(Box(0, 0, 0, 1, 1, 1)), box_mm(Box(0, 0, 0, 1, 1, 1))]
     session.step_bodies[b"STEP-ALL"] = []
     report = Report()
     convert(derive_bundle(tmp_path, feature=derive_feature(at_origin=True)), session, report, lambda *a: None)
@@ -303,7 +306,7 @@ def test_a_failed_move_of_the_derived_bodies_does_not_repeat_in_the_fallback(tmp
     """The mapper imports and records the loss, then solid.move fails. The fallback must not add the loss again, and
     must not stop the run when the same move fails again."""
     session = FakeSession()
-    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(0, 0, 0, 20, 10, 10)]
+    session.step_bodies[b"STEP-CHASSIS"] = [box_mm(Box(0, 0, 0, 20, 10, 10))]
     session.step_bodies[b"STEP-ALL"] = []
     session.fail["solid.move"] = lambda params: True
     report = Report()

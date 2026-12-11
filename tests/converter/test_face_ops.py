@@ -12,7 +12,9 @@ from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.picks import Unresolved
 from fusion2solidcraft.report import Report
 from fusion2solidcraft.launch import open_session
-from scfakes import FakeSession, box_topology, timeline_item
+from scfakes import FakeSession
+from scshapes import Box, box_topology
+from scbundles import timeline_item
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "bundles"
 TYPES = ("OffsetFaces", "DeleteFace", "Fillet", "Shell")
@@ -78,7 +80,7 @@ def context(make_bundle, record, params=(), topology=None):
     bodies = BodyMap()
     bodies.bind(BODY_TOKEN, "Body1")
     session = FakeSession()
-    session.topo["Body1"] = topology or box_topology("Body1", 0, 0, 0, 20, 10, 10)
+    session.topo["Body1"] = topology or box_topology("Body1", Box(0, 0, 0, 20, 10, 10))
     return FeatureContext(bundle=bundle, index=INDEX, feature=bundle.feature(INDEX), bodies=bodies,
                           params=ParamMap(list(params)), session=session)
 
@@ -179,7 +181,7 @@ def test_offset_faces_on_two_bodies_is_not_mapped(make_bundle):
     other = dict(TOP, body_token="t2")
     ctx = context(make_bundle, offset_feature(picks=(TOP, other)))
     ctx.bodies.bind("t2", "Body2")
-    ctx.session.topo["Body2"] = box_topology("Body2", 0, 0, 0, 20, 10, 10)
+    ctx.session.topo["Body2"] = box_topology("Body2", Box(0, 0, 0, 20, 10, 10))
     with pytest.raises(NotMapped, match="more than one body"):
         MAPPERS["OffsetFaces"](ctx)
 
@@ -188,7 +190,7 @@ def test_offset_faces_on_two_bodies_is_not_mapped(make_bundle):
 
 def hole_topology():
     """A 20 x 10 x 10 mm box with a through hole of diameter 6 mm at (10, 5), whose wall is one cylinder face."""
-    topo = box_topology("Body1", 0, 0, 0, 20, 10, 10)
+    topo = box_topology("Body1", Box(0, 0, 0, 20, 10, 10))
     topo["faces"].append({"index": 6, "name": "F6", "area": 188.4955592153876, "centroid": [10, 5, 5],
                           "point": [10, 8, 5], "surface_type": "cylinder",
                           "cylinder": {"origin": [10, 5, 0], "axis": [0, 0, 1], "radius": 3.0}})
@@ -274,7 +276,7 @@ def test_fillet_edges_on_two_bodies_are_not_mapped(make_bundle):
     picks = [edge(CORNERS[0]), dict(edge(CORNERS[1]), body_token="t2")]
     ctx = context(make_bundle, fillet_feature(picks=picks))
     ctx.bodies.bind("t2", "Body2")
-    ctx.session.topo["Body2"] = box_topology("Body2", 0, 0, 0, 20, 10, 10)
+    ctx.session.topo["Body2"] = box_topology("Body2", Box(0, 0, 0, 20, 10, 10))
     with pytest.raises(NotMapped, match="more than one body"):
         MAPPERS["Fillet"](ctx)
 

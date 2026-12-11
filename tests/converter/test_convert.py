@@ -10,23 +10,25 @@ from fusion2solidcraft.report import (
     Report,
 )
 from fusion2solidcraft.session import StepFailed
-from scfakes import FakeSession, box_cm, box_mm, box_topology, extrude_feature, rect_sketch, timeline_item
+from scfakes import FakeSession
+from scshapes import Box, box_cm, box_mm, box_topology
+from scbundles import Extent, extrude_feature, profile_pick, rect_sketch, timeline_item
 
-PLATE = (0, 0, 0, 20, 10, 5)
-TALLER = (0, 0, 0, 20, 10, 8)
+PLATE = Box(0, 0, 0, 20, 10, 5)
+TALLER = Box(0, 0, 0, 20, 10, 8)
 
 
 def plate_bundle(make_bundle, second=None, **kwargs):
     """Sketch 0, then Extrude 1 (new body, 5 mm). `second` adds Extrude 2 (join, to 8 mm)."""
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
     features = {1: extrude_feature(1, "Extrude1")}
-    results = {1: [box_cm("t1", "Body1", *PLATE)]}
+    results = {1: [box_cm("t1", "Body1", PLATE)]}
     steps = {1: b"STEP-1"}
     if second:
         timeline.append(timeline_item(2, "Extrude2", second))
-        features[2] = extrude_feature(2, "Extrude2", "Join", one=("3 mm", 0.3))
+        features[2] = extrude_feature(2, "Extrude2", "Join", extent=Extent(one=("3 mm", 0.3)))
         features[2]["type"] = second
-        results[2] = [box_cm("t1", "Body1", *TALLER)]
+        results[2] = [box_cm("t1", "Body1", TALLER)]
         steps[2] = b"STEP-2"
     return make_bundle(timeline, features=features, sketches={0: rect_sketch(0)}, results=results, steps=steps, **kwargs)
 
@@ -34,17 +36,17 @@ def plate_bundle(make_bundle, second=None, **kwargs):
 def grow(session, params):
     """solid.extrude in the fake: a new 5 mm plate, or a join that makes it 8 mm tall."""
     if params["operation"] == "new":
-        session.bodies[params["body_name"]] = box_mm(*PLATE)
+        session.bodies[params["body_name"]] = box_mm(PLATE)
         return {"created_bodies": [params["body_name"]], "changed_bodies": []}
     name = "Body1"
-    session.bodies[name] = box_mm(*TALLER)
+    session.bodies[name] = box_mm(TALLER)
     return {"created_bodies": [], "changed_bodies": [name]}
 
 
 def fake():
     session = FakeSession()
     session.effects["solid.extrude"] = grow
-    session.step_bodies = {b"STEP-1": [box_mm(*PLATE)], b"STEP-2": [box_mm(*TALLER)], b"STEP-ALL": [box_mm(*TALLER)]}
+    session.step_bodies = {b"STEP-1": [box_mm(PLATE)], b"STEP-2": [box_mm(TALLER)], b"STEP-ALL": [box_mm(TALLER)]}
     return session
 
 
@@ -135,7 +137,7 @@ def test_sketch_constraint_failure_is_dropped_and_retried(make_bundle):
     session.fail["sketch.constraint.horizontal"] = lambda params: True
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
     path = make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: sketch},
-                       results={1: [box_cm("t1", "Body1", *PLATE)]}, steps={1: b"STEP-1"})
+                       results={1: [box_cm("t1", "Body1", PLATE)]}, steps={1: b"STEP-1"})
     report, _ = run(path, session)
     assert [loss.code for loss in report.items[0]["losses"]] == [SKETCH_CONSTRAINT_DROPPED]
     assert len(session.calls("batch")) == 3
@@ -162,8 +164,8 @@ def test_duplicate_sketch_names_stay_unique(make_bundle):
     names = ["Sketch1", "Sketch1", "Sketch1 (2)"]
     timeline = [timeline_item(i, n, "Sketch") for i, n in enumerate(names)] + [timeline_item(3, "Extrude1", "Extrude")]
     sketches = {i: rect_sketch(i, name=n) for i, n in enumerate(names)}
-    path = make_bundle(timeline, features={3: extrude_feature(3, "Extrude1", sketch=1)}, sketches=sketches,
-                       results={3: [box_cm("t1", "Body1", *PLATE)]}, steps={3: b"STEP-1"})
+    path = make_bundle(timeline, features={3: extrude_feature(3, "Extrude1", picks=[profile_pick(sketch=1)])}, sketches=sketches,
+                       results={3: [box_cm("t1", "Body1", PLATE)]}, steps={3: b"STEP-1"})
     report, _ = run(path, session)
     assert sketch_names(session) == ["Sketch1", "Sketch1 (3)", "Sketch1 (2)"]
     assert [i["status"] for i in report.items] == ["sketch", "sketch", "sketch", "converted"]
@@ -186,13 +188,13 @@ def test_sketch_name_that_solidcraft_already_uses_is_renamed(make_bundle):
 def test_projected_edge_names_its_body(make_bundle):
     """An edge that lies on two bodies needs `body`: the body map gives the SolidCraft name of the source body."""
     session = fake()
-    session.topo["Body1"] = box_topology("Body1", *PLATE)
+    session.topo["Body1"] = box_topology("Body1", PLATE)
     sketch = rect_sketch(2)
     sketch["curves"][0]["projected_from"] = {"kind": "edge", "point": [1.0, 0.0, 0.0], "body": "t1"}
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
                 timeline_item(2, "Sketch2", "Sketch")]
     path = make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: rect_sketch(0), 2: sketch},
-                       results={1: [box_cm("t1", "Body1", *PLATE)]}, steps={1: b"STEP-1"})
+                       results={1: [box_cm("t1", "Body1", PLATE)]}, steps={1: b"STEP-1"})
     run(path, session)
     project = [s for _, steps in session.calls("batch") for s in steps if s["command"] == "sketch.project"]
     assert [p["params"]["ref"] for p in project] == [{"edge": [10.0, 0.0, 0.0], "body": "Body1"}]
@@ -209,7 +211,7 @@ def test_offset_that_solidcraft_refuses_keeps_the_sketch(make_bundle):
     sketch["dimensions"] = [{"type": "OffsetCurves", "entities": [], "expression": "3 mm", "value": 0.3}]
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
     path = make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: sketch},
-                       results={1: [box_cm("t1", "Body1", *PLATE)]}, steps={1: b"STEP-1"})
+                       results={1: [box_cm("t1", "Body1", PLATE)]}, steps={1: b"STEP-1"})
     report, _ = run(path, session)
     assert [i["status"] for i in report.items] == ["sketch", "converted"]
     assert [loss.code for loss in report.items[0]["losses"]] == [SKETCH_CONSTRAINT_DROPPED]
@@ -229,7 +231,7 @@ def three_side_offset_bundle(make_bundle):
     sketch["dimensions"] = [{"type": "OffsetCurves", "entities": [], "expression": "3 mm", "value": 0.3}]
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
     return make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: sketch},
-                       results={1: [box_cm("t1", "Body1", *PLATE)]}, steps={1: b"STEP-1"})
+                       results={1: [box_cm("t1", "Body1", PLATE)]}, steps={1: b"STEP-1"})
 
 
 def offset_made(curves):
@@ -329,7 +331,7 @@ def test_final_compare_with_export_step(make_bundle):
 
 def test_final_compare_reports_a_difference(make_bundle):
     session = fake()
-    session.step_bodies[b"STEP-ALL"] = [box_mm(0, 0, 0, 20, 10, 9)]
+    session.step_bodies[b"STEP-ALL"] = [box_mm(Box(0, 0, 0, 20, 10, 9))]
     report, _ = run(plate_bundle(make_bundle, second="Extrude"), session)
     assert report.final_check["ok"] is False
     assert report.final_check["reasons"]
@@ -337,7 +339,7 @@ def test_final_compare_reports_a_difference(make_bundle):
 
 def test_final_compare_body_count_mismatch(make_bundle):
     session = fake()
-    session.step_bodies[b"STEP-ALL"] = [box_mm(*TALLER), box_mm(*PLATE)]
+    session.step_bodies[b"STEP-ALL"] = [box_mm(TALLER), box_mm(PLATE)]
     report, _ = run(plate_bundle(make_bundle, second="Extrude"), session)
     assert report.final_check["ok"] is False
     assert "body count" in report.final_check["reasons"][0]
@@ -348,9 +350,9 @@ def test_final_compare_body_count_mismatch_names_the_bodies(make_bundle):
     """As in the police station design: SolidCraft has the body Chassis, and export.step leaves it out."""
     export = b"#10=MANIFOLD_SOLID_BREP('Body1',#11);\n#20=MANIFOLD_SOLID_BREP('Fusion''s body',#21);\n"
     session = fake()
-    session.step_bodies[export] = [box_mm(*TALLER), box_mm(*PLATE)]
-    session.bodies["Chassis"] = box_mm(*PLATE)
-    session.bodies["Extra"] = box_mm(*PLATE)
+    session.step_bodies[export] = [box_mm(TALLER), box_mm(PLATE)]
+    session.bodies["Chassis"] = box_mm(PLATE)
+    session.bodies["Extra"] = box_mm(PLATE)
     report, _ = run(plate_bundle(make_bundle, second="Extrude", export=export), session)
     assert report.final_check == {"ok": False, "reasons": [
         "body count 3 in SolidCraft, 2 in export.step; only in SolidCraft: Chassis, Extra; "
@@ -394,7 +396,7 @@ def test_extrude_with_null_taper_falls_back(make_bundle):
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
     feature = extrude_feature(1, "Extrude1", taper_angle_one=None)
     path = make_bundle(timeline, features={1: feature}, sketches={0: rect_sketch(0)},
-                       results={1: [box_cm("t1", "Body1", *PLATE)]}, steps={1: b"STEP-1"})
+                       results={1: [box_cm("t1", "Body1", PLATE)]}, steps={1: b"STEP-1"})
     report, _ = run(path, session)
     assert report.items[1]["status"] == "fallback"
     assert report.items[1]["losses"][0].code == FEATURE_NOT_SUPPORTED
@@ -402,10 +404,10 @@ def test_extrude_with_null_taper_falls_back(make_bundle):
 
 def test_check_crash_falls_back(make_bundle):
     session = fake()
-    bad = box_cm("t1", "Body1", *PLATE)
+    bad = box_cm("t1", "Body1", PLATE)
     bad["bbox_cm"] = [0, 0, 0, 2, 1]
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude")]
-    session.step_bodies[b"STEP-1"] = [box_mm(*PLATE)]
+    session.step_bodies[b"STEP-1"] = [box_mm(PLATE)]
     path = make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: rect_sketch(0)},
                        results={1: [bad]}, steps={1: b"STEP-1"})
     report, _ = run(path, session)
@@ -439,7 +441,7 @@ def test_sketch_tool_error_makes_its_extrude_fall_back(make_bundle):
 
 def test_converted_item_forgets_its_checkpoint_and_measures_only_touched_bodies(make_bundle):
     session = fake()
-    session.bodies["Elsewhere"] = box_mm(100, 0, 0, 101, 1, 1)
+    session.bodies["Elsewhere"] = box_mm(Box(100, 0, 0, 101, 1, 1))
     run(plate_bundle(make_bundle, second="Extrude"), session)
     assert ("forget", "item-1") in session.log and ("forget", "item-2") in session.log
     measures = [c[1] for c in session.calls("measure")]
@@ -538,11 +540,11 @@ def counts_only(session, gap, edges=14):
     """SolidCraft builds the plate with `edges` edges where Fusion has 12, and inspect.compare finds `gap` mm."""
 
     def build(s, params):
-        s.bodies[params["body_name"]] = dict(box_mm(*PLATE, edges=edges), shape="sc")
+        s.bodies[params["body_name"]] = dict(box_mm(PLATE, edges=edges), shape="sc")
         return {"created_bodies": [params["body_name"]], "changed_bodies": []}
 
     session.effects["solid.extrude"] = build
-    session.step_bodies[b"STEP-1"] = [dict(box_mm(*PLATE), shape="fusion")]
+    session.step_bodies[b"STEP-1"] = [dict(box_mm(PLATE), shape="fusion")]
     session.deviations[("sc", "fusion")] = gap
     return session
 
@@ -651,7 +653,7 @@ def split_arc_bundle(make_bundle, sketch_name="Sketch1"):
     timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
                 timeline_item(2, sketch_name, "Sketch"), timeline_item(3, "Split1", "SplitBody")]
     return make_bundle(timeline, features={1: extrude_feature(1, "Extrude1"), 3: split},
-                       sketches={0: rect_sketch(0), 2: sketch}, results={1: [box_cm("t1", "Body1", *PLATE)]},
+                       sketches={0: rect_sketch(0), 2: sketch}, results={1: [box_cm("t1", "Body1", PLATE)]},
                        steps={1: b"STEP-1", 3: b"STEP-1"})
 
 

@@ -1,4 +1,3 @@
-import copy
 from pathlib import Path
 
 import pytest
@@ -11,7 +10,9 @@ from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.picks import Unresolved
 from fusion2solidcraft.report import Report
 from fusion2solidcraft.launch import open_session
-from scfakes import FakeSession, IDENTITY, box_cm, box_mm, box_topology, rect_sketch, timeline_item
+from scfakes import FakeSession
+from scshapes import Box, box_cm, box_mm, box_topology
+from scbundles import rect_sketch, timeline_item
 
 BUNDLES = Path(__file__).resolve().parents[1] / "fixtures" / "bundles"
 DEFINITIONS = {"Remove": "remove_properties", "SplitBody": "split_body_properties", "Combine": "combine_properties",
@@ -243,7 +244,7 @@ def test_move_with_unreadable_inputs_does_not_map(make_bundle):
 def test_copy_paste_body_makes_a_copy_named_as_in_fusion(make_bundle):
     bodies = bodymap("t1")
     feature = record("CopyPasteBody", [body_pick("t1", "Body1", "source")], name="CopyPasteBodies1")
-    ctx = context(make_bundle, feature, [box_cm("t2", "Body2", 0, 0, 0, 20, 10, 10)], bodies)
+    ctx = context(make_bundle, feature, [box_cm("t2", "Body2", Box(0, 0, 0, 20, 10, 10))], bodies)
     assert one_step(ctx, "CopyPasteBody", "solid.move") == {
         "name": "CopyPasteBodies1", "bodies": ["Body1"], "copy": True, "body_names": ["Body2"]}
     assert bodies.sc_name("t2") == "Body2"
@@ -253,7 +254,7 @@ def test_copy_paste_body_name_taken_gets_a_suffix(make_bundle):
     bodies = bodymap("t1")
     bodies.bind("t9", "Body2", "Other")
     feature = record("CopyPasteBody", [body_pick("t1", "Body1", "source")])
-    ctx = context(make_bundle, feature, [box_cm("t2", "Body2", 0, 0, 0, 1, 1, 1)], bodies)
+    ctx = context(make_bundle, feature, [box_cm("t2", "Body2", Box(0, 0, 0, 1, 1, 1))], bodies)
     assert one_step(ctx, "CopyPasteBody", "solid.move")["body_names"] == ["Body2 (2)"]
 
 
@@ -270,13 +271,13 @@ def test_copy_paste_body_without_source_does_not_map(make_bundle):
 
 # --- Split Body ------------------------------------------------------------------------------------------------------
 
-TARGET = box_mm(0, 0, 0, 20, 10, 10)
+TARGET = box_mm(Box(0, 0, 0, 20, 10, 10))
 
 
 def split_session():
     """Body1 is 20 x 10 x 10 mm, Body2 a 4 mm slab through it (x 8..12) that is taller and wider."""
-    session = FakeSession({"Body1": TARGET, "Body2": box_mm(8, -5, 0, 12, 15, 30), "Cyl": box_mm(4, -1, -10, 16, 11, 20)})
-    session.topo["Body2"] = box_topology("Body2", 8, -5, 0, 12, 15, 30)
+    session = FakeSession({"Body1": TARGET, "Body2": box_mm(Box(8, -5, 0, 12, 15, 30)), "Cyl": box_mm(Box(4, -1, -10, 16, 11, 20))})
+    session.topo["Body2"] = box_topology("Body2", Box(8, -5, 0, 12, 15, 30))
     return session
 
 
@@ -295,7 +296,7 @@ def test_split_by_a_solid_tool_uses_the_planes_that_cross(make_bundle):
 
 def test_split_by_a_solid_tool_with_one_plane_that_crosses(make_bundle):
     session = split_session()
-    session.bodies["Body1"] = box_mm(0, 0, 0, 10, 10, 10)
+    session.bodies["Body1"] = box_mm(Box(0, 0, 0, 10, 10, 10))
     feature = split([body_pick("t1", "Body1", "bodies"), body_pick("t2", "Body2", "tool")])
     steps = mapped(context(make_bundle, feature, bodies=bodymap("t1", "t2"), session=session), "SplitBody")
     assert len(steps) == 1 and steps[0]["params"]["plane"]["origin"] == [8.0, 0.0, 0.0]
@@ -303,7 +304,7 @@ def test_split_by_a_solid_tool_with_one_plane_that_crosses(make_bundle):
 
 def test_split_by_a_solid_tool_that_misses_does_not_map(make_bundle):
     session = split_session()
-    session.bodies["Body1"] = box_mm(100, 0, 0, 120, 10, 10)
+    session.bodies["Body1"] = box_mm(Box(100, 0, 0, 120, 10, 10))
     feature = split([body_pick("t1", "Body1", "bodies"), body_pick("t2", "Body2", "tool")])
     with pytest.raises(NotMapped) as err:
         mapped(context(make_bundle, feature, bodies=bodymap("t1", "t2"), session=session), "SplitBody")
@@ -312,9 +313,9 @@ def test_split_by_a_solid_tool_that_misses_does_not_map(make_bundle):
 
 def test_split_by_a_solid_tool_with_crossing_faces_that_are_not_parallel_does_not_map(make_bundle):
     session = split_session()
-    session.bodies["Body1"] = box_mm(0, 0, 0, 20, 10, 40)
-    session.bodies["Body2"] = box_mm(8, -5, 5, 12, 15, 30)
-    session.topo["Body2"] = box_topology("Body2", 8, -5, 5, 12, 15, 30)
+    session.bodies["Body1"] = box_mm(Box(0, 0, 0, 20, 10, 40))
+    session.bodies["Body2"] = box_mm(Box(8, -5, 5, 12, 15, 30))
+    session.topo["Body2"] = box_topology("Body2", Box(8, -5, 5, 12, 15, 30))
     feature = split([body_pick("t1", "Body1", "bodies"), body_pick("t2", "Body2", "tool")])
     with pytest.raises(NotMapped) as err:
         mapped(context(make_bundle, feature, bodies=bodymap("t1", "t2"), session=session), "SplitBody")
@@ -323,7 +324,7 @@ def test_split_by_a_solid_tool_with_crossing_faces_that_are_not_parallel_does_no
 
 def test_split_by_a_solid_tool_with_a_curved_face_does_not_map(make_bundle):
     session = split_session()
-    topo = box_topology("Body2", 8, -5, 0, 12, 15, 30)
+    topo = box_topology("Body2", Box(8, -5, 0, 12, 15, 30))
     topo["faces"][0]["surface_type"] = "cylinder"
     session.topo["Body2"] = topo
     feature = split([body_pick("t1", "Body1", "bodies"), body_pick("t2", "Body2", "tool")])
@@ -365,7 +366,7 @@ def test_split_by_curved_face(make_bundle):
 def test_split_by_a_face_that_is_not_extended_cuts_with_the_face_only(make_bundle):
     session = split_session()
     pick = face_tool("Plane", [0.8, 0.5, 1.5], 8.0)
-    topo = box_topology("Body2", 8, -5, 0, 12, 15, 30)
+    topo = box_topology("Body2", Box(8, -5, 0, 12, 15, 30))
     session.topo["Body2"] = topo
     pick["point_cm"] = [0.8, 0.5, 1.5]
     pick["area_cm2"] = 6.0
@@ -479,8 +480,8 @@ def test_split_without_what_it_needs_does_not_map(make_bundle, feature, bodies):
 
 def test_split_of_two_bodies_splits_each(make_bundle):
     session = split_session()
-    session.bodies["Body3"] = box_mm(0, 20, 0, 20, 30, 10)
-    session.topo["Body2"] = box_topology("Body2", 8, -5, 0, 12, 35, 30)
+    session.bodies["Body3"] = box_mm(Box(0, 20, 0, 20, 30, 10))
+    session.topo["Body2"] = box_topology("Body2", Box(8, -5, 0, 12, 35, 30))
     bodies = bodymap("t1", "t2", "t3")
     feature = split([body_pick("t1", "Body1", "bodies"), body_pick("t3", "Body3", "bodies"),
                      body_pick("t2", "Body2", "tool")])

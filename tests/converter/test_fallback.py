@@ -8,7 +8,9 @@ from fusion2solidcraft.fallback import FallbackError, apply_fallback
 from fusion2solidcraft.params import ParamMap
 from fusion2solidcraft.report import FEATURE_NOT_SUPPORTED, Loss
 from fusion2solidcraft.session import ImportRefused
-from scfakes import FakeSession, box_cm, box_mm, extrude_feature, rect_sketch, timeline_item
+from scfakes import FakeSession
+from scshapes import Box, box_cm, box_mm
+from scbundles import extrude_feature, profile_pick, rect_sketch, timeline_item
 
 # As the add-in writes a Combine: PICK_FIELDS roles "target" and "tools", snake_case properties.
 COMBINE = {"index": 4, "name": "Combine1", "type": "Combine",
@@ -29,12 +31,12 @@ def setup(make_bundle, feature=COMBINE, result=None, step=b"STEP-4", components=
         timeline.append(timeline_item(later_sketch["index"], later_sketch["name"], "Sketch"))
         sketches[later_sketch["index"]] = later_sketch
     features = {**{f["index"]: f for f in later}, 4: feature}
-    result = result if result is not None else [box_cm("ta", "A", 0, 0, 0, 30, 10, 5)]
+    result = result if result is not None else [box_cm("ta", "A", Box(0, 0, 0, 30, 10, 5))]
     path = make_bundle(timeline, features=features, sketches=sketches, results={**(later_results or {}), 4: result},
                        steps={4: step} if step else {}, components=components)
-    session = FakeSession({"A": box_mm(0, 0, 0, 20, 10, 5), "B": box_mm(20, 0, 0, 30, 10, 5),
-                           "Other": box_mm(50, 0, 0, 51, 1, 1)})
-    session.step_bodies = {b"STEP-4": [box_mm(0, 0, 0, 30, 10, 5)]}
+    session = FakeSession({"A": box_mm(Box(0, 0, 0, 20, 10, 5)), "B": box_mm(Box(20, 0, 0, 30, 10, 5)),
+                           "Other": box_mm(Box(50, 0, 0, 51, 1, 1))})
+    session.step_bodies = {b"STEP-4": [box_mm(Box(0, 0, 0, 30, 10, 5))]}
     bodies = BodyMap()
     bodies.bind("ta", "A")
     bodies.bind("tb", "B")
@@ -54,7 +56,7 @@ def loss():
 def test_fallback_removes_then_imports_and_binds(make_bundle):
     ctx, session, bodies = setup(make_bundle)
     bodies.bind("tnew", "Scratch")
-    session.bodies["Scratch"] = box_mm(0, 0, 0, 1, 1, 1)
+    session.bodies["Scratch"] = box_mm(Box(0, 0, 0, 1, 1, 1))
     apply_fallback(ctx, "item-4", loss())
     kinds = [c[0] for c in session.log]
     assert kinds.index("restore") < kinds.index("remove_bodies") < kinds.index("import_step")
@@ -137,7 +139,8 @@ def test_fallback_removes_a_remove_target_absent_from_the_result(make_bundle):
 
 # A join extrude into A with B as a second participant, as Extrude57 (226) of the police station design: Fusion merges
 # B into A, so the result lists only A and B is gone after the feature.
-JOIN = extrude_feature(4, "Extrude57", operation="Join", picks=[
+JOIN = extrude_feature(4, "Extrude57", "Join", picks=[
+    profile_pick(),
     {"kind": "body", "role": "participant", "token": "ta", "name": "A", "component": "Body"},
     {"kind": "body", "role": "participant", "token": "tb", "name": "B", "component": "Body"},
 ])
@@ -195,7 +198,7 @@ def test_fallback_keeps_a_join_participant_that_a_later_sketch_projects(make_bun
 def test_fallback_keeps_a_join_participant_that_a_later_result_names(make_bundle):
     move = {"index": 5, "name": "Mystery1", "type": "Mystery", "properties": {}, "picks": []}
     ctx, session, _ = setup(make_bundle, JOIN, components=final_bodies(("ta", "A"), ("to", "Other")), later=[move],
-                            later_results={5: [box_cm("tb", "B", 20, 0, 0, 30, 10, 5)]})
+                            later_results={5: [box_cm("tb", "B", Box(20, 0, 0, 30, 10, 5))]})
     apply_fallback(ctx, "item-4", loss())
     assert sorted(session.bodies) == ["A", "B", "Other"]
 
