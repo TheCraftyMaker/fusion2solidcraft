@@ -106,6 +106,7 @@ def test_fallback_imports_into_the_component_of_the_body(bundle):
     st.session.step_bodies[bundle.result_step(2)] = [{"volume_mm3": 1.0}]
     apply_fallback(ctx, "cp", Loss("fusion/feature.not-supported", 2, "x"))
     assert st.session.calls("import_step") == [("import_step", bundle.result_step(2), ["Body1"], "Support")]
+    assert st.session.feature_names == [bundle.feature(2)["name"]]
     # With no such component in SolidCraft the root takes the body.
     st2 = state(bundle, names=())
     ctx2 = st2.context(2, bundle.feature(2))

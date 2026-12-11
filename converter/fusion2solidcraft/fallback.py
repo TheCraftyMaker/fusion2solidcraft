@@ -125,7 +125,8 @@ def _import_results(ctx, result_bodies: List[dict], found: List[Tuple[str, str]]
     names = [ctx.bodies.bind(b["token"], b["name"], b.get("component")) for b in result_bodies]
     try:
         # results/<index>.step holds the bodies in the frame of their component, so they go into that component.
-        final = ctx.session.import_step(data, names, sc_component(ctx.session, result_bodies[0].get("component")))
+        final = ctx.session.import_step(data, names, sc_component(ctx.session, result_bodies[0].get("component")),
+                                        feature_name=ctx.feature.get("name"))
     except ImportRefused as err:
         # The import changed nothing, but the bodies that this feature changed or used up are already removed, so the run
         # goes on without them and without Fusion's bodies of this item.

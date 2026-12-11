@@ -201,3 +201,61 @@ def test_insert_step_makes_an_independent_copy_and_keeps_the_import_component(fa
     assert fake_session.insert_step(b"x") == ["X1", "X2"]
     assert [c[0] for c in import_calls(fake_session)] == [sc.CMD_IMPORT_STEP]
     assert import_calls(fake_session)[0][1]["link"] is False
+
+
+def rename_calls(session):
+    return [c[1] for c in fake_log(session) if c[0] == sc.CMD_RENAME_FEATURE]
+
+
+def test_import_step_names_the_import_feature_after_the_fusion_item(fake_session):
+    fake_session.import_step(b"x", ["Wall", "Roof"], "Supports", feature_name="Extrude5")
+    assert rename_calls(fake_session) == [{"feature": 9, "name": "Extrude5"}]
+    # The rename comes after the move and the delete.
+    kinds = [c[0] for c in fake_log(fake_session) if c[0] in (sc.CMD_MOVE_FEATURES, sc.CMD_DELETE_COMPONENT, sc.CMD_RENAME_FEATURE)]
+    assert kinds == [sc.CMD_MOVE_FEATURES, sc.CMD_DELETE_COMPONENT, sc.CMD_RENAME_FEATURE]
+
+
+def test_import_step_without_a_feature_name_keeps_the_name_that_solidcraft_gave(fake_session):
+    fake_session.import_step(b"x", ["Wall", "Roof"])
+    assert rename_calls(fake_session) == []
+
+
+@pytest.mark.parametrize("taken, expected", [
+    (["Extrude5"], "Extrude5 (2)"),
+    (["Extrude5", "Extrude5 (2)"], "Extrude5 (3)"),
+    (["Other"], "Extrude5"),
+])
+def test_import_step_gives_way_when_a_feature_has_the_name(fake_session, taken, expected):
+    fake_session._client.call("flags", {"feature_names": taken})
+    fake_session.import_step(b"x", ["Wall", "Roof"], feature_name="Extrude5")
+    assert rename_calls(fake_session)[0]["name"] == expected
+
+
+def test_import_step_gives_way_when_a_component_has_the_name(fake_session):
+    fake_session._client.call("flags", {"components": ["Window"]})
+    fake_session.import_step(b"x", ["Wall", "Roof"], feature_name="Window")
+    assert rename_calls(fake_session)[0]["name"] == "Window (2)"
+
+
+def test_import_step_names_the_feature_even_when_the_move_is_refused(fake_session):
+    fake_session._client.call("flags", {"refuse_move": True})
+    fake_session.import_step(b"x", ["Wall", "Roof"], "Supports", feature_name="Extrude5")
+    assert rename_calls(fake_session) == [{"feature": 9, "name": "Extrude5"}]
+
+
+def test_import_step_does_not_count_its_own_feature_as_a_clash(fake_session):
+    """The fake lists the features by position: the import feature has id 9 here, and holds the wanted name."""
+    fake_session._client.call("flags", {"feature_names": ["a"] * 8 + ["Extrude5"]})
+    fake_session.import_step(b"x", ["Wall", "Roof"], feature_name="Extrude5")
+    assert rename_calls(fake_session)[0]["name"] == "Extrude5"
+
+
+def test_import_step_keeps_the_import_when_the_rename_is_refused(fake_session):
+    fake_session._client.call("flags", {"refuse_rename": True})
+    assert fake_session.import_step(b"x", ["Wall", "Roof"], feature_name="Extrude5") == ["Wall", "Roof"]
+    assert fake_session.body_names() == ["B", "C", "Wall", "Roof"]
+
+
+def test_import_step_with_an_empty_feature_name_does_not_rename(fake_session):
+    fake_session.import_step(b"x", ["Wall", "Roof"], feature_name="")
+    assert rename_calls(fake_session) == []

@@ -26,6 +26,7 @@ class FakeSession:
         self.hide_error = None
         self.deviations = {}
         self.import_names = None
+        self.feature_names = []
         self.held_names = set()
         self._snapshots = {}
         self._batches = 0
@@ -127,7 +128,8 @@ class FakeSession:
     def activate(self, component):
         self.log.append(("activate", component))
 
-    def import_step(self, data, names, component=0):
+    def import_step(self, data, names, component=0, feature_name=None):
+        self.feature_names.append(feature_name)
         self.log.append(("import_step", data, list(names)) + (() if component == 0 else (component,)))
         if self.import_error is not None:
             raise self.import_error

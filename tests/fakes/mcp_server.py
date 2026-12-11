@@ -6,7 +6,7 @@ import sys
 mode = sys.argv[1] if len(sys.argv) > 1 else "normal"
 state = {
     "initialized": False, "client": None, "checkpoints": 0, "snapshots": {}, "bodies": ["B", "C"], "held": [],
-    "refuse_insert": False, "refuse_move": False, "exit_on_rename": False, "log": [],
+    "refuse_insert": False, "refuse_move": False, "refuse_rename": False, "feature_names": [], "components": [], "exit_on_rename": False, "log": [],
 }
 
 
@@ -94,7 +94,20 @@ def command_move_features(params):
     return text_result({"moved": params["features"]})
 
 
+def command_component_list(params):
+    return text_result({"components": [{"id": 0, "name": "Untitled"}] + [
+        {"id": i + 1, "name": n} for i, n in enumerate(state["components"])]})
+
+
+def command_rename_feature(params):
+    if state["refuse_rename"]:
+        return text_result("the name is refused", is_error=True)
+    return text_result({})
+
+
 COMMANDS = {
+    "timeline.rename": command_rename_feature,
+    "component.list": command_component_list,
     "component.move_features": command_move_features,
     "edit.checkpoint": command_checkpoint,
     "edit.restore_checkpoint": command_restore,
@@ -116,7 +129,8 @@ TOOLS = {
     "flags": tool_flags,
     "hold": tool_hold,
     "measure": lambda args: text_result({"bodies": [], "body_count": 0}),
-    "inspect_design": lambda args: text_result({"bodies": list(state["bodies"])}),
+    "inspect_design": lambda args: text_result({"bodies": list(state["bodies"]),
+                                                "timeline": [{"id": i, "name": n} for i, n in enumerate(state["feature_names"], 1)]}),
     "batch": tool_batch,
     "call_command": tool_call_command,
 }

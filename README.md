@@ -63,7 +63,10 @@ The converter keeps the Fusion component of each body. When a feature falls back
 `results/<index>.step`. `file.insert_step` puts an import in a new component named after the file. The converter makes the
 import an independent copy (`link: false`), moves the import feature into the Fusion component with
 `component.move_features`, and deletes the empty import component. The bodies then sit directly in their component, and
-the geometry stays where it is in the world. A body of the Fusion root design, and a body of a derive, go to the root.
+the geometry stays where it is in the world.
+The import feature takes the name of the Fusion timeline item. When a feature, a sketch or a component already has that name,
+the feature gets `<name> (2)`, `(3)` and so on, as a body does.
+A body of the Fusion root design, and a body of a derive, go to the root.
 When SolidCraft refuses the move, which it does for a component that has more than one placement, the import stays in its own component.
 
 ### Exit codes

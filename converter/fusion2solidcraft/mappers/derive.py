@@ -34,7 +34,7 @@ def import_derived(ctx: FeatureContext) -> List[dict]:
         raise NotMapped(f"the bundle has no STEP of the derive source: {err}", SUGGESTION)
     names = [ctx.bodies.bind(b["token"], b["name"], b.get("component")) for b in bodies]
     try:
-        final = ctx.session.import_step(data, names)
+        final = ctx.session.import_step(data, names, feature_name=ctx.feature.get("name"))
     except (ValueError, ImportRefused) as err:
         for b in bodies:
             ctx.bodies.drop(b["token"])

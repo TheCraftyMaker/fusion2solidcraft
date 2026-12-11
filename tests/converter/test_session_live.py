@@ -136,3 +136,22 @@ def test_live_import_step_keeps_the_world_position_in_a_moved_component(solidcra
         assert _component_tree(session) == {"Untitled": [], "Supports": ["Pin"]}
     finally:
         session.close()
+
+
+@pytest.mark.solidcraft
+def test_live_import_step_names_the_feature_and_leaves_the_bodies_alone(solidcraft_cli, tmp_path):
+    data = _box_step(solidcraft_cli, tmp_path)
+    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
+    try:
+        session._command("component.create", {"name": "Supports", "activate": True, "grounded": False})
+        session.activate(0)
+        session.import_step(data, ["Pin"], "Supports", feature_name="Extrude5")
+        # A second import with the same item name and one with a component's name give way, as body names do.
+        session.import_step(data, ["Pin2"], "Supports", feature_name="Extrude5")
+        session.import_step(data, ["Pin3"], 0, feature_name="Supports")
+        timeline = session._client.call("inspect_design", {"measure": False, "sketches": False}, 60)["timeline"]
+        imported = [t["name"] for t in timeline if t["type"] == "BaseFeature"]
+        assert imported == ["Extrude5", "Extrude5 (2)", "Supports (2)"]
+        assert _component_tree(session) == {"Untitled": ["Pin3"], "Supports": ["Pin", "Pin2"]}
+    finally:
+        session.close()

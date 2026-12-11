@@ -22,6 +22,7 @@ CMD_VISIBILITY = "browser.visibility"
 
 CMD_MOVE_FEATURES = "component.move_features"
 CMD_DELETE_COMPONENT = "component.delete"
+CMD_RENAME_FEATURE = "timeline.rename"
 
 MAX_NAME_TRIES = 50
 
@@ -101,11 +102,14 @@ class SolidCraftSession:
         """Make a component the active one, by name. 0 is the root. New bodies, sketches and imports go into it."""
         self._command(CMD_ACTIVATE, {"component": component})
 
-    def import_step(self, data, names, component=0):
+    def import_step(self, data, names, component=0, feature_name=None):
         """Import STEP bytes as bodies into a component (the root by default) and rename them, in order, to `names`.
         Returns the final names. SolidCraft puts an import in a new component of the active component, named after the
         file, so the component is activated first. The import feature then moves into `component` itself, and the new
         component is deleted: the bodies belong to `component`, as they do in Fusion, with no `importN` component.
+        The import feature takes `feature_name` (the Fusion timeline item), or `<name> (2)`, `<name> (3)` and so on when a
+        feature, a sketch or a component has that name. SolidCraft allows repeated names, so the converter avoids them.
+        A refused rename keeps the name that SolidCraft gave.
 
         On any failure the design goes back to its state before the call.
         """
@@ -120,6 +124,8 @@ class SolidCraftSession:
             if len(created) != len(names):
                 raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")
             self._move_import(reply, component)
+            if feature_name and reply.get("feature") is not None:
+                self._name_feature(reply["feature"], feature_name)
             # Two phases through unique temporary names, so a swap such as [A, B] -> [B, A] cannot collide.
             temps = [f"__f2s_tmp_{self._import_count}_{i}" for i in range(len(created))]
             self.batch([{"command": CMD_RENAME, "params": {"body": o, "name": t}} for o, t in zip(created, temps)])
@@ -184,6 +190,22 @@ class SolidCraftSession:
             handle.write(data)
         self.activate(component)
         return self._command(CMD_IMPORT_STEP, {"path": path, "flatten": True, "link": False})
+
+    def _name_feature(self, feature, wanted):
+        """Rename a feature to `wanted`, or to the first free `wanted (n)`. Done after the move, because the name of the
+        import feature is also the name of the import component, and a repeated component name is ambiguous."""
+        try:
+            timeline = self._client.call("inspect_design", {"measure": False, "sketches": False}, self._timeout_s)
+            used = {t.get("name") for t in timeline.get("timeline", []) if t.get("id") != feature}
+            used |= set(self.component_names())
+            name, n = wanted, 2
+            while name in used:
+                name, n = f"{wanted} ({n})", n + 1
+            self._command(CMD_RENAME_FEATURE, {"feature": feature, "name": name})
+        except (McpServerExited, McpTimeout):
+            raise
+        except McpError as err:
+            log.warning("the import feature keeps its SolidCraft name, not %r: %s", wanted, err)
 
     def _move_import(self, reply, component):
         """Move the import feature, with its bodies, from the import's own component into `component` and delete the
