@@ -94,7 +94,6 @@ def compare(measured: List[dict], expected: List[dict], hints: Optional[Dict[str
         return CheckOutcome(False, [f"body count {len(measured)} in SolidCraft, {len(expected)} in Fusion"])
     free = list(measured)
     pairs: Dict[str, str] = {}
-    notes: List[str] = []
     reasons: List[str] = []
     for e in expected:
         order = sorted(free, key=lambda m: m["key"] != hints.get(e["key"]))
