@@ -13,7 +13,7 @@ from scfakes import FakeSession
 from scshapes import Box, box_mm
 from sclive import holed_box_step, holed_box_steps
 from fusion2solidcraft.launch import open_session
-from test_convert import TALLER, fake, plate_bundle, run
+from convert_support import TALLER, fake, plate_bundle, run
 
 STEP = b"STEP-ALL"
 
