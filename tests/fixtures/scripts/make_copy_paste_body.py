@@ -1,4 +1,5 @@
 """Copy/Paste Body of a box."""
+import _runner as r
 import _support as s
 
 NAME = "copy_paste_body"
@@ -12,4 +13,4 @@ def build(design):
 
 
 def run(_context):
-    print(s.run_fixture(NAME, build))
+    print(r.run_fixture(NAME, build))

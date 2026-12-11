@@ -8,13 +8,13 @@ it cannot resolve. Both make the feature fall back. Each module adds its mappers
 from typing import Callable, Dict, List, Optional
 
 from ..context import FeatureContext, NotMapped, type_key
-from . import body_ops, components, derive, emboss, extrude, face_ops, plane
+from . import body_ops, components, derive, emboss, extrude, face_ops, plane, split_body
 
 Mapper = Callable[[FeatureContext], List[dict]]
 
 MAPPERS: Dict[str, Mapper] = {}
 
-for _module in (extrude, body_ops, face_ops, emboss, derive, components, plane):
+for _module in (extrude, body_ops, split_body, face_ops, emboss, derive, components, plane):
     _module.register(MAPPERS)
 
 

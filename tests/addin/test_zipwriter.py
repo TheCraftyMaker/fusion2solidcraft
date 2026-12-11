@@ -113,10 +113,11 @@ def test_default_limits_match_the_reader():
 
 
 def test_export_file_leaves_no_file_when_a_limit_is_hit(tmp_path, monkeypatch):
-    import fusion as fx
+    import fusion_sketch as fs
+    import fusion_rollback as fr
     from fusion_bundle_export import export, zipwriter
     monkeypatch.setattr(zipwriter, "MAX_MEMBERS", 3)
-    design = fx.open_design([("S1", fx.sketch()), ("S2", fx.sketch())])
+    design = fr.open_design([("S1", fs.sketch()), ("S2", fs.sketch())])
     with pytest.raises(zipwriter.BundleLimitError):
         export.export_file(design, str(tmp_path / "x.fusion-bundle"), lambda *a: True)
     assert list(tmp_path.iterdir()) == []

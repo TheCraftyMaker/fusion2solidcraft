@@ -6,14 +6,18 @@ Exit codes: 0 done, 2 bundle refused, 1 any other error.
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
 from typing import List, Optional
 
 from .bundle import BundleRefused, load_bundle
-from .convert import convert
+from .convert import ConversionError, convert
+from .mcp_client import McpError
 from .report import Report
-from .session import open_session
+from .launch import open_session
+
+log = logging.getLogger(__name__)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -33,49 +37,88 @@ def _temp_path(out: str) -> str:
     return f"{root}.partial-{os.getpid()}{ext or '.sc'}"
 
 
+class _Stop(Exception):
+    """Ends the run with an exit code. The message for the user is printed already."""
+
+    def __init__(self, code: int):
+        super().__init__(code)
+        self.code = code
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
-    if not os.path.isfile(args.bundle):
-        print(f"There is no bundle file at {args.bundle}.", file=sys.stderr)
-        return 1
-    try:
-        bundle = load_bundle(args.bundle)
-    except BundleRefused as refused:
-        print(refused.message, file=sys.stderr)
-        return 2
-    except Exception as err:
-        print(f"The bundle {args.bundle} could not be read: {type(err).__name__}: {err}", file=sys.stderr)
-        return 1
     out = os.path.abspath(args.out)
     report_path = args.report or out + ".report.json"
-    tmp = _temp_path(out)
     report = Report()
-
-    def progress(index: int, total: int, label: str) -> None:
-        print(f"[{index + 1}/{total}] {index} {label}", flush=True)
-
     try:
-        session = open_session(connect=args.connect, cli=args.cli, allow_paths=[os.path.dirname(out)])
-    except Exception as err:
-        print(f"SolidCraft could not start: {err}", file=sys.stderr)
+        bundle = _load(args.bundle)
+        session = _start(args, out)
+        _convert_and_save(bundle, session, report, out, report_path)
+    except _Stop as stop:
+        return stop.code
+    if not _write_report(report, report_path):
         return 1
+    _print_summary(report, out, report_path)
+    return 0
+
+
+def _load(path: str):
+    if not os.path.isfile(path):
+        print(f"There is no bundle file at {path}.", file=sys.stderr)
+        raise _Stop(1)
     try:
-        convert(bundle, session, report, progress)
+        return load_bundle(path)
+    except BundleRefused as refused:
+        print(refused.message, file=sys.stderr)
+        raise _Stop(2) from refused
+    except Exception as err:
+        # load_bundle turns every expected problem into BundleRefused, so this is a defect: keep its traceback.
+        log.exception("Unexpected error while reading the bundle %s", path)
+        print(f"The bundle {path} could not be read: {type(err).__name__}: {err}", file=sys.stderr)
+        raise _Stop(1) from err
+
+
+def _start(args: argparse.Namespace, out: str):
+    try:
+        return open_session(connect=args.connect, cli=args.cli, allow_paths=[os.path.dirname(out)])
+    except (McpError, OSError) as err:
+        print(f"SolidCraft could not start: {err}", file=sys.stderr)
+        raise _Stop(1) from err
+
+
+def _progress(index: int, total: int, label: str) -> None:
+    print(f"[{index + 1}/{total}] {index} {label}", flush=True)
+
+
+def _convert_and_save(bundle, session, report: Report, out: str, report_path: str) -> None:
+    """Build the design, save it to a temp file and rename that to `out`. On an error the report holds the error and
+    no file is left at `out`."""
+    tmp = _temp_path(out)
+    try:
+        convert(bundle, session, report, _progress)
         session.save(tmp)
         os.replace(tmp, out)
+    except (ConversionError, McpError, OSError) as err:
+        _fail(report, report_path, tmp, err)
     except Exception as err:
-        report.error = str(err)
-        print(f"Conversion failed: {err}", file=sys.stderr)
-        _remove(tmp)
-        _write_report(report, report_path)
-        return 1
+        log.exception("Unexpected error in the conversion")
+        _fail(report, report_path, tmp, err)
     except KeyboardInterrupt:
         _remove(tmp)
         raise
     finally:
         session.close()
-    if not _write_report(report, report_path):
-        return 1
+
+
+def _fail(report: Report, report_path: str, tmp: str, err: Exception) -> None:
+    report.error = str(err)
+    print(f"Conversion failed: {err}", file=sys.stderr)
+    _remove(tmp)
+    _write_report(report, report_path)
+    raise _Stop(1) from err
+
+
+def _print_summary(report: Report, out: str, report_path: str) -> None:
     counts = report.counts()
     final = "not run" if report.final_check is None else "agrees" if report.final_check["ok"] else "differs"
     print(f"Wrote {out}: {counts['converted']} converted, {counts['fallback']} by fallback, {counts['sketch']} sketches, "
@@ -87,7 +130,6 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("Warning: " + warning, file=sys.stderr)
     for note in (report.final_check or {}).get("notes", []):
         print("Note: " + note)
-    return 0
 
 
 def _remove(path: str) -> None:

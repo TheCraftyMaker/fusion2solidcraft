@@ -21,7 +21,8 @@ class _PMC(ctypes.Structure):
                 ('PeakPagefileUsage', ctypes.c_size_t), ('PrivateUsage', ctypes.c_size_t)]
 
 
-def mem_gb():
+def process_memory_gb():
+    # Returns (private memory, peak private memory since the process started) of the Fusion process, in GiB.
     k = ctypes.WinDLL('kernel32')
     k.GetCurrentProcess.restype = wt.HANDLE
     ps = ctypes.WinDLL('psapi')
@@ -29,7 +30,16 @@ def mem_gb():
     p = _PMC()
     p.cb = ctypes.sizeof(p)
     ps.GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(p), p.cb)
-    return {'private': round(p.PrivateUsage / 2**30, 3), 'peak_private_since_fusion_start': round(p.PeakPagefileUsage / 2**30, 3)}
+    return round(p.PrivateUsage / 2**30, 3), round(p.PeakPagefileUsage / 2**30, 3)
+
+
+def kind_of(ent):
+    return ent.objectType.split('::')[-1] if ent else 'None'
+
+
+def mem_gb():
+    private, peak = process_memory_gb()
+    return {'private': private, 'peak_private_since_fusion_start': peak}
 
 
 def main(cfg):
@@ -46,7 +56,7 @@ def main(cfg):
     for i in range(tl.count):
         item = tl.item(i)
         ent = item.entity
-        kind = ent.objectType.split('::')[-1] if ent else 'None'
+        kind = kind_of(ent)
         kinds[kind] = kinds.get(kind, 0) + 1
         if item.healthState != adsk.fusion.FeatureHealthStates.HealthyFeatureHealthState:
             unhealthy.append({'i': i, 'name': item.name, 'state': int(item.healthState),
@@ -66,7 +76,7 @@ def main(cfg):
         if ent and ent.objectType.endswith('ExtrudeFeature'):
             try:
                 ent.profile
-            except Exception as ex:
+            except RuntimeError as ex:  # Fusion raises RuntimeError for a profile that cannot be read
                 unread.append({'i': i, 'exc': type(ex).__name__, 'msg': str(ex)[:100]})
     print(json.dumps({'extrudes_with_unreadable_profile_at_end': len(unread),
                       'exception_types': sorted(set(u['exc'] for u in unread)), 'first': unread[:2]}))

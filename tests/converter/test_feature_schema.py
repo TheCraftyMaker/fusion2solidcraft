@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from fusion2solidcraft.bundle import _load_schema, validate
-from test_derive import derive_feature
+from derive_support import derive_feature
 
 SCHEMA = _load_schema("feature")
 BUNDLES = Path(__file__).resolve().parents[1] / "fixtures" / "bundles"

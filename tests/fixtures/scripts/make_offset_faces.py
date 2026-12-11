@@ -1,4 +1,5 @@
 """Offset Faces (Press Pull) of the top face of a box, with a distance that follows a parameter."""
+import _runner as r
 import _support as s
 
 NAME = "offset_faces"
@@ -15,4 +16,4 @@ def build(design):
 
 
 def run(_context):
-    print(s.run_fixture(NAME, build))
+    print(r.run_fixture(NAME, build))

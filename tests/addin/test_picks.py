@@ -1,4 +1,5 @@
 import fusion as fx
+import fusion_sketch as fs
 from fusion_bundle_export.export_picks import body_pick, edge_pick, face_pick, read_picks
 
 
@@ -47,11 +48,11 @@ def test_read_picks_accepts_one_entity_a_collection_and_none():
 
 
 def _sketch_with_curves(timeline_index):
-    line = fx.line((0, 0, 0), (2, 0, 0))
-    arc = fx.curve("SketchArc", fx.Obj("Arc3D", center=fx.P(0), normal=fx.P(0, 0, 1), radius=1.0, startAngle=0.0,
+    line = fs.line((0, 0, 0), (2, 0, 0))
+    arc = fs.curve("SketchArc", fx.Obj("Arc3D", center=fx.P(0), normal=fx.P(0, 0, 1), radius=1.0, startAngle=0.0,
                                        endAngle=1.5, referenceVector=fx.P(1), startPoint=fx.P(1), endPoint=fx.P(0, 1)))
     text = fx.Obj("SketchText", text="HI", boundingBox=fx.Obj("BoundingBox3D", minPoint=fx.P(0, 0, 0), maxPoint=fx.P(2, 4, 0)))
-    sk = fx.sketch("S", curves=[line, arc], texts=[text])
+    sk = fs.sketch("S", curves=[line, arc], texts=[text])
     sk.timelineObject = fx.Obj("TimelineObject", index=timeline_index)
     sk.sketchToModelSpace = lambda p: fx.P(p.x + 10, p.y, p.z)
     for c in (line, arc):
@@ -79,23 +80,15 @@ def test_read_picks_gives_sketch_curves_a_record():
     assert picks[0]["kind"] == "sketch_curve" and unreadable == []
 
 
-def _profile(sketch_index=5, centroid=(2.0, 1.5, 0.0), area=3.0):
-    sk = fx.sketch("S")
-    sk.timelineObject = fx.Obj("TimelineObject", index=sketch_index)
-    sk.sketchToModelSpace = lambda p: fx.P(p.x + 100, p.y + 200, p.z + 300)
-    return fx.Obj("Profile", parentSketch=sk,
-                  areaProperties=lambda: fx.Obj("AreaProperties", centroid=fx.P(*centroid), area=area))
-
-
 def test_profile_pick_maps_the_sketch_space_centroid_to_world():
     from fusion_bundle_export.export_picks import profile_pick
-    assert profile_pick(_profile(), "profile") == {"kind": "profile", "sketch_index": 5, "point_cm": [102.0, 201.5, 300.0],
+    assert profile_pick(fs.profile(), "profile") == {"kind": "profile", "sketch_index": 5, "point_cm": [102.0, 201.5, 300.0],
                                                    "area_cm2": 3.0, "role": "profile"}
 
 
 def test_a_failing_pick_goes_to_unreadable_and_keeps_the_others():
     line, arc, text = _sketch_with_curves(3)
-    stranger = fx.line((9, 9, 9), (8, 8, 8))
+    stranger = fs.line((9, 9, 9), (8, 8, 8))
     stranger.parentSketch = arc.parentSketch
     stranger.worldGeometry = arc.worldGeometry
     b = fx.body("B")

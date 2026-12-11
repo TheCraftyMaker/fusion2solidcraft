@@ -1,6 +1,7 @@
 """A sketch with every curve type (line, arc, circle, ellipse, elliptical arc, fitted and control-point spline, text, point,
 construction line, projected edge, offset) and the common constraints and dimensions. One sketch lies on a body face,
 and one text comes from createInput2."""
+import _runner as r
 import _support as s
 from _support import adsk
 
@@ -113,7 +114,7 @@ def build(design):
     _curves_sketch(root, xy)
     block_sketch = root.sketches.add(xy)
     block_sketch.name = "Block"
-    s.corner_rectangle(block_sketch, 0, -6, 2, 1, "20 mm", "10 mm", block_sketch.originPoint)
+    s.corner_rectangle(block_sketch, s.Rect(0, -6, s.Size(2, "20 mm"), s.Size(1, "10 mm")), block_sketch.originPoint)
     block = s.extrude(root, block_sketch.profiles.item(0), adsk.fusion.FeatureOperations.NewBodyFeatureOperation, "one",
                       "5 mm").bodies.item(0)
     _projected_sketch(root, root.xZConstructionPlane, block)
@@ -127,4 +128,4 @@ def _top_face(body):
 
 
 def run(_context):
-    print(s.run_fixture(NAME, build))
+    print(r.run_fixture(NAME, build))

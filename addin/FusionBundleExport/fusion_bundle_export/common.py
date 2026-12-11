@@ -1,6 +1,14 @@
 """Helpers shared by the export modules. Nothing here imports adsk, so tests run with fake objects."""
 
+import logging
+
+log = logging.getLogger("fusion_bundle_export")
+
 ROOT_DESIGN_ID = "root"
+
+# What a Fusion property read raises: RuntimeError when Fusion cannot give the value, AttributeError when the object
+# has no such property.
+READ_ERRORS = (RuntimeError, AttributeError)
 
 
 def member(rel):
@@ -35,3 +43,12 @@ def native_token(body):
     """Token of the native body. A proxy (a body seen through an occurrence) has a different token."""
     native = getattr(body, "nativeObject", None)
     return (native or body).entityToken
+
+
+def try_read(errors, what, read, default=None):
+    """The value of read(), or the default when Fusion cannot give it. The cause is added to errors."""
+    try:
+        return read()
+    except READ_ERRORS as exc:
+        errors.append("%s: %s" % (what, type(exc).__name__))
+        return default
