@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import re
 from collections import Counter
-from typing import Callable, Dict, List, Optional, Set
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from .check import CheckOutcome, check_result, count_differences, fusion_body, sc_body
 from .context import BodyMap, FeatureContext, NotMapped, sc_component, type_key
@@ -64,6 +64,7 @@ class _State:
         self.bodies = BodyMap()
         self.sketches: Dict[int, Optional[str]] = {}
         self.sketch_names: Set[str] = set()
+        self.bundle_sketch_names = {i.name for i in bundle.timeline if type_key(i.type) == "Sketch"}
         self.has_components = bool(bundle.components()["occurrences"])
         self.sketch_components = _sketch_components(bundle) if self.has_components else {}
 
@@ -184,35 +185,68 @@ def _sketch(state: _State, item) -> List[Loss]:
         if isinstance(source, dict) and source.get("kind") == "edge" and not _source_resolves(ctx, source):
             curve["projected_from"] = None
             curve["reference"] = True
-    name, n = sketch["name"], 2
-    while name in state.sketch_names:
-        name, n = f"{sketch['name']} ({n})", n + 1
-    sketch["name"] = name
+    fusion_name = sketch["name"]
+    name = sketch["name"] = _free_sketch_name(state, fusion_name)
+
+    def bodies(token: str) -> Optional[str]:
+        return state.bodies.sc_name(token) if state.bodies.has(token) else None
+
+    refused: List[Tuple[str, ...]] = []
+    dropped_steps: List[dict] = []
+
+    def build() -> Tuple[List[dict], List[Loss]]:
+        sketch["name"] = name
+        built, built_losses = sketch_steps(item.index, sketch, state.params, bodies, refused)
+        built = [s for s in built if s not in dropped_steps]
+        return built + [{"command": "sketch.solve", "params": {"sketch": name}}], built_losses
+
     try:
-        steps, losses = sketch_steps(item.index, sketch, state.params)
+        steps, built = build()
     except Exception as err:
         return _sketch_failed(state, item, [], name, f"{type(err).__name__}: {err}")
-    steps.append({"command": "sketch.solve", "params": {"sketch": name}})
-    for attempt in (1, 2):
+    extra: List[Loss] = []  # what SolidCraft refused, on top of what the mapper itself leaves out
+    dropped, renames = False, 0
+    while True:
         try:
             results = state.session.batch(steps)
             break
         except StepFailed as err:
             step = steps[err.step] if 0 <= err.step < len(steps) else None
             command = step["command"] if step else "?"
-            if attempt == 1 and (command.startswith("sketch.constraint.") or command == "sketch.dimension"):
-                losses.append(Loss(SKETCH_CONSTRAINT_DROPPED, item.index,
+            if command == "sketch.create" and "is called" in err.message and renames < MAX_SKETCH_RENAMES:
+                # SolidCraft already has a feature of this name, such as the sketch that it made for an extrude of a body face.
+                state.sketch_names.add(name)
+                renames += 1
+                name = _free_sketch_name(state, fusion_name)
+                steps, built = build()
+                continue
+            if command == "sketch.offset" and tuple(step["params"]["curves"]) not in refused:
+                # SolidCraft cannot make this offset (its curves would cross): draw the curves as Fusion has them.
+                refused.append(tuple(step["params"]["curves"]))
+                steps, built = build()
+                extra.append(Loss(SKETCH_CONSTRAINT_DROPPED, item.index,
+                                   f"SolidCraft refused sketch.offset {step['params']}: {err.message}",
+                                   "Add the offset in SolidCraft if the sketch must stay constrained."))
+                continue
+            if not dropped and (command.startswith("sketch.constraint.") or command == "sketch.dimension"):
+                dropped = True
+                extra.append(Loss(SKETCH_CONSTRAINT_DROPPED, item.index,
                                    f"SolidCraft refused {command} {step['params']}: {err.message}",
                                    "Add the constraint in SolidCraft if the sketch must stay constrained."))
+                dropped_steps.append(step)
                 steps = steps[: err.step] + steps[err.step + 1:]
                 continue
-            return _sketch_failed(state, item, losses, name, f"step {command}: {err.message}")
+            return _sketch_failed(state, item, built + extra, name, f"step {command}: {err.message}")
         except (McpServerExited, McpTimeout):
             raise
         except McpError as err:
-            return _sketch_failed(state, item, losses, name, str(err))
+            return _sketch_failed(state, item, built + extra, name, str(err))
+    losses = built + extra
     state.sketches[item.index] = name
     state.sketch_names.add(name)
+    if name != fusion_name:
+        state.warnings.append(f"timeline item {item.index} ({fusion_name}): the sketch is called {name} in SolidCraft, "
+                              "because SolidCraft or an earlier sketch already uses its name")
     solved = results[-1] if results and isinstance(results[-1], dict) else {}
     dof = solved.get("dof")
     if isinstance(dof, (int, float)) and dof > 0:
@@ -220,6 +254,21 @@ def _sketch(state: _State, item) -> List[Loss]:
                            f"the sketch {name} has {dof:g} degrees of freedom left in SolidCraft",
                            "Add constraints or dimensions in SolidCraft if the sketch must be fully constrained."))
     return losses
+
+
+MAX_SKETCH_RENAMES = 50
+
+
+def _free_sketch_name(state: _State, base: str) -> str:
+    """The sketch name itself when no sketch has it yet, else `base (2)`, `base (3)` and so on. The numbered names skip the
+    names of every sketch in the bundle, so a sketch that comes later still gets its own name."""
+    if base not in state.sketch_names:
+        return base
+    name, n = f"{base} (2)", 2
+    while name in state.sketch_names or name in state.bundle_sketch_names:
+        n += 1
+        name = f"{base} ({n})"
+    return name
 
 
 def _sketch_failed(state: _State, item, losses: List[Loss], name: str, why: str) -> List[Loss]:
