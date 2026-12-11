@@ -207,6 +207,15 @@ def _closed_loop(curves: List[dict]) -> bool:
     return all(any(j != i and math.dist(p, q) < _TOL for j, q in points) for i, p in points)
 
 
+OffsetKey = Tuple[Tuple[str, ...], object, Tuple[float, ...]]
+
+
+def offset_key(params: dict) -> OffsetKey:
+    """The key of a sketch.offset step: its parent curve ids, its distance and its side point. Two offsets of the same
+    curves have different keys when their distance or side differs."""
+    return tuple(params["curves"]), params["distance"], tuple(params["side"])
+
+
 class _Offset:
     def __init__(self, parents: List[str], children: List[str], distance: dict, distance_index: int):
         self.parents, self.children = parents, children
@@ -223,8 +232,8 @@ class _Builder:
         sketch: dict,
         params: ParamMap,
         body_name: Optional[BodyName] = None,
-        refused_offsets: Collection[Tuple[str, ...]] = (),
-        offset_counts: Optional[Dict[Tuple[str, ...], int]] = None,
+        refused_offsets: Collection[OffsetKey] = (),
+        offset_counts: Optional[Dict[OffsetKey, int]] = None,
     ):
         self.index, self.sketch, self.params, self.body_name = index, sketch, params, body_name
         self.refused_offsets = refused_offsets
@@ -409,11 +418,6 @@ class _Builder:
     def _offset(self, off: _Offset) -> Optional[str]:
         """Add the sketch.offset step for `off` and return None, or return why the curves are drawn as recorded."""
         parents = [self.ids.get(p) for p in off.parents]
-        key = tuple(parents)
-        if key in self.refused_offsets:
-            if isinstance(self.refused_offsets, Mapping):
-                return self.refused_offsets[key]
-            return "SolidCraft refused the offset"
         if any(p is None for p in parents):
             return "a parent curve was not drawn"
         kinds = [_curve_kind(self.curves[c]) for c in off.children if c in self.curves]
@@ -430,6 +434,11 @@ class _Builder:
         if len(off.parents) == 1 or not _closed_loop([self.curves[p] for p in off.parents if p in self.curves]):
             # Without this SolidCraft offsets the whole chain that the curves touch, and Fusion offsets only these.
             params["chain"] = False
+        key = offset_key(params)
+        if key in self.refused_offsets:
+            if isinstance(self.refused_offsets, Mapping):
+                return self.refused_offsets[key]
+            return "SolidCraft refused the offset"
         self.steps.append({"command": "sketch.offset", "params": params})
         self.offset_counts[key] = len(off.children)
         if len(off.parents) == 1 and len(off.children) == 1:
@@ -601,16 +610,16 @@ def sketch_build(
     sketch: dict,
     params: ParamMap,
     body_name: Optional[BodyName] = None,
-    refused_offsets: Collection[Tuple[str, ...]] = (),
-    offset_counts: Optional[Dict[Tuple[str, ...], int]] = None,
+    refused_offsets: Collection[OffsetKey] = (),
+    offset_counts: Optional[Dict[OffsetKey, int]] = None,
 ) -> Tuple[List[Step], List[Loss], Dict[str, str]]:
     """Steps that build one sketch, the losses of what they leave out, and the map from the Fusion id of each curve to the
     curve id that SolidCraft gives it. The map leaves out a curve whose SolidCraft id is not known (an offset of a chain made
     it) and every projected curve, whose numbering is not checked. The sketch always maps. `body_name` gives the SolidCraft
-    name of a Fusion body token, or None for a body that SolidCraft does not have. An offset whose parent curve ids are in
-    `refused_offsets` is not made: its curves are drawn as they are, and a mapping from those ids to a reason puts the reason
+    name of a Fusion body token, or None for a body that SolidCraft does not have. An offset whose `offset_key` is in
+    `refused_offsets` is not made: its curves are drawn as they are, and a mapping from that key to a reason puts the reason
     into the loss. `offset_counts`, when given, receives the number of curves that Fusion recorded for each offset step, by
-    the ids of its parent curves."""
+    its `offset_key`."""
     builder = _Builder(index, sketch, params, body_name, refused_offsets, offset_counts)
     builder.build()
     return builder.steps, builder.losses, {k: v for k, v in builder.ids.items() if k in builder.curves and k not in builder.projected_ids}
@@ -621,7 +630,7 @@ def sketch_steps(
     sketch: dict,
     params: ParamMap,
     body_name: Optional[BodyName] = None,
-    refused_offsets: Collection[Tuple[str, ...]] = (),
+    refused_offsets: Collection[OffsetKey] = (),
 ) -> Tuple[List[Step], List[Loss]]:
     """`sketch_build` without the curve map."""
     steps, losses, _ = sketch_build(index, sketch, params, body_name, refused_offsets)
