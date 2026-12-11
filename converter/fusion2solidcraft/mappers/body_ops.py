@@ -13,7 +13,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from ..check import _flat_bbox
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
-from ..picks import POINT_TOL_MM, resolve_body, resolve_face, surface_kind
+from ..picks import resolve_body, resolve_face
+from ..topology import POINT_TOL_MM, surface_kind
 from ..units import cm_to_mm, point_mm
 
 COMBINE_OPERATIONS = {"Join": "join", "Cut": "cut", "Intersect": "intersect"}

@@ -15,7 +15,7 @@ from .mappers.components import moved_placement
 from .mcp_client import McpError, McpServerExited, McpTimeout
 from .parity import ParityStopped, final_check
 from .params import ParamMap, write_parameters
-from .picks import Unresolved, edge_at, is_seam
+from .picks import Unresolved
 from .report import (
     CONVERTED,
     FALLBACK,
@@ -30,6 +30,7 @@ from .report import (
 from .session import StepFailed
 from .shape import TOLERANCE_MM, Undecided, deviation
 from .sketches import OffsetKey, offset_key, sketch_build
+from .topology import edge_at, is_seam
 from .units import point_mm
 
 SHAPE_CHECKPOINT = "shape"
