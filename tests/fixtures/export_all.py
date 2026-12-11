@@ -18,7 +18,8 @@ SCRIPTS = os.path.join(HERE, "scripts")
 def main(only=None):
     if SCRIPTS not in sys.path:
         sys.path.insert(0, SCRIPTS)
-    sys.modules.pop("_support", None)
+    for name in ("_support", "_runner"):
+        sys.modules.pop(name, None)
     results = []
     for path in sorted(glob.glob(os.path.join(SCRIPTS, "make_*.py"))):
         name = os.path.basename(path)[len("make_"):-len(".py")]

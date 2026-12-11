@@ -1,4 +1,5 @@
 """Move of a body by a translation along X, with a distance that follows a parameter."""
+import _runner as r
 import _support as s
 
 NAME = "move"
@@ -23,4 +24,4 @@ def _translation(x_cm):
 
 
 def run(_context):
-    print(s.run_fixture(NAME, build))
+    print(r.run_fixture(NAME, build))

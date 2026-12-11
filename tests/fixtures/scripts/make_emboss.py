@@ -1,4 +1,5 @@
 """Emboss of a circle profile on the top face of a box, with a depth that follows a parameter."""
+import _runner as r
 import _support as s
 
 NAME = "emboss"
@@ -21,4 +22,4 @@ def build(design):
 
 
 def run(_context):
-    print(s.run_fixture(NAME, build))
+    print(r.run_fixture(NAME, build))

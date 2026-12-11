@@ -1,4 +1,5 @@
 """Shell of a box that opens the top face, with a wall thickness that follows a parameter."""
+import _runner as r
 import _support as s
 
 NAME = "shell"
@@ -16,4 +17,4 @@ def build(design):
 
 
 def run(_context):
-    print(s.run_fixture(NAME, build))
+    print(r.run_fixture(NAME, build))
