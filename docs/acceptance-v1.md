@@ -84,7 +84,7 @@ The other three codes (`derive.base-body`, `bundle.incomplete`, `bundle.unhealth
 One item can have more than one loss. All `constraint-dropped` losses and 1 of the `not-supported` losses are on
 sketch items. The other losses are on fallback items.
 
-### The final design agrees with `export.step`: partial
+### The final design agrees with `export.step`: pass
 
 The final compare pairs each SolidCraft body with a body of `export.step` by volume, area and bounding box. Then it proves
 shape parity with `inspect.compare`: the maximum surface deviation must be 0.01 mm or less in both directions. Face and
@@ -144,3 +144,5 @@ The report gives the full message and the timeline index of each item.
 
 The bundle is in `C:\source\personal\fusion2solidcraft-acceptance\rerun2\`. The `.sc` file, the report and the time-stamped
 log are in `C:\source\personal\fusion2solidcraft-acceptance\rerun8-sc060\`.
+The parameter-change test used the `.sc` file of the earlier conversion in
+`C:\source\personal\fusion2solidcraft-acceptance\rerun4\`.
