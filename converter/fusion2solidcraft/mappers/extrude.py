@@ -71,9 +71,8 @@ def _profiles(ctx: FeatureContext) -> Dict[str, object]:
     return {"sketch": name, "profiles": [resolve_profile(ctx, p) for p in picks], "exact_regions": True}
 
 
-def map_extrude(ctx: FeatureContext) -> List[dict]:
-    props = ctx.feature.get("properties", {})
-    ensure_complete(ctx, "extrude")
+def _operation(props: dict) -> str:
+    """The SolidCraft operation of the extrude. A thin or surface extrude has no mapping."""
     operation = _required(props, "operation", "operation")
     ensure_named("operation", operation, SUGGESTION)
     op = OPERATIONS.get(operation)
@@ -83,6 +82,45 @@ def map_extrude(ctx: FeatureContext) -> List[dict]:
         raise NotMapped("a thin extrude has no mapping yet", "solid.extrude with thin: true")
     if not _required(props, "is_solid", "solid flag"):
         raise NotMapped("a surface extrude has no mapping yet", "surface.extrude")
+    return op
+
+
+def _extents(ctx: FeatureContext, props: dict, extent_type: str, one: dict) -> Dict[str, object]:
+    if extent_type == "OneSide":
+        return _side(ctx, one, "AlongDistance", False, one_side=True)
+    if extent_type == "TwoSides":
+        _no_taper(props, "taper_angle_two")
+        params = _side(ctx, one, "AlongDistance", False)
+        params.update(_side(ctx, _required(props, "extent_two", "second extent"), "AgainstDistance", True))
+        return params
+    if extent_type == "Symmetric":
+        params = _side(ctx, one, "AlongDistance", False)
+        if not isinstance(one.get("isFullLength"), bool):
+            raise NotMapped("the symmetric extent has no isFullLength, so its distance may be whole or half",
+                            "solid.extrude with direction symmetric")
+        params["direction"] = "symmetric"
+        params["convention"] = "total_distance" if one["isFullLength"] else "legacy_per_side"
+        return params
+    raise NotMapped(f"the extent type {extent_type} has no mapping", SUGGESTION)
+
+
+def _bodies(ctx: FeatureContext, op: str) -> Dict[str, object]:
+    """The bodies that a join, cut or intersect changes, or the names of the bodies that a new-body extrude makes."""
+    targets = [resolve_body(ctx, p) for p in ctx.feature.get("picks", [])
+               if p.get("kind") == "body" and p.get("role") == "participant"]
+    if op != "new":
+        return {"targets": targets} if targets else {"all_bodies_touched": True}
+    names = [ctx.bodies.bind(b["token"], b["name"], b.get("component"))
+             for b in ctx.result_bodies() if not ctx.bodies.has(b["token"])]
+    if len(names) == 1:
+        return {"body_name": names[0]}
+    return {"body_names": names} if names else {}
+
+
+def map_extrude(ctx: FeatureContext) -> List[dict]:
+    props = ctx.feature.get("properties", {})
+    ensure_complete(ctx, "extrude")
+    op = _operation(props)
     extent_type = _required(props, "extent_type", "extent type")
     ensure_named("extent_type", extent_type, SUGGESTION)
     one = _required(props, "extent_one", "first extent")
@@ -94,38 +132,10 @@ def map_extrude(ctx: FeatureContext) -> List[dict]:
     params: Dict[str, object] = {"name": ctx.feature["name"]}
     params.update(_profiles(ctx))
     params["operation"] = op
-    if extent_type == "OneSide":
-        params.update(_side(ctx, one, "AlongDistance", False, one_side=True))
-    elif extent_type == "TwoSides":
-        _no_taper(props, "taper_angle_two")
-        params.update(_side(ctx, one, "AlongDistance", False))
-        params.update(_side(ctx, _required(props, "extent_two", "second extent"), "AgainstDistance", True))
-    elif extent_type == "Symmetric":
-        params.update(_side(ctx, one, "AlongDistance", False))
-        if not isinstance(one.get("isFullLength"), bool):
-            raise NotMapped("the symmetric extent has no isFullLength, so its distance may be whole or half",
-                            "solid.extrude with direction symmetric")
-        params["direction"] = "symmetric"
-        params["convention"] = "total_distance" if one["isFullLength"] else "legacy_per_side"
-    else:
-        raise NotMapped(f"the extent type {extent_type} has no mapping", SUGGESTION)
+    params.update(_extents(ctx, props, extent_type, one))
     if start == "OffsetStartDefinition":
         params["start_offset"] = ctx.length(None, props["start_extent"].get("offset"))
-
-    targets = [resolve_body(ctx, p) for p in ctx.feature.get("picks", [])
-               if p.get("kind") == "body" and p.get("role") == "participant"]
-    if op != "new":
-        if targets:
-            params["targets"] = targets
-        else:
-            params["all_bodies_touched"] = True
-    if op == "new":
-        names = [ctx.bodies.bind(b["token"], b["name"], b.get("component"))
-                 for b in ctx.result_bodies() if not ctx.bodies.has(b["token"])]
-        if len(names) == 1:
-            params["body_name"] = names[0]
-        elif names:
-            params["body_names"] = names
+    params.update(_bodies(ctx, op))
     return [{"command": "solid.extrude", "params": params}]
 
 

@@ -148,48 +148,57 @@ def map_split_body(ctx: FeatureContext) -> List[dict]:
     if len(tools) != 1:
         raise NotMapped(f"the split body records {len(tools)} splitting tools, not one", "solid.split_body")
     tool = tools[0]
+    split = _SPLITTERS.get(tool["kind"])
+    if split is None:
+        raise NotMapped(f"the splitting tool is a {tool['kind']}, which has no mapping", "solid.split_body")
     name = ctx.feature["name"]
     steps: List[dict] = []
-
-    def add(params: dict) -> None:
+    for params in split(ctx, tool, targets, extended):
         params["name"] = name if not steps else f"{name} ({len(steps) + 1})"
         steps.append({"command": "solid.split_body", "params": params})
-
-    if tool["kind"] == "face":
-        point = resolve_face(ctx, tool)
-        owner = ctx.bodies.sc_name(tool["body_token"])
-        for target in targets:
-            params = {"body": target, "tool": {"body": owner, "point": point}}
-            if not extended:
-                params["tool_sheet"] = "faces"
-            add(params)
-    elif tool["kind"] == "body":
-        if not extended:
-            raise NotMapped("a solid splitting tool that is not extended cuts with its faces as they are",
-                            "solid.split_body with tool_sheet faces")
-        planes = _tool_planes(ctx, resolve_body(ctx, tool))
-        for target in targets:
-            n, offsets = _cutting_chain(ctx, target, planes)
-            for d in offsets:
-                add({"body": target, "plane": {"origin": [_clean(c * d) for c in n], "normal": [_clean(c) for c in n]}})
-    elif tool["kind"] == "sketch_curve":
-        if not extended:
-            raise NotMapped("a sketch curve that is not extended cuts only where it spans the body",
-                            "solid.split_body with extend false")
-        if _is_line(ctx, tool):
-            plane = _line_plane(ctx, tool)
-            for target in targets:
-                add({"body": target, "plane": plane})
-        else:
-            ref = ctx.sketch_ref(tool["sketch_index"], tool["curve_id"])
-            if ref is None:
-                raise NotMapped(f"the splitting tool is the curve {tool['curve_id']} of sketch {tool['sketch_index']}, which "
-                                "did not build in SolidCraft or has no known curve id", "solid.split_body with sketch and line")
-            for target in targets:
-                add({"body": target, "sketch": ref[0], "line": ref[1]})
-    else:
-        raise NotMapped(f"the splitting tool is a {tool['kind']}, which has no mapping", "solid.split_body")
     return steps
+
+
+def _split_by_face(ctx: FeatureContext, tool: dict, targets: List[str], extended: bool) -> List[dict]:
+    point = resolve_face(ctx, tool)
+    owner = ctx.bodies.sc_name(tool["body_token"])
+    split = []
+    for target in targets:
+        params = {"body": target, "tool": {"body": owner, "point": point}}
+        if not extended:
+            params["tool_sheet"] = "faces"
+        split.append(params)
+    return split
+
+
+def _split_by_body(ctx: FeatureContext, tool: dict, targets: List[str], extended: bool) -> List[dict]:
+    if not extended:
+        raise NotMapped("a solid splitting tool that is not extended cuts with its faces as they are",
+                        "solid.split_body with tool_sheet faces")
+    planes = _tool_planes(ctx, resolve_body(ctx, tool))
+    split = []
+    for target in targets:
+        n, offsets = _cutting_chain(ctx, target, planes)
+        for d in offsets:
+            split.append({"body": target, "plane": {"origin": [_clean(c * d) for c in n], "normal": [_clean(c) for c in n]}})
+    return split
+
+
+def _split_by_curve(ctx: FeatureContext, tool: dict, targets: List[str], extended: bool) -> List[dict]:
+    if not extended:
+        raise NotMapped("a sketch curve that is not extended cuts only where it spans the body",
+                        "solid.split_body with extend false")
+    if _is_line(ctx, tool):
+        plane = _line_plane(ctx, tool)
+        return [{"body": target, "plane": plane} for target in targets]
+    ref = ctx.sketch_ref(tool["sketch_index"], tool["curve_id"])
+    if ref is None:
+        raise NotMapped(f"the splitting tool is the curve {tool['curve_id']} of sketch {tool['sketch_index']}, which "
+                        "did not build in SolidCraft or has no known curve id", "solid.split_body with sketch and line")
+    return [{"body": target, "sketch": ref[0], "line": ref[1]} for target in targets]
+
+
+_SPLITTERS = {"face": _split_by_face, "body": _split_by_body, "sketch_curve": _split_by_curve}
 
 
 def map_combine(ctx: FeatureContext) -> List[dict]:

@@ -56,39 +56,66 @@ def validate(value, schema, path="$", root=None):
     Returns a list of error strings, empty when the value is valid."""
     root = schema if root is None else root
     if "$ref" in schema:
-        target = root
-        for part in schema["$ref"][2:].split("/"):
-            target = target[part]
-        return validate(value, target, path, root)
+        return validate(value, _ref_target(root, schema["$ref"]), path, root)
+    errors = _combinator_errors(value, schema, path, root) or _type_errors(value, schema, path)
+    if errors:
+        return errors
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append("%s: %r is not one of %s" % (path, value, schema["enum"]))
+    errors.extend(_object_errors(value, schema, path, root))
+    errors.extend(_array_errors(value, schema, path, root))
+    return errors
+
+
+def _ref_target(root, ref):
+    """The schema that a local $ref ("#/definitions/name") points to."""
+    target = root
+    for part in ref[2:].split("/"):
+        target = target[part]
+    return target
+
+
+def _combinator_errors(value, schema, path, root):
     if "anyOf" in schema:
         failures = [validate(value, sub, path, root) for sub in schema["anyOf"]]
         if all(failures):
             return ["%s: matches none of the %d allowed shapes (%s)" % (path, len(failures), "; ".join(f[0] for f in failures))]
     if "not" in schema and not validate(value, schema["not"], path, root):
         return ["%s: %r is not allowed here" % (path, value)]
-    errors = []
+    return []
+
+
+def _type_errors(value, schema, path):
     wanted = schema.get("type")
-    if wanted is not None:
-        names = wanted if isinstance(wanted, list) else [wanted]
-        if not any(_TYPES[n](value) for n in names):
-            return ["%s: expected %s" % (path, " or ".join(names))]
-    if "enum" in schema and value not in schema["enum"]:
-        errors.append("%s: %r is not one of %s" % (path, value, schema["enum"]))
-    if isinstance(value, dict):
-        for key in schema.get("required", []):
-            if key not in value:
-                errors.append("%s: missing %s" % (path, key))
-        for key, sub in schema.get("properties", {}).items():
-            if key in value:
-                errors.extend(validate(value[key], sub, "%s.%s" % (path, key), root))
-    if isinstance(value, list):
-        if len(value) < schema.get("minItems", 0):
-            errors.append("%s: fewer than %d items" % (path, schema["minItems"]))
-        if len(value) > schema.get("maxItems", len(value)):
-            errors.append("%s: more than %d items" % (path, schema["maxItems"]))
-        if "items" in schema:
-            for n, element in enumerate(value):
-                errors.extend(validate(element, schema["items"], "%s[%d]" % (path, n), root))
+    if wanted is None:
+        return []
+    names = wanted if isinstance(wanted, list) else [wanted]
+    if any(_TYPES[n](value) for n in names):
+        return []
+    return ["%s: expected %s" % (path, " or ".join(names))]
+
+
+def _object_errors(value, schema, path, root):
+    if not isinstance(value, dict):
+        return []
+    errors = ["%s: missing %s" % (path, key) for key in schema.get("required", []) if key not in value]
+    for key, sub in schema.get("properties", {}).items():
+        if key in value:
+            errors.extend(validate(value[key], sub, "%s.%s" % (path, key), root))
+    return errors
+
+
+def _array_errors(value, schema, path, root):
+    if not isinstance(value, list):
+        return []
+    errors = []
+    if len(value) < schema.get("minItems", 0):
+        errors.append("%s: fewer than %d items" % (path, schema["minItems"]))
+    if len(value) > schema.get("maxItems", len(value)):
+        errors.append("%s: more than %d items" % (path, schema["maxItems"]))
+    if "items" in schema:
+        for n, element in enumerate(value):
+            errors.extend(validate(element, schema["items"], "%s[%d]" % (path, n), root))
     return errors
 
 
@@ -180,18 +207,26 @@ class Bundle:
         token, and no later feature, sketch or result names it. False when components.json does not list the bodies
         of its components, because the final bodies are then unknown."""
         if self._last_use is None:
-            if self.lists_bodies():
-                self._final_tokens = {b["token"] for c in self.components()["components"] for b in c["bodies"]}
-            self._last_use = {}
-            for item in self.timeline:
-                for kind in ("features", "sketches", "results"):
-                    member = "designs/%s/%s/%d.json" % (self.design_id, kind, item.index)
-                    if member in self._members:
-                        for found in _body_tokens(self._json(member)):
-                            self._last_use[found] = item.index
+            self._index_body_uses()
         if self._final_tokens is None or token in self._final_tokens:
             return False
         return self._last_use.get(token, -1) <= index
+
+    def _index_body_uses(self):
+        """Find the final body tokens, and the last timeline item that names each token."""
+        if self.lists_bodies():
+            self._final_tokens = {b["token"] for c in self.components()["components"] for b in c["bodies"]}
+        self._last_use = {}
+        for item in self.timeline:
+            for found in self._item_tokens(item.index):
+                self._last_use[found] = item.index
+
+    def _item_tokens(self, index):
+        """The token strings in the feature, sketch and result records of timeline item `index`."""
+        for kind in ("features", "sketches", "results"):
+            member = "designs/%s/%s/%d.json" % (self.design_id, kind, index)
+            if member in self._members:
+                yield from _body_tokens(self._json(member))
 
     def derived_step(self, design_id):
         member = "derived/%s/final.step" % design_id
