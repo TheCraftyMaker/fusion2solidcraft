@@ -1,5 +1,5 @@
 """User and model parameters with the owning timeline item and the role of the parameter in it."""
-from .common import iterate, short_type
+from .common import READ_ERRORS, iterate, short_type
 
 
 def read_parameters(design):
@@ -13,7 +13,7 @@ def read_parameters(design):
     for p in iterate(design.allParameters):
         try:
             params.append(_read_parameter(p, owners))
-        except Exception as exc:
+        except READ_ERRORS as exc:
             # A text parameter has no numeric value. The converter has no use for it, so it is left out.
             errors.append("%s value: %s" % (getattr(p, "name", "?"), type(exc).__name__))
     record = {"parameters": params}

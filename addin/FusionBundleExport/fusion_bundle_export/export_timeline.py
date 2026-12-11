@@ -1,8 +1,9 @@
 """Timeline items and their health."""
+from collections import namedtuple
 from contextlib import contextmanager
 
 from .common import short_type
-from .linked import describe, linked_features
+from .linked import describe, linked_features, linked_objects
 
 # FeatureHealthStates: 0 healthy, 1 warning, 2 error, 3 suppressed, 4 rolled back, 5 unknown.
 _HEALTH = {0: "ok", 1: "warning", 2: "error", 3: "ok"}
@@ -92,3 +93,16 @@ def _read_items(timeline):
             record["linked_features"] = linked
         items.append(record)
     return items
+
+
+# The timeline items as records, the entity of each item, and the linked features of the items that have them.
+TimelineSnapshot = namedtuple("TimelineSnapshot", ["timeline", "items", "held", "links"])
+
+
+def snapshot_timeline(design):
+    """Reads the items and holds their entities, with the marker at the end, for an export that moves the marker itself."""
+    timeline = design.timeline
+    with marker_at_end(timeline):
+        items = read_timeline(design)
+        held = [timeline.item(i).entity for i in range(timeline.count)]
+        return TimelineSnapshot(timeline, items, held, linked_objects(items, held))

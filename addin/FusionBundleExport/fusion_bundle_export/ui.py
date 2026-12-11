@@ -3,6 +3,7 @@ import json
 import os
 import traceback
 
+from .common import log
 from .export import UnhealthyDesign, export_file
 from .zipwriter import BundleLimitError
 
@@ -101,6 +102,7 @@ def start():
                     try:
                         _run_export(app, ui)
                     except Exception:
+                        log.exception("Export failed")
                         ui.messageBox("Export failed:\n" + traceback.format_exc())
 
             handler = OnExecute()
