@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Callable, Collection, Dict, List, Optional, Set, Tuple
+from typing import Callable, Collection, Dict, List, Mapping, Optional, Set, Tuple
 
 from .params import ParamMap
 from .report import FEATURE_NOT_SUPPORTED, SKETCH_CONSTRAINT_DROPPED, Loss
@@ -181,12 +181,39 @@ def _same_extent(parent: dict, child: dict) -> bool:
     return (abs(a) < _TOL and abs(b - length) < _TOL) or (abs(b) < _TOL and abs(a - length) < _TOL)
 
 
+def _ends(curve: dict) -> Optional[List[list]]:
+    """The end points of a curve in cm: none for a curve that closes on itself, and None when they are not known."""
+    kind = _norm(curve["type"])
+    g = curve["geometry"]
+    if kind in ("circle", "ellipse"):
+        return []
+    if "start" in g and "end" in g:
+        ends = [g["start"], g["end"]]
+    elif g.get("control_points"):
+        ends = [g["control_points"][0], g["control_points"][-1]]
+    else:
+        return None
+    return [] if math.dist(ends[0], ends[1]) < _TOL else ends
+
+
+def _closed_loop(curves: List[dict]) -> bool:
+    """True when the curves close up on their own: each end of each one meets an end of another one."""
+    points = []
+    for i, curve in enumerate(curves):
+        ends = _ends(curve)
+        if ends is None:
+            return False
+        points += [(i, e) for e in ends]
+    return all(any(j != i and math.dist(p, q) < _TOL for j, q in points) for i, p in points)
+
+
 class _Offset:
     def __init__(self, parents: List[str], children: List[str], distance: dict, distance_index: int):
         self.parents, self.children = parents, children
         self.distance, self.distance_index = distance, distance_index
         self.tried = False
         self.ok = False
+        self.reason = "its curves did not map"
 
 
 class _Builder:
@@ -197,9 +224,11 @@ class _Builder:
         params: ParamMap,
         body_name: Optional[BodyName] = None,
         refused_offsets: Collection[Tuple[str, ...]] = (),
+        offset_counts: Optional[Dict[Tuple[str, ...], int]] = None,
     ):
         self.index, self.sketch, self.params, self.body_name = index, sketch, params, body_name
         self.refused_offsets = refused_offsets
+        self.offset_counts = offset_counts if offset_counts is not None else {}
         self.steps: List[Step] = []
         self.losses: List[Loss] = []
         self.ids: Dict[str, str] = {}
@@ -288,7 +317,10 @@ class _Builder:
         if off is not None:
             if not off.tried:
                 off.tried = True
-                off.ok = self._offset(off)
+                reason = self._offset(off)
+                off.ok = reason is None
+                if reason is not None:
+                    off.reason = reason
             if off.ok:
                 return
         kind = _curve_kind(curve)
@@ -374,29 +406,32 @@ class _Builder:
         self.ids[point["id"]] = sid
         self.point_ids.add(point["id"])
 
-    def _offset(self, off: _Offset) -> bool:
+    def _offset(self, off: _Offset) -> Optional[str]:
+        """Add the sketch.offset step for `off` and return None, or return why the curves are drawn as recorded."""
         parents = [self.ids.get(p) for p in off.parents]
-        if any(p is None for p in parents) or tuple(parents) in self.refused_offsets:
-            return False
+        key = tuple(parents)
+        if key in self.refused_offsets:
+            if isinstance(self.refused_offsets, Mapping):
+                return self.refused_offsets[key]
+            return "SolidCraft refused the offset"
+        if any(p is None for p in parents):
+            return "a parent curve was not drawn"
         kinds = [_curve_kind(self.curves[c]) for c in off.children if c in self.curves]
         if len(kinds) != len(off.children) or None in kinds:
-            return False
+            return "an offset curve has no SolidCraft sketch command"
         distance = self._dimension_value(off.distance)
         if distance is None:
-            return False
+            return "the distance has no value"
         parent, child = self.curves.get(off.parents[0]), self.curves.get(off.children[0])
         if len(off.parents) == 1 and parent and child and not _same_extent(parent, child):
-            self.loss(
-                SKETCH_CONSTRAINT_DROPPED,
-                f"sketch offset of {off.parents[0]} to {off.children[0]} was drawn as recorded: Fusion trimmed the offset curve",
-                "Add the offset in SolidCraft if the sketch must stay constrained.",
-            )
-            return False
+            return "Fusion trimmed the offset curve"
         first = self.curves[off.children[0]]
         params: Dict[str, object] = {"curves": parents, "distance": distance, "side": _sample(first, kinds[0])}
-        if len(off.parents) == 1:
-            params["chain"] = False  # Fusion offsets this one curve, not the chain that it touches
+        if len(off.parents) == 1 or not _closed_loop([self.curves[p] for p in off.parents if p in self.curves]):
+            # Without this SolidCraft offsets the whole chain that the curves touch, and Fusion offsets only these.
+            params["chain"] = False
         self.steps.append({"command": "sketch.offset", "params": params})
+        self.offset_counts[key] = len(off.children)
         if len(off.parents) == 1 and len(off.children) == 1:
             self._register(off.children[0], self._next_id(kinds[0]))
         else:
@@ -404,7 +439,7 @@ class _Builder:
             # and so does every later id of the kinds that the offset may have made.
             self.unsure |= {"l", "a"} | set(kinds)
         self.used_dimensions.add(off.distance_index)
-        return True
+        return None
 
     def _ref(self, entity: str) -> Optional[Tuple[str, bool]]:
         """The SolidCraft reference of a bundle entity, and whether it names a point."""
@@ -429,8 +464,10 @@ class _Builder:
         ents = con["entities"]
         if norm == "offset":
             off = self.offsets.get(ci)
-            if off is None or not off.ok:
-                self._drop(con, "the offset has no distance dimension, or its curves did not map, or SolidCraft refused it")
+            if off is None:
+                self._drop(con, "the offset has no distance dimension that can be told from the others")
+            elif not off.ok:
+                self._drop_offset(con, off)
             return
         refs = self._refs(ents)
         if refs is None:
@@ -472,6 +509,21 @@ class _Builder:
         if norm == "fix" and n >= 1:
             return _cmd("sketch.constraint.fix", {"entities": names, "fixed": True})
         return None
+
+    def _drop_offset(self, con: dict, off: _Offset) -> None:
+        """One loss for an offset that is drawn as recorded: it names the constraint and the distance dimension. A
+        dimension that lists its curves is still mapped as a plain dimension, so only one without entities goes here."""
+        dim = off.distance
+        silent = not dim["entities"]
+        if silent:
+            self.used_dimensions.add(off.distance_index)
+        tail = f" and its {dim['type']} dimension {dim['expression']} were" if silent else " was"
+        self.loss(
+            SKETCH_CONSTRAINT_DROPPED,
+            f"sketch constraint {con['type']} on {', '.join(con['entities'])}{tail} not mapped: {off.reason}; "
+            "its curves are drawn as Fusion recorded them",
+            "Add the offset in SolidCraft if the sketch must stay constrained.",
+        )
 
     def _drop(self, con: dict, why: str) -> None:
         self.loss(
@@ -550,13 +602,16 @@ def sketch_build(
     params: ParamMap,
     body_name: Optional[BodyName] = None,
     refused_offsets: Collection[Tuple[str, ...]] = (),
+    offset_counts: Optional[Dict[Tuple[str, ...], int]] = None,
 ) -> Tuple[List[Step], List[Loss], Dict[str, str]]:
     """Steps that build one sketch, the losses of what they leave out, and the map from the Fusion id of each curve to the
     curve id that SolidCraft gives it. The map leaves out a curve whose SolidCraft id is not known (an offset of a chain made
     it) and every projected curve, whose numbering is not checked. The sketch always maps. `body_name` gives the SolidCraft
     name of a Fusion body token, or None for a body that SolidCraft does not have. An offset whose parent curve ids are in
-    `refused_offsets` is not made: its curves are drawn as they are."""
-    builder = _Builder(index, sketch, params, body_name, refused_offsets)
+    `refused_offsets` is not made: its curves are drawn as they are, and a mapping from those ids to a reason puts the reason
+    into the loss. `offset_counts`, when given, receives the number of curves that Fusion recorded for each offset step, by
+    the ids of its parent curves."""
+    builder = _Builder(index, sketch, params, body_name, refused_offsets, offset_counts)
     builder.build()
     return builder.steps, builder.losses, {k: v for k, v in builder.ids.items() if k in builder.curves and k not in builder.projected_ids}
 

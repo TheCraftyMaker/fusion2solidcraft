@@ -677,3 +677,99 @@ def test_sweep_that_is_two_pi_within_rounding_is_a_full_ellipse(excess):
     params = arc_step(record)
     assert len(params["points"]) == 9
     assert params["points"][0] == pytest.approx(params["points"][-1], abs=1e-6)
+
+
+def rectangle(offset_ids=("a", "b", "c")):
+    """A 4 x 2 cm rectangle and, for the sides `offset_ids`, a 0.3 cm inner copy of each: an offset of 3 sides."""
+    pts = [[0, 0, 0], [4, 0, 0], [4, 2, 0], [0, 2, 0]]
+    sides = {n: (pts[i], pts[(i + 1) % 4]) for i, n in enumerate("abcd")}
+    inner = {"a": ([0.3, 0.3, 0], [3.7, 0.3, 0]), "b": ([3.7, 0.3, 0], [3.7, 1.7, 0]), "c": ([3.7, 1.7, 0], [0.3, 1.7, 0]),
+             "d": ([0.3, 1.7, 0], [0.3, 0.3, 0])}
+    curves = [curve(n, "SketchLine", {"start": a, "end": b}) for n, (a, b) in sides.items()]
+    curves += [curve("o" + n, "SketchLine", {"start": inner[n][0], "end": inner[n][1]}) for n in offset_ids]
+    constraints = [{"type": "Offset", "entities": list(offset_ids) + ["o" + n for n in offset_ids]}]
+    dimensions = [{"type": "OffsetCurves", "entities": [], "expression": "3 mm", "value": 0.3}]
+    return sketch(curves, constraints=constraints, dimensions=dimensions, name="Open")
+
+
+def offset_params(steps):
+    return [s["params"] for s in steps if s["command"] == "sketch.offset"]
+
+
+def test_offset_of_an_open_part_of_a_chain_offsets_only_those_curves():
+    steps, losses = sketch_steps(2, rectangle(), PMAP)
+    assert [o["curves"] for o in offset_params(steps)] == [["f_a", "f_b", "f_c"]]
+    assert offset_params(steps)[0]["chain"] is False
+    assert losses == []
+
+
+def test_offset_of_a_closed_loop_keeps_the_default_chain():
+    steps, _ = sketch_steps(2, rectangle(("a", "b", "c", "d")), PMAP)
+    assert "chain" not in offset_params(steps)[0]
+
+
+def test_offset_of_two_separate_curves_is_open():
+    curves = [curve("a", "SketchLine", {"start": [0, 0, 0], "end": [4, 0, 0]}),
+              curve("b", "SketchLine", {"start": [0, 2, 0], "end": [4, 2, 0]}),
+              curve("oa", "SketchLine", {"start": [0, 0.3, 0], "end": [4, 0.3, 0]}),
+              curve("ob", "SketchLine", {"start": [0, 1.7, 0], "end": [4, 1.7, 0]})]
+    record = sketch(curves, constraints=[{"type": "Offset", "entities": ["a", "b", "oa", "ob"]}],
+                    dimensions=[{"type": "OffsetCurves", "entities": [], "expression": "3 mm", "value": 0.3}])
+    steps, _ = sketch_steps(2, record, PMAP)
+    assert offset_params(steps)[0]["chain"] is False
+
+
+def test_offset_of_circles_and_arcs_that_close_is_a_loop():
+    half = {"center": [0, 0, 0], "radius": 1.0}
+    curves = [curve("c", "SketchCircle", half),
+              curve("a1", "SketchArc", dict(half, start=[1, 0, 0], end=[-1, 0, 0])),
+              curve("a2", "SketchArc", dict(half, start=[-1, 0, 0], end=[1, 0, 0])),
+              curve("oa1", "SketchArc", {"center": [0, 0, 0], "radius": 0.7, "start": [0.7, 0, 0], "end": [-0.7, 0, 0]}),
+              curve("oa2", "SketchArc", {"center": [0, 0, 0], "radius": 0.7, "start": [-0.7, 0, 0], "end": [0.7, 0, 0]})]
+    record = sketch(curves, constraints=[{"type": "Offset", "entities": ["a1", "a2", "oa1", "oa2"]}],
+                    dimensions=[{"type": "OffsetCurves", "entities": [], "expression": "-3 mm", "value": -0.3}])
+    steps, _ = sketch_steps(2, record, PMAP)
+    assert "chain" not in offset_params(steps)[0]
+
+
+def test_lost_offset_gives_one_loss_that_names_the_constraint_and_the_dimension():
+    steps, losses = sketch_steps(2, rectangle(), PMAP, None, {("f_a", "f_b", "f_c")})
+    assert "sketch.offset" not in commands(steps) and "sketch.dimension" not in commands(steps)
+    assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]
+    assert "Offset" in losses[0].message and "a, b, c, oa, ob, oc" in losses[0].message
+    assert "OffsetCurves" in losses[0].message and "3 mm" in losses[0].message
+
+
+def test_trimmed_offset_gives_one_loss_and_keeps_the_reason():
+    record = offset_sketch()
+    record["curves"][1]["geometry"]["end"] = [1, 0.3, 0]
+    steps, losses = sketch_steps(2, record, PMAP)
+    assert "sketch.offset" not in commands(steps)
+    assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]
+    assert "trimmed" in losses[0].message
+
+
+def test_refusal_reason_goes_into_the_one_loss():
+    reasons = {("f_a", "f_b", "f_c"): "SolidCraft made 4 curves where Fusion recorded 3"}
+    _, losses = sketch_steps(2, rectangle(), PMAP, None, reasons)
+    assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]
+    assert "made 4 curves" in losses[0].message
+
+
+def test_offset_counts_name_the_recorded_children():
+    counts = {}
+    sketch_build(2, rectangle(), PMAP, offset_counts=counts)
+    assert counts == {("f_a", "f_b", "f_c"): 3}
+
+
+@pytest.mark.solidcraft
+def test_live_offset_of_three_sides_of_a_rectangle_makes_exactly_three_curves(solidcraft_cli):
+    steps, losses = sketch_steps(2, rectangle(), PMAP)
+    session = open_session(cli=solidcraft_cli)
+    try:
+        results = session.batch(steps)
+    finally:
+        session.close()
+    made = [r for s, r in zip(steps, results) if s["command"] == "sketch.offset"][0]
+    assert len(made["created"]["curves"]) == 3
+    assert losses == []
