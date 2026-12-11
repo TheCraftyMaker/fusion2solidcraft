@@ -81,11 +81,32 @@ def test_import_step_avoids_name_of_removed_body(fake_session):
     assert fake_session.body_names() == ["B", "C", "Body1 (3)", "Body"]
 
 
-def test_import_step_refused_for_another_reason_restores_design(fake_session):
+def test_import_step_takes_the_second_name_when_only_the_wanted_one_is_held(fake_session):
+    fake_session._client.call("hold", {"names": ["Body1"]})
+    assert fake_session.import_step(b"x", ["Body1", "Body"]) == ["Body1 (2)", "Body"]
+    assert fake_session.body_names() == ["B", "C", "Body1 (2)", "Body"]
+
+
+def test_import_step_with_every_candidate_name_held_raises_import_refused(fake_session):
     fake_session._client.call("hold", {"names": ["Body1"] + [f"Body1 ({n})" for n in range(2, sc.MAX_NAME_TRIES + 1)]})
     with pytest.raises(sc.ImportRefused):
         fake_session.import_step(b"x", ["Body1", "Body"])
     assert fake_session.body_names() == ["B", "C"]
+
+
+def test_refused_insert_step_raises_import_refused_and_restores_design(fake_session):
+    fake_session._client.call("flags", {"refuse_insert": True})
+    with pytest.raises(sc.ImportRefused):
+        fake_session.import_step(b"x", ["Wall", "Roof"])
+    assert fake_session.body_names() == ["B", "C"]
+
+
+def test_server_exit_during_the_rename_stays_fatal(fake_session):
+    from fusion2solidcraft.mcp_client import McpServerExited
+
+    fake_session._client.call("flags", {"exit_on_rename": True})
+    with pytest.raises(McpServerExited):
+        fake_session.import_step(b"x", ["Wall", "Roof"])
 
 
 def test_remove_bodies_and_body_names(fake_session):
@@ -146,7 +167,9 @@ def test_live_import_step(solidcraft_cli, tmp_path):
 
 
 @pytest.mark.solidcraft
-def test_live_import_step_avoids_name_of_removed_body(solidcraft_cli, tmp_path):
+def test_live_import_step_of_a_name_that_a_removed_body_held_completes(solidcraft_cli, tmp_path):
+    """Checks only that the import completes. 0.60.1 accepts this name in a small design, so the refusal and the
+    `X (2)` result are proven only by the police run (rerun-3b, timeline item 153, `Body1 (2)`)."""
     session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
     try:
         session.batch([{"command": "solid.box", "params": {"length": 5, "width": 5, "height": 5, "body_name": "W"}}])
@@ -162,8 +185,6 @@ def test_live_import_step_avoids_name_of_removed_body(solidcraft_cli, tmp_path):
             {"command": "solid.remove", "params": {"bodies": ["X"], "name": "RemoveX"}},
         ])
         assert "X" not in session.body_names()
-        # SolidCraft 0.60.1 accepts this simple case; it refuses the name in longer timelines (police item 153).
-        # Either way the import completes and the body keeps the name that import_step reports.
         (name,) = session.import_step(step.read_bytes(), ["X"])
         assert name in ("X", "X (2)")
         assert sorted(session.body_names()) == ["A", name]

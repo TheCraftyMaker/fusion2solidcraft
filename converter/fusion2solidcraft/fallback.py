@@ -121,8 +121,8 @@ def apply_fallback(ctx, checkpoint: str, loss: Loss) -> None:
         if name != wanted:
             ctx.bodies.assign(b["token"], name, b["name"], b.get("component"))
             ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature.get('name')}): the imported body "
-                                f"{b['name']!r} is named {name!r} in SolidCraft, because a body that an earlier "
-                                f"feature removed holds the name {wanted!r}")
+                                f"{b['name']!r} is named {name!r} in SolidCraft, because SolidCraft refused the "
+                                f"name {wanted!r}")
 
 
 def _derive_fallback(ctx) -> Optional[str]:
