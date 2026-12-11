@@ -33,14 +33,21 @@ def test_feature_check_counts_only_uses_compare(make_bundle):
     assert session.calls("import_step") == []
 
 
-def test_feature_check_counts_only_fails_over_tolerance(make_bundle):
-    session = counts_only(fake(), 0.5)
+def geometry_loss_of_item_1(make_bundle, session):
+    """Convert the plate. Item 1 falls back with one loss for a difference in geometry that names the edge counts.
+    Returns the message of that loss."""
     report, _ = run(plate_bundle(make_bundle), session)
     item = report.items[1]
     assert item["status"] == "fallback"
     assert [loss.code for loss in item["losses"]] == [FEATURE_GEOMETRY_DIFFERS]
     assert "edges 14, Fusion 12" in item["losses"][0].message
-    assert "deviate by up to 0.5 mm" in item["losses"][0].message
+    return item["losses"][0].message
+
+
+def test_feature_check_counts_only_fails_over_tolerance(make_bundle):
+    session = counts_only(fake(), 0.5)
+    message = geometry_loss_of_item_1(make_bundle, session)
+    assert "deviate by up to 0.5 mm" in message
     assert session.bodies["Body1"]["shape"] == "fusion"
 
 
@@ -103,10 +110,6 @@ def test_a_refused_shape_import_keeps_the_geometry_loss(make_bundle):
 
     session = counts_only(fake(), 0.001)
     _failing(session, "insert_step", McpError("the STEP file is refused"), lambda data, component=0: data == b"STEP-1")
-    report, _ = run(plate_bundle(make_bundle), session)
-    item = report.items[1]
-    assert item["status"] == "fallback"
-    assert [loss.code for loss in item["losses"]] == [FEATURE_GEOMETRY_DIFFERS]
-    assert "edges 14, Fusion 12" in item["losses"][0].message
-    assert "the STEP file is refused" in item["losses"][0].message
+    message = geometry_loss_of_item_1(make_bundle, session)
+    assert "the STEP file is refused" in message
     assert ("restore", "shape") in session.log

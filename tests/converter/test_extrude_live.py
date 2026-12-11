@@ -1,13 +1,10 @@
 import pytest
 
-from fusion2solidcraft.bundle import load_bundle
-from fusion2solidcraft.convert import convert
-from fusion2solidcraft.report import Report
 from fusion2solidcraft.launch import open_session
 from fusion2solidcraft.session import StepFailed
 from scshapes import Box, box_cm
 from scbundles import Extent, extrude_feature, profile_pick, rect_sketch, timeline_item
-from sclive import live_step
+from sclive import converted_live, live_step
 from extrude_support import BOSS_BOX, PARAMS, PLATE_BOX, participant, task8_bundle
 
 
@@ -32,10 +29,7 @@ def test_live_extrude_fixture(make_bundle, solidcraft_cli, tmp_path):
     export = live_step(solidcraft_cli, tmp_path, [PLATE_BOX, BOSS_BOX])
     path = make_bundle(timeline, features=features, sketches={0: rect_sketch(0), 2: boss},
                        results={1: [plate], 3: [joined]}, parameters=params, export=export)
-    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
-    try:
-        report = Report()
-        convert(load_bundle(path), session, report, lambda *a: None)
+    with converted_live(solidcraft_cli, path, tmp_path) as (session, report):
         assert [i["status"] for i in report.items] == ["sketch", "converted", "sketch", "converted"], report.items
         assert all(not i["losses"] for i in report.items if i["status"] == "converted")
         bodies = session.measure()["bodies"]
@@ -44,8 +38,6 @@ def test_live_extrude_fixture(make_bundle, solidcraft_cli, tmp_path):
         assert report.final_check["ok"] is True, report.final_check
         session.batch([{"command": "parameters.change", "params": {"name": "detail_depth", "expression": "2 mm"}}])
         assert session.measure()["bodies"][0]["volume_mm3"] == pytest.approx(1075.0)
-    finally:
-        session.close()
 
 
 @pytest.mark.solidcraft
@@ -70,15 +62,10 @@ def test_live_cut_only_cuts_its_participant(make_bundle, solidcraft_cli, tmp_pat
     export = live_step(solidcraft_cli, tmp_path, [PLATE_BOX, [20, 10, 5, [30, 0, 0]]])
     path = make_bundle(timeline, features=features, sketches={0: rect_sketch(0), 2: second, 4: slot},
                        results={1: [plate1], 3: [plate2], 5: [notched]}, export=export)
-    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
-    try:
-        report = Report()
-        convert(load_bundle(path), session, report, lambda *a: None)
+    with converted_live(solidcraft_cli, path, tmp_path) as (session, report):
         assert [i["status"] for i in report.items] == ["sketch", "converted"] * 3, report.items
         volumes = {b["name"]: b["volume_mm3"] for b in session.measure()["bodies"]}
         assert volumes == {"Body1": pytest.approx(980.0), "Body2": pytest.approx(1000.0)}
-    finally:
-        session.close()
 
 
 @pytest.mark.solidcraft
@@ -86,10 +73,7 @@ def test_live_task8_extrudes_convert(make_bundle, solidcraft_cli):
     """The Task 8 records from Fusion, converted in SolidCraft. Every Extrude converts: the symmetric Extrude2 records
     isFullLength, the TwoSides Extrude3 maps its two distances, and the Intersect Extrude6 carries its participant pick
     (Body2), so SolidCraft does not take Body1 (see test_live_solidcraft_intersect_takes_untouched_bodies)."""
-    session = open_session(cli=solidcraft_cli)
-    try:
-        report = Report()
-        convert(load_bundle(task8_bundle(make_bundle)), session, report, lambda *a: None)
+    with converted_live(solidcraft_cli, task8_bundle(make_bundle)) as (session, report):
         statuses = {i["index"]: i["status"] for i in report.items}
         assert statuses == {0: "sketch", 1: "converted", 2: "sketch", 3: "converted", 4: "sketch", 5: "converted",
                             6: "sketch", 7: "converted", 8: "sketch", 9: "converted", 10: "sketch",
@@ -97,8 +81,6 @@ def test_live_task8_extrudes_convert(make_bundle, solidcraft_cli):
         volumes = {b["name"]: b["volume_mm3"] for b in session.measure()["bodies"]}
         assert volumes == {"Body1": pytest.approx(1052.3, rel=1e-3), "Body2": pytest.approx(293.6, rel=1e-3),
                            "Body3": pytest.approx(628.3, rel=1e-3)}
-    finally:
-        session.close()
 
 
 @pytest.mark.solidcraft

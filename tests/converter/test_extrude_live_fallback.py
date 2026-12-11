@@ -11,7 +11,7 @@ from fusion2solidcraft.report import Report
 from fusion2solidcraft.launch import open_session
 from scshapes import Box, box_cm
 from scbundles import Extent, extrude_feature, profile_pick, rect_sketch, timeline_item
-from sclive import live_step
+from sclive import converted_live, live_step
 from extrude_support import BOSS_BOX, PLATE_BOX, participant
 
 
@@ -29,17 +29,12 @@ def test_live_fallback_imports_fusion_bodies(make_bundle, solidcraft_cli, tmp_pa
     path = make_bundle(timeline, features=features, sketches={0: rect_sketch(0)},
                        results={1: [box_cm("t1", "Body1", Box(0, 0, 0, 20, 10, 5))], 2: [joined]},
                        steps={2: joined_step}, export=joined_step)
-    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
-    try:
-        report = Report()
-        convert(load_bundle(path), session, report, lambda *a: None)
+    with converted_live(solidcraft_cli, path, tmp_path) as (session, report):
         assert [i["status"] for i in report.items] == ["sketch", "converted", "fallback"], report.items
         bodies = session.measure()["bodies"]
         assert [b["name"] for b in bodies] == ["Body1"]
         assert bodies[0]["volume_mm3"] == pytest.approx(1075.0)
         assert report.final_check["ok"] is True, report.final_check
-    finally:
-        session.close()
 
 
 @pytest.mark.solidcraft
@@ -61,17 +56,12 @@ def test_live_fallback_removes_a_merged_join_participant(make_bundle, solidcraft
                        results={1: [box_cm("t1", "Body1", Box(0, 0, 0, 20, 10, 5))],
                                 3: [box_cm("t2", "Body2", Box(20, 0, 0, 40, 10, 5))], 4: [merged]},
                        steps={4: merged_step}, export=merged_step, components=components)
-    session = open_session(cli=solidcraft_cli, allow_paths=[str(tmp_path)])
-    try:
-        report = Report()
-        convert(load_bundle(path), session, report, lambda *a: None)
+    with converted_live(solidcraft_cli, path, tmp_path) as (session, report):
         assert [i["status"] for i in report.items] == ["sketch", "converted"] * 2 + ["fallback"], report.items
         bodies = session.measure()["bodies"]
         assert [b["name"] for b in bodies] == ["Body1"]
         assert bodies[0]["volume_mm3"] == pytest.approx(2000.0)
         assert report.final_check["ok"] is True, report.final_check
-    finally:
-        session.close()
 
 
 @pytest.mark.solidcraft

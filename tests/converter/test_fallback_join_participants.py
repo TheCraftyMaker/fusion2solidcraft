@@ -3,7 +3,7 @@ import copy
 from fusion2solidcraft.fallback import apply_fallback
 from scshapes import Box, box_cm
 from scbundles import extrude_feature, profile_pick, rect_sketch
-from fallback_support import Later, loss, setup
+from fallback_support import Later, fall_back_keeping_the_tools, loss, setup
 
 
 # A join extrude into A with B as a second participant, as Extrude57 (226) of the police station design: Fusion merges
@@ -19,8 +19,12 @@ def final_bodies(*pairs):
     return [{"id": "c1", "name": "Body", "bodies": [{"token": t, "name": n} for t, n in pairs]}]
 
 
+A_AND_OTHER = final_bodies(("ta", "A"), ("to", "Other"))
+A_B_AND_OTHER = final_bodies(("ta", "A"), ("tb", "B"), ("to", "Other"))
+
+
 def test_fallback_removes_a_join_participant_that_fusion_merged(make_bundle):
-    ctx, session, bodies = setup(make_bundle, JOIN, components=final_bodies(("ta", "A"), ("to", "Other")))
+    ctx, session, bodies = setup(make_bundle, JOIN, later=Later(components=A_AND_OTHER))
     apply_fallback(ctx, "item-4", loss())
     assert sorted(session.calls("remove_bodies")[0][1]) == ["A", "B"]
     assert sorted(session.bodies) == ["A", "Other"]
@@ -34,14 +38,14 @@ def test_fallback_finds_a_tokenless_pick_by_name_and_removes_it_when_gone(make_b
     (a Fusion token, the derive binds the recorded ones) decides whether Fusion still has it."""
     feature = copy.deepcopy(JOIN)
     del feature["picks"][2]["token"]
-    ctx, session, bodies = setup(make_bundle, feature, components=final_bodies(("ta", "A"), ("to", "Other")))
+    ctx, session, bodies = setup(make_bundle, feature, later=Later(components=A_AND_OTHER))
     apply_fallback(ctx, "item-4", loss())
     assert sorted(session.bodies) == ["A", "Other"]
     assert "B (token tb)" in ctx.losses[-1].message
 
 
 def test_fallback_message_is_unchanged_when_no_body_is_gone(make_bundle):
-    ctx, _, _ = setup(make_bundle, JOIN, components=final_bodies(("ta", "A"), ("tb", "B"), ("to", "Other")))
+    ctx, _, _ = setup(make_bundle, JOIN, later=Later(components=A_B_AND_OTHER))
     apply_fallback(ctx, "item-4", loss())
     assert ctx.losses == [loss()]
 
@@ -50,7 +54,7 @@ def test_fallback_keeps_a_join_participant_that_a_later_face_pick_names(make_bun
     fillet = {"index": 5, "name": "Mystery1", "type": "Mystery", "properties": {}, "picks": [
         {"kind": "edge", "role": "edges", "body_token": "tb", "point_cm": [2.5, 0.0, 0.5], "curve": "Line",
          "length_cm": 1.0}]}
-    ctx, session, _ = setup(make_bundle, JOIN, components=final_bodies(("ta", "A"), ("to", "Other")), later=Later([fillet]))
+    ctx, session, _ = setup(make_bundle, JOIN, later=Later([fillet], components=A_AND_OTHER))
     apply_fallback(ctx, "item-4", loss())
     assert sorted(session.bodies) == ["A", "B", "Other"]
 
@@ -58,30 +62,27 @@ def test_fallback_keeps_a_join_participant_that_a_later_face_pick_names(make_bun
 def test_fallback_keeps_a_join_participant_that_a_later_sketch_projects(make_bundle):
     sketch = rect_sketch(5, "Sketch9")
     sketch["curves"][0]["projected_from"] = {"kind": "edge", "point": [2.5, 0.0, 0.5], "body": "tb"}
-    ctx, session, _ = setup(make_bundle, JOIN, components=final_bodies(("ta", "A"), ("to", "Other")),
-                            later=Later(sketch=sketch))
+    ctx, session, _ = setup(make_bundle, JOIN, later=Later(sketch=sketch, components=A_AND_OTHER))
     apply_fallback(ctx, "item-4", loss())
     assert sorted(session.bodies) == ["A", "B", "Other"]
 
 
 def test_fallback_keeps_a_join_participant_that_a_later_result_names(make_bundle):
     move = {"index": 5, "name": "Mystery1", "type": "Mystery", "properties": {}, "picks": []}
-    ctx, session, _ = setup(make_bundle, JOIN, components=final_bodies(("ta", "A"), ("to", "Other")), 
-                            later=Later([move], results={5: [box_cm("tb", "B", Box(20, 0, 0, 30, 10, 5))]}))
+    results = {5: [box_cm("tb", "B", Box(20, 0, 0, 30, 10, 5))]}
+    ctx, session, _ = setup(make_bundle, JOIN, later=Later([move], results=results, components=A_AND_OTHER))
     apply_fallback(ctx, "item-4", loss())
     assert sorted(session.bodies) == ["A", "B", "Other"]
 
 
 def test_fallback_keeps_a_join_participant_that_fusion_still_has(make_bundle):
-    ctx, session, _ = setup(make_bundle, JOIN, components=final_bodies(("ta", "A"), ("tb", "B"), ("to", "Other")))
-    apply_fallback(ctx, "item-4", loss())
-    assert session.calls("remove_bodies")[0][1] == ["A"]
-    assert sorted(session.bodies) == ["A", "B", "Other"]
+    ctx, session, _ = setup(make_bundle, JOIN, later=Later(components=A_B_AND_OTHER))
+    fall_back_keeping_the_tools(ctx, session)
 
 
 def test_fallback_keeps_a_join_participant_that_a_later_item_picks(make_bundle):
     remove = {"index": 5, "name": "RemoveBody-B", "type": "Remove", "properties": {},
               "picks": [{"kind": "body", "role": "item", "token": "tb", "name": "B", "component": "Body"}]}
-    ctx, session, _ = setup(make_bundle, JOIN, components=final_bodies(("ta", "A"), ("to", "Other")), later=Later([remove]))
+    ctx, session, _ = setup(make_bundle, JOIN, later=Later([remove], components=A_AND_OTHER))
     apply_fallback(ctx, "item-4", loss())
     assert sorted(session.bodies) == ["A", "B", "Other"]

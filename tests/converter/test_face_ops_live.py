@@ -1,5 +1,6 @@
 import pytest
 
+from sclive import converted_live
 from fusion2solidcraft.bundle import load_bundle
 from fusion2solidcraft.convert import convert
 from fusion2solidcraft.report import Report
@@ -8,13 +9,8 @@ from face_ops_support import FIXTURES
 
 
 def convert_fixture(name, cli):
-    session = open_session(cli=cli)
-    try:
-        report = Report()
-        convert(load_bundle(str(FIXTURES / (name + ".fusion-bundle"))), session, report, lambda *a: None)
+    with converted_live(cli, str(FIXTURES / (name + ".fusion-bundle"))) as (session, report):
         return report, session.measure()["bodies"]
-    finally:
-        session.close()
 
 
 def status_of(report, index):

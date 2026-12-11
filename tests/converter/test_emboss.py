@@ -5,12 +5,10 @@ import pytest
 
 from fusion2solidcraft.bundle import load_bundle
 from fusion2solidcraft.context import BodyMap, NotMapped
-from fusion2solidcraft.convert import convert
 from fusion2solidcraft.mappers import MAPPERS
 from fusion2solidcraft.picks import Unresolved
-from fusion2solidcraft.report import Report
-from fusion2solidcraft.launch import open_session
 from mapper_support import against, feature_context
+from sclive import converted_live
 from scfakes import FakeSession
 from scshapes import Box, box_cm, box_mm, box_topology
 from scbundles import model_param, rect_sketch, timeline_item, user_param
@@ -121,12 +119,7 @@ def test_emboss_that_changes_no_volume_does_not_map(make_bundle):
 @pytest.mark.solidcraft
 def test_live_emboss_fixture(solidcraft_cli):
     """The fixture embosses a circle profile (no text) on the top face of the box, so it converts, with the plane."""
-    session = open_session(cli=solidcraft_cli)
-    try:
-        report = Report()
-        convert(load_bundle(str(FIXTURE)), session, report, lambda *a: None)
+    with converted_live(solidcraft_cli, str(FIXTURE)) as (session, report):
         statuses = {i["index"]: i["status"] for i in report.items}
         assert statuses == {0: "sketch", 1: "converted", 2: "converted", 3: "sketch", 4: "converted"}, report.items
         assert report.final_check["ok"], report.final_check
-    finally:
-        session.close()

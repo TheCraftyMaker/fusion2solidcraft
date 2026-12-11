@@ -98,3 +98,14 @@ def two_loops(names=("a", "b", "c", "d")):
         curves += [curve(i, "SketchLine", {"start": inner[j], "end": inner[(j + 1) % 4]}) for j, i in enumerate(inner_ids)]
         constraints.append({"type": "Offset", "entities": outer_ids + inner_ids})
     return curves, constraints
+
+
+def one_of_each_curve():
+    """A line, an arc, a circle, an ellipse and a fitted spline, with the ids a to e."""
+    return [
+        curve("a", "SketchLine", {"start": [0, 0, 0], "end": [1.5, 0, 0]}),
+        curve("b", "SketchArc", {"center": [0, 0, 0], "start": [1, 0, 0], "end": [0, 1, 0], "normal": [0, 0, 1]}),
+        curve("c", "SketchCircle", {"center": [2, 3, 0], "radius": 0.25}),
+        curve("d", "SketchEllipse", {"center": [1, 1, 0], "major_axis": [1, 0, 0], "major_radius": 0.5, "minor_radius": 0.2}),
+        curve("e", "SketchFittedSpline", nurbs([[0, 1, 0], [0.5, 1.2, 0], [1, 1, 0]], 2)),
+    ]

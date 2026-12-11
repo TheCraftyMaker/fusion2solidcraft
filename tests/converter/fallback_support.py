@@ -4,6 +4,7 @@ from typing import NamedTuple, Optional, Sequence
 
 from fusion2solidcraft.bundle import load_bundle
 from fusion2solidcraft.context import BodyMap
+from fusion2solidcraft.fallback import apply_fallback
 from fusion2solidcraft.report import FEATURE_NOT_SUPPORTED, Loss
 from mapper_support import feature_context
 from scfakes import FakeSession
@@ -20,15 +21,16 @@ COMBINE = {"index": 4, "name": "Combine1", "type": "Combine",
 
 
 class Later(NamedTuple):
-    """What the design holds after item 4: its features, a sketch and the results by timeline index."""
+    """What the design holds after item 4: its features, a sketch, the results by timeline index and the final
+    components.json bodies."""
 
     features: Sequence[dict] = ()
     sketch: Optional[dict] = None
     results: Optional[dict] = None
+    components: Optional[list] = None
 
 
-def setup(make_bundle, feature=COMBINE, result=None, step=b"STEP-4", components=None, later=Later()):
-    """`components` is the final components.json bodies."""
+def setup(make_bundle, feature=COMBINE, result=None, step=b"STEP-4", later=Later()):
     timeline = [timeline_item(4, feature["name"], feature["type"])]
     timeline += [timeline_item(f["index"], f["name"], f["type"]) for f in later.features]
     sketches = {}
@@ -38,7 +40,7 @@ def setup(make_bundle, feature=COMBINE, result=None, step=b"STEP-4", components=
     features = {**{f["index"]: f for f in later.features}, 4: feature}
     result = result if result is not None else [box_cm("ta", "A", Box(0, 0, 0, 30, 10, 5))]
     path = make_bundle(timeline, features=features, sketches=sketches, results={**(later.results or {}), 4: result},
-                       steps={4: step} if step else {}, components=components)
+                       steps={4: step} if step else {}, components=later.components)
     session = FakeSession({"A": box_mm(Box(0, 0, 0, 20, 10, 5)), "B": box_mm(Box(20, 0, 0, 30, 10, 5)),
                            "Other": box_mm(Box(50, 0, 0, 51, 1, 1))})
     session.step_bodies = {b"STEP-4": [box_mm(Box(0, 0, 0, 30, 10, 5))]}
@@ -54,3 +56,10 @@ def setup(make_bundle, feature=COMBINE, result=None, step=b"STEP-4", components=
 
 def loss():
     return Loss(FEATURE_NOT_SUPPORTED, 4, "no mapping for Combine", "solid.combine")
+
+
+def fall_back_keeping_the_tools(ctx, session):
+    """Run the fallback of item 4. It removes only the body A, and A, B and Other are in the design afterwards."""
+    apply_fallback(ctx, "item-4", loss())
+    assert session.calls("remove_bodies")[0][1] == ["A"]
+    assert sorted(session.bodies) == ["A", "B", "Other"]

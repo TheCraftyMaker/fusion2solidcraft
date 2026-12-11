@@ -4,7 +4,7 @@ from fusion2solidcraft.fallback import FallbackError, apply_fallback
 from fusion2solidcraft.report import FEATURE_NOT_SUPPORTED
 from fusion2solidcraft.session import ImportRefused
 from scshapes import Box, box_mm
-from fallback_support import COMBINE, loss, setup
+from fallback_support import COMBINE, fall_back_keeping_the_tools, loss, setup
 
 
 def test_fallback_removes_then_imports_and_binds(make_bundle):
@@ -47,9 +47,7 @@ def test_fallback_goes_on_when_solidcraft_refuses_the_import(make_bundle):
 def test_fallback_keeps_tool_bodies_when_fusion_keeps_them(make_bundle):
     feature = dict(COMBINE, properties=dict(COMBINE["properties"], is_keep_tool_bodies=True))
     ctx, session, bodies = setup(make_bundle, feature)
-    apply_fallback(ctx, "item-4", loss())
-    assert session.calls("remove_bodies")[0][1] == ["A"]
-    assert sorted(session.bodies) == ["A", "B", "Other"]
+    fall_back_keeping_the_tools(ctx, session)
 
 
 def test_fallback_without_result_bodies_only_removes(make_bundle):
@@ -77,9 +75,7 @@ def test_fallback_keeps_bodies_that_the_result_does_not_list(make_bundle):
         {"kind": "body", "role": "tool", "token": "to", "name": "Other", "component": "Body"},
     ]}
     ctx, session, bodies = setup(make_bundle, feature)
-    apply_fallback(ctx, "item-4", loss())
-    assert session.calls("remove_bodies")[0][1] == ["A"]
-    assert sorted(session.bodies) == ["A", "B", "Other"]
+    fall_back_keeping_the_tools(ctx, session)
     assert bodies.sc_name("tb") == "B" and bodies.sc_name("to") == "Other"
 
 

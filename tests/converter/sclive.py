@@ -1,6 +1,11 @@
-"""Helpers that build STEP data with a live SolidCraft."""
+"""Helpers that run a live SolidCraft: STEP data that it writes, and a conversion in a session of it."""
 
+from contextlib import contextmanager
+
+from fusion2solidcraft.bundle import load_bundle
+from fusion2solidcraft.convert import convert
 from fusion2solidcraft.launch import open_session
+from fusion2solidcraft.report import Report
 
 
 def live_step(cli, folder, boxes):
@@ -40,5 +45,18 @@ def holed_box_step(cli, folder, hole_x):
         path = folder / ("holed%d.step" % len(list(folder.glob("holed*.step"))))
         session._command("file.export_step", {"path": str(path)})
         return path.read_bytes()
+    finally:
+        session.close()
+
+
+@contextmanager
+def converted_live(cli, path, folder=None):
+    """Convert the bundle at `path` in a live SolidCraft session. Gives the session and the report, and closes the
+    session at the end. `folder` is a folder that the server may read and write."""
+    session = open_session(cli=cli, allow_paths=[str(folder)] if folder else ())
+    try:
+        report = Report()
+        convert(load_bundle(path), session, report, lambda *a: None)
+        yield session, report
     finally:
         session.close()

@@ -1,16 +1,11 @@
 import pytest
 
 from fusion2solidcraft.sketches import sketch_build, sketch_steps
-from sketch_records import PMAP, commands, curve, nurbs, sketch
+from sketch_records import PMAP, commands, curve, nurbs, one_of_each_curve, sketch
 
 
 def test_sketch_curve_types():
-    curves = [
-        curve("a", "SketchLine", {"start": [0, 0, 0], "end": [1.5, 0, 0]}),
-        curve("b", "SketchArc", {"center": [0, 0, 0], "start": [1, 0, 0], "end": [0, 1, 0], "normal": [0, 0, 1]}),
-        curve("c", "SketchCircle", {"center": [2, 3, 0], "radius": 0.25}),
-        curve("d", "SketchEllipse", {"center": [1, 1, 0], "major_axis": [1, 0, 0], "major_radius": 0.5, "minor_radius": 0.2}),
-        curve("e", "SketchFittedSpline", nurbs([[0, 1, 0], [0.5, 1.2, 0], [1, 1, 0]], 2)),
+    curves = one_of_each_curve() + [
         curve("f", "SketchControlPointSpline", nurbs([[0, 2, 0], [1, 2.5, 0], [2, 2, 0], [3, 1, 0]], 3)),
     ]
     steps, losses = sketch_steps(2, sketch(curves), PMAP)
@@ -43,12 +38,7 @@ def test_sketch_curve_types():
 def test_sketch_steps_return_curve_map():
     """Fusion curve ids map to the ids that SolidCraft gives: the converter names lines and arcs, SolidCraft numbers the
     circles, ellipses and splines per kind in creation order."""
-    curves = [
-        curve("a", "SketchLine", {"start": [0, 0, 0], "end": [1.5, 0, 0]}),
-        curve("b", "SketchArc", {"center": [0, 0, 0], "start": [1, 0, 0], "end": [0, 1, 0], "normal": [0, 0, 1]}),
-        curve("c", "SketchCircle", {"center": [2, 3, 0], "radius": 0.25}),
-        curve("d", "SketchEllipse", {"center": [1, 1, 0], "major_axis": [1, 0, 0], "major_radius": 0.5, "minor_radius": 0.2}),
-        curve("e", "SketchFittedSpline", nurbs([[0, 1, 0], [0.5, 1.2, 0], [1, 1, 0]], 2)),
+    curves = one_of_each_curve() + [
         curve("f", "SketchCircle", {"center": [5, 3, 0], "radius": 0.25}),
         curve("g", "SketchControlPointSpline", nurbs([[0, 2, 0], [1, 2.5, 0], [2, 2, 0], [3, 1, 0]], 3)),
         curve("h", "Text", {}),

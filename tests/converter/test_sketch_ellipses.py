@@ -61,6 +61,15 @@ def ellipse_midpoints(at, start, sweep, spans):
     return [mm(at(start + (i + 0.5) * sweep / spans)) for i in range(spans)]
 
 
+def assert_one_span_follows_the_ellipse(record, at, start, end):
+    """The spline starts and ends at the recorded points, and its one span passes the ellipse at its middle angle."""
+    g = record["geometry"]
+    params = arc_step(record)
+    assert params["points"][0] == pytest.approx(mm(g["start"]), abs=1e-6)
+    assert params["points"][-1] == pytest.approx(mm(g["end"]), abs=1e-6)
+    assert span_midpoints(params) == [pytest.approx(p, abs=1e-9) for p in ellipse_midpoints(at, start, end - start, 1)]
+
+
 def test_elliptical_arc_is_rational_quadratic():
     record, at = elliptical_arc(0.0, math.pi / 2)
     params = arc_step(record)
@@ -91,20 +100,12 @@ def test_elliptical_arc_wraps_two_pi():
     ellipse = Ellipse(center=(0.9532790149701179, -0.58386840337352), major=(-0.9309575239014576, -0.3651274964875519),
                       a=0.03554998117390791, b=0.03)
     record, at = elliptical_arc(start, end, ellipse)
-    g = record["geometry"]
-    params = arc_step(record)
-    assert params["points"][0] == pytest.approx(mm(g["start"]), abs=1e-6)
-    assert params["points"][-1] == pytest.approx(mm(g["end"]), abs=1e-6)
-    assert span_midpoints(params) == [pytest.approx(p, abs=1e-9) for p in ellipse_midpoints(at, start, end - start, 1)]
+    assert_one_span_follows_the_ellipse(record, at, start, end)
 
 
 def test_elliptical_arc_with_downward_normal_runs_the_recorded_way():
     record, at = elliptical_arc(0.5, 2.0, Ellipse(normal=(0, 0, -1)))
-    g = record["geometry"]
-    params = arc_step(record)
-    assert params["points"][0] == pytest.approx(mm(g["start"]), abs=1e-6)
-    assert params["points"][-1] == pytest.approx(mm(g["end"]), abs=1e-6)
-    assert span_midpoints(params) == [pytest.approx(p, abs=1e-9) for p in ellipse_midpoints(at, 0.5, 1.5, 1)]
+    assert_one_span_follows_the_ellipse(record, at, 0.5, 2.0)
 
 
 @pytest.mark.parametrize("normal", [(0, 0, 1), (0, 0, -1)])
