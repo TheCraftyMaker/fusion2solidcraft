@@ -19,10 +19,10 @@ is a run that exits 0, with no behaviour change. The test suite must stay at 741
 
 | Task | Area | Findings | Model | Depends on | Status |
 | --- | --- | --- | --- | --- | --- |
-| A | `converter/` | 4 complexity, 2 parameters, 7 swallowed exceptions, 7 oversized files, 1 duplicate | opus | none | Not Started |
-| B | `addin/` | 1 complexity, 1 parameters, 14 swallowed exceptions, 2 oversized files | sonnet | none | Not Started |
-| C | `spike/` | 2 complexity, 3 oversized functions, 8 swallowed exceptions, 4 duplicates | sonnet | none | Not Started |
-| D | `tests/` | 1 complexity, 19 parameters, 6 unused imports, 1 unused variable, 13 oversized files, about 25 duplicates | sonnet | A, B | Not Started |
+| A | `converter/` | 4 complexity, 2 parameters, 7 swallowed exceptions, 7 oversized files, 1 duplicate | opus | none | Completed |
+| B | `addin/` | 1 complexity, 1 parameters, 14 swallowed exceptions, 2 oversized files | sonnet | none | Completed |
+| C | `spike/` | 2 complexity, 3 oversized functions, 8 swallowed exceptions, 4 duplicates | sonnet | none | Completed |
+| D | `tests/` | 1 complexity, 19 parameters, 6 unused imports, 1 unused variable, 13 oversized files, about 25 duplicates | sonnet | A, B | Completed |
 
 A, B and C touch disjoint folders and run in parallel worktrees. D runs after A and B are merged, because their module
 splits change the imports that the tests use. A and B may change import lines in `tests/` only where a moved name needs it.
