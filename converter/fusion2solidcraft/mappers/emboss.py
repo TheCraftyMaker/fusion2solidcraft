@@ -55,11 +55,15 @@ def map_emboss(ctx: FeatureContext) -> List[dict]:
     if sketch is None:
         raise NotMapped(f"its sketch (timeline index {index}) was not built in SolidCraft", SUGGESTION)
     face = resolve_face(ctx, faces[0])
+    depth = ctx.length("Depth", props["depth"])
+    if props["depth"].get("value", 0.0) < 0:
+        # SolidCraft takes only a positive depth. The mode, not the sign, tells emboss from deboss.
+        depth = f"-({depth})"
     params = {
         "name": ctx.feature["name"],
         "sketch": sketch,
         "profiles": [resolve_profile(ctx, p) for p in profiles],
-        "depth": ctx.length("Depth", props["depth"]),
+        "depth": depth,
         "face": face,
         "mode": _mode(ctx, faces[0]),
     }

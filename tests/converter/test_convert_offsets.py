@@ -34,7 +34,7 @@ def three_side_offset_bundle(make_bundle):
     """Sketch 0: a rectangle whose sides l0, l1 and l2 have an inner copy (o0, o1, o2), as Fusion records an offset of
     3 sides. Extrude 1 uses it."""
     sketch = rect_sketch(0)
-    inner = [[[0, 0.3, 0], [2, 0.3, 0]], [[1.7, 0.3, 0], [1.7, 1, 0]], [[2, 0.7, 0], [0, 0.7, 0]]]
+    inner = [[[0, 0.3, 0], [1.7, 0.3, 0]], [[1.7, 0.3, 0], [1.7, 0.7, 0]], [[1.7, 0.7, 0], [0, 0.7, 0]]]
     for i, (a, b) in enumerate(inner):
         sketch["curves"].append({"id": "o%d" % i, "type": "SketchLine", "construction": False, "reference": False,
                                  "geometry": {"start": a, "end": b}, "projected_from": None})

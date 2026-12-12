@@ -75,6 +75,10 @@ def rectangle(offset_ids=("a", "b", "c")):
     sides = {n: (pts[i], pts[(i + 1) % 4]) for i, n in enumerate("abcd")}
     inner = {"a": ([0.3, 0.3, 0], [3.7, 0.3, 0]), "b": ([3.7, 0.3, 0], [3.7, 1.7, 0]), "c": ([3.7, 1.7, 0], [0.3, 1.7, 0]),
              "d": ([0.3, 1.7, 0], [0.3, 0.3, 0])}
+    if "d" not in offset_ids:
+        # The open ends of an offset chain lie square to the ends of the curves it offsets.
+        inner["a"] = ([0, 0.3, 0], inner["a"][1])
+        inner["c"] = (inner["c"][0], [0, 1.7, 0])
     curves = [curve(n, "SketchLine", {"start": a, "end": b}) for n, (a, b) in sides.items()]
     curves += [curve("o" + n, "SketchLine", {"start": inner[n][0], "end": inner[n][1]}) for n in offset_ids]
     constraints = [{"type": "Offset", "entities": list(offset_ids) + ["o" + n for n in offset_ids]}]

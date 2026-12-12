@@ -3,9 +3,11 @@ rebuilds it, and what a sketch build knows about each such step."""
 
 from __future__ import annotations
 
+import math
 from typing import Collection, Dict, List, Mapping, Optional, Tuple
 
-from .sketch_geometry import TOL, closed_loop, norm_type, same_extent, side_point, spacing
+from .sketch_geometry import (SAME_TOL, TOL, closed_loop, free_ends, norm_type, on_a_curve, same_extent, side_point,
+                              spacing)
 
 OFFSET_DIMENSIONS = ("offset", "offsetcurves")
 OffsetKey = Tuple[Tuple[str, ...], object, Tuple[float, ...]]
@@ -32,6 +34,22 @@ class Offset:
         """True when the single offset curve does not span its parent, because Fusion trimmed it."""
         parent, child = curves.get(self.parents[0]), curves.get(self.children[0])
         return len(self.parents) == 1 and bool(parent) and bool(child) and not same_extent(parent, child)
+
+    def moved_end(self, curves: Dict[str, dict]) -> bool:
+        """True when Fusion moved an open end of an offset chain onto another curve of the sketch: the end lies on that
+        curve and not at the offset distance from an open end of the parent chain. sketch.offset keeps the end where the
+        offset puts it, so a region that the moved end closes stays open. `trimmed` covers a single curve."""
+        value = self.distance.get("value")
+        parents = [curves.get(p) for p in self.parents]
+        children = [curves.get(c) for c in self.children]
+        if len(parents) < 2 or value is None or None in parents or None in children:
+            return False
+        parent_ends, child_ends = free_ends(parents), free_ends(children)
+        if not parent_ends or not child_ends:
+            return False
+        others = [c for cid, c in curves.items() if cid not in self.children]
+        return any(abs(min(math.dist(end, p) for p in parent_ends) - abs(value)) > SAME_TOL and on_a_curve(end, others)
+                   for end in child_ends)
 
     def step_params(self, curves: Dict[str, dict], parents: List[str], distance, first_kind: str) -> Dict[str, object]:
         """The sketch.offset params, for the SolidCraft ids of the parent curves and the distance value."""

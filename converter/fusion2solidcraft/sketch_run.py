@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import copy
 import logging
+import math
 from typing import Dict, List, Optional
 
 from .context import FeatureContext
 from .mcp_client import McpError, McpServerExited, McpTimeout
 from .offset_check import batch_checked
+from .picks import sketch_point_mm
 from .report import FEATURE_NOT_SUPPORTED, SKETCH_CONSTRAINT_DROPPED, Loss
 from .session import StepFailed
+from .sketch_geometry import curve_ends, xy
 from .sketch_offsets import OffsetKey, OffsetSteps, offset_key
 from .sketches import sketch_build
-from .topology import edge_at
+from .topology import POINT_TOL_MM, edges_at
 from .units import point_mm
 
 log = logging.getLogger(__name__)
@@ -159,13 +162,14 @@ class _SketchRun:
 
 
 def _resolved_sketch(state, item) -> dict:
-    """A copy of the sketch record in which each curve projected from an edge that SolidCraft cannot find is a
-    reference curve."""
+    """A copy of the sketch record in which each curve projected from an edge that SolidCraft cannot find, or whose
+    SolidCraft edge has other ends than the curve, is a reference curve."""
     sketch = copy.deepcopy(state.bundle.sketch(item.index))
     ctx = state.context(item.index, {})
     for curve in sketch["curves"]:
         source = curve.get("projected_from")
-        if isinstance(source, dict) and source.get("kind") == "edge" and not _source_resolves(ctx, source):
+        if isinstance(source, dict) and source.get("kind") == "edge" and not _source_resolves(ctx, source, curve,
+                                                                                               sketch["transform"]):
             curve["projected_from"] = None
             curve["reference"] = True
     return sketch
@@ -191,9 +195,20 @@ def _sketch_failed(state, item, losses: List[Loss], name: str, why: str) -> List
     return losses
 
 
-def _source_resolves(ctx: FeatureContext, source: dict) -> bool:
+def _source_resolves(ctx: FeatureContext, source: dict, curve: dict, transform: List[float]) -> bool:
+    """True when an edge of the source body lies at the source point and, for a curve with two ends, the edge seen in
+    the sketch ends where the curve ends."""
     token = source.get("body")
     point = source.get("point")
     if not token or not ctx.bodies.has(token) or not isinstance(point, list) or len(point) != 3:
         return False
-    return edge_at(ctx, ctx.bodies.sc_name(token), point_mm(point))
+    edges = edges_at(ctx, ctx.bodies.sc_name(token), point_mm(point))
+    ends = curve_ends(curve)
+    if not ends:
+        return bool(edges)
+    want = [xy(e) for e in ends]  # the record's curves are in sketch space already
+    for edge in edges:
+        got = [sketch_point_mm(transform, [v / 10.0 for v in edge[k]]) for k in ("start", "end")]
+        if any(all(math.dist(w, g) <= POINT_TOL_MM for w, g in zip(want, order)) for order in (got, got[::-1])):
+            return True
+    return False

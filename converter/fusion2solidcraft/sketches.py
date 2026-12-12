@@ -12,7 +12,7 @@ from .params import ParamMap
 from .report import FEATURE_NOT_SUPPORTED, Loss
 from .sketch_constraints import ConstraintMapper, dimension_value
 from .sketch_curves import NAMED_KINDS, BodyName, curve_kind, draw_step, fixed_id, point_step, project_ref
-from .sketch_geometry import sketch_plane
+from .sketch_geometry import same_curve, sketch_plane
 from .sketch_offsets import Offset, OffsetKey, OffsetSteps, find_offsets, offset_key
 from .sketch_state import SketchIds, SketchSteps, Step
 
@@ -26,6 +26,9 @@ class _Builder:
         self.projected: Set[Tuple[str, Tuple[float, ...]]] = set()
         self.offsets = find_offsets(sketch, self.curves)
         self.offset_of = {child: off for off in self.offsets.values() for child in off.children}
+        self.fixed_drawn: List[Tuple[dict, str]] = []
+        records = sketch["constraints"] + sketch["dimensions"]
+        self.named = {e.partition(".")[0] for rec in records for e in rec["entities"]}
 
     def build(self) -> None:
         sketch = self.sketch
@@ -62,11 +65,30 @@ class _Builder:
             self.out.add({"command": "sketch.project", "params": params})
             self.ids.register_projected(curve["id"], self.ids.next_id(kind))
             return
+        fixed = bool(curve.get("reference") or source is not None)
+        twin = self._fixed_twin(curve) if fixed else None
+        if twin is not None:
+            # A face projection records an edge once for each face beside it. SolidCraft makes a region between two
+            # copies, so the copy is left out and its id names the curve already drawn.
+            self.ids.register(curve["id"], twin)
+            return
         sid = fixed_id(curve["id"]) if kind in NAMED_KINDS else self.ids.next_id(kind)
         self.out.add(draw_step(curve, kind, sid, construction))
         self.ids.register(curve["id"], sid)
-        if sid is not None and (curve.get("reference") or source is not None):
+        if sid is not None and fixed:
             self.out.add({"command": "sketch.constraint.fix", "params": {"entities": [sid], "fixed": True}})
+            self.fixed_drawn.append((curve, sid))
+
+    def _fixed_twin(self, curve: dict) -> Optional[str]:
+        """The SolidCraft id of a fixed curve already drawn that is the same curve, when no constraint or dimension names
+        this one."""
+        if curve["id"] in self.named:
+            return None
+        construction = bool(curve.get("construction"))
+        for other, sid in self.fixed_drawn:
+            if bool(other.get("construction")) == construction and same_curve(other, curve):
+                return sid
+        return None
 
     def _made_by_offset(self, curve: dict) -> bool:
         """True when a sketch.offset step makes the curve. The first curve of an offset that the build meets tries it."""
@@ -94,6 +116,8 @@ class _Builder:
             return "the distance has no value"
         if off.trimmed(self.curves):
             return "Fusion trimmed the offset curve"
+        if off.moved_end(self.curves):
+            return "Fusion moved an end of the offset curves to meet another curve"
         params = off.step_params(self.curves, parents, distance, kinds[0])
         key = offset_key(params)
         if self.offset_steps.refuses(key):

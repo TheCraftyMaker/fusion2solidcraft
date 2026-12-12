@@ -33,18 +33,18 @@ def emboss_feature(depth=("relief", 0.1), face=None, profile=None, **extra):
     return {"index": 1, "name": "Emboss1", "type": "Emboss", "properties": props, "picks": [face, profile]}
 
 
-def context(make_bundle, feature, result_volume_cm3, topology=None, volume_mm3=2000.0):
+def context(make_bundle, feature, result_volume_cm3, topology=None, volume_mm3=2000.0, params=PARAMS):
     result = [box_cm("t1", "Plate", Box(0, 0, 0, 20, 10, 10))]
     result[0]["volume_cm3"] = result_volume_cm3
     path = make_bundle([timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Emboss1", "Emboss")],
-                       features={1: feature}, sketches={0: rect_sketch(0)}, results={1: result}, parameters=PARAMS)
+                       features={1: feature}, sketches={0: rect_sketch(0)}, results={1: result}, parameters=params)
     bundle = load_bundle(path)
     session = FakeSession({"Plate": dict(box_mm(Box(0, 0, 0, 20, 10, 10)), volume_mm3=volume_mm3)},
                           {"Plate": topology or box_topology("Plate", Box(0, 0, 0, 20, 10, 10))})
     session.profiles["Sketch1"] = [{"index": 0, "area_mm2": 28.0, "centroid_sketch": [10.0, 5.0]}]
     bodies = BodyMap()
     bodies.bind("t1", "Plate")
-    return feature_context(bundle, 1, PARAMS, bodies=bodies, session=session, sketches={0: "Sketch1"})
+    return feature_context(bundle, 1, params, bodies=bodies, session=session, sketches={0: "Sketch1"})
 
 
 def mapped(ctx):
@@ -82,6 +82,14 @@ def test_emboss_on_cylinder(make_bundle):
             "surface": "Cylinder", "area_cm2": area / 100}
     p = mapped(context(make_bundle, emboss_feature(face=face), 2.0283, topology=cylinder))
     assert p["face"] == [10.0, 0.0, 10.0] and p["mode"] == "emboss"
+
+
+def test_negative_depth_keeps_its_parameter_and_turns_positive(make_bundle):
+    """Fusion records the depth of each emboss of the police bundle as -detail_depth. SolidCraft takes a positive depth,
+    and the mode comes from the volume."""
+    params = [PARAMS[0], model_param("d1", "-relief", -0.1, "mm", (1, "Depth"))]
+    p = mapped(context(make_bundle, emboss_feature(depth=("-relief", -0.1)), 1.9717, params=params))
+    assert p["depth"] == "-(-relief)" and p["mode"] == "deboss"
 
 
 def test_emboss_face_of_another_type_is_unresolved(make_bundle):
