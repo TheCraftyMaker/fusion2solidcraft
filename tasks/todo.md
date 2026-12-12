@@ -1,700 +1,359 @@
-# fusion2solidcraft version 1 Implementation Plan
+# Fewer fallbacks: plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
-> superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+The first plan (version 1) is in `tasks/todo-v1.md`. This plan starts from main at commit 755b03b.
 
-**Goal:** A Fusion add-in exports a design to a `fusion-bundle/1` file, and a Python converter builds it in SolidCraft
-with editable history, a check per feature and a fallback per feature.
+**Goal:** convert more timeline items of the police station "Body" design natively, with the geometry still proven equal to Fusion's.
+Each native item also removes the warning marks that its STEP import causes in SolidCraft.
 
-**Architecture:** The add-in (Python inside Fusion) reads the timeline, sketches, parameters, picks and the bodies after
-each feature, and writes a ZIP bundle. The converter (Python 3.9, standard library only) reads the bundle, starts
-`solidcraft-cli mcp --headless`, and for each timeline item runs one `batch`, checks the result against the bundle, and
-on failure restores the checkpoint and imports Fusion's bodies for that item.
+**Baseline:** `rerun17-import-names`: 105 converted, 83 fallback, 48 sketches. Final compare 43 of 43, largest deviation 0.0026 mm.
+SolidCraft 0.61.0. Test suite on main: 781 passed, 3 skipped.
 
-**Tech Stack:** Python 3.9 (standard library at run time, pytest for tests), Fusion API (`adsk.core`, `adsk.fusion`),
-SolidCraft 0.58 MCP server over stdio JSON-RPC.
+**Status of this plan:** Phase 1 (analysis) is done. Phase 2 (code) has not started. It needs the user's approval.
 
-**Spec:** `docs/specs/2026-12-09-fusion-bundle-design.md`. Task 0 copies the spec, this plan and the research report
-into the repository. From Task 1 on, the repository copy of `tasks/todo.md` is the one that tracks status.
-Executors read the spec and this plan in full.
+## Phase 1 result: the 83 fallbacks by root cause
 
-## Global Constraints
+The data are `rerun17-import-names/police-body.report.json` and the bundle `rerun2/police-body.fusion-bundle`.
+The list of the 83 items with their first loss is in the notes folder (`fallback-items-rerun17.txt`).
+Each item is in exactly one group (17 + 5 + 7 + 3 + 30 + 15 + 6 = 83).
 
-- Repository: `C:\source\personal\fusion2solidcraft`, MIT license, feature branch `feature/v1`, one git worktree per
-  task under `C:\source\personal\fusion2solidcraft-wt\<task>` on branch `v1/<task>`.
-- Run-time code uses only the Python standard library. The add-in runs in Fusion's own Python.
-- Bundle format name `fusion-bundle/1`. Extensions `.fusion-bundle` and `.fusionbundle`.
-- Bundle units are Fusion API units (centimeters, radians). The converter writes millimeters and degrees.
-- Bundle limits: a member over 32 MiB, more than 256 MiB expanded or more than 4,096 members is refused.
-- Check tolerances: volume relative 1e-4, area relative 1e-3, bounding box 0.01 mm, same body count, same face and
-  edge count per body.
-- Loss codes, exactly: `fusion/feature.not-supported`, `fusion/feature.geometry-differs`, `fusion/selection.unresolved`,
-  `fusion/sketch.constraint-dropped`, `fusion/derive.base-body`, `fusion/bundle.incomplete`, `fusion/bundle.unhealthy`.
-- Never save a Fusion design. Put the timeline marker back after each rollback. Close designs without saving.
-- No data leaves the machine. No issue, pull request or push to a remote without the user's approval.
-- Comments: few, and only to say what the code does or why. Docs and comments go through the humanizer and ste skills.
-  No line over 140 characters in docs.
-- SolidCraft: before the first SolidCraft command, run `solidcraft-cli skill solidcraft-modeling` and read its
-  `SKILL.md` and `reference.md` in full.
-- Tests: `python -m pytest` from the worktree root. `pyproject.toml` sets the pytest `pythonpath` to `converter` and
-  `addin/FusionBundleExport`, so tests import the worktree's own code. Never run `pip install -e .`.
-  Tests that need Fusion or SolidCraft carry the markers `fusion` or
-  `solidcraft` and are skipped when the tool is not available.
+- **A (17 items):** the STEP import of item 112 makes `Body` fail SMLib's check, so later features on `Body` are refused.
+  Items 112, 119, 120, 122, 133, 140, 141, 193, 196, 198, 202, 203, 205, 206, 207, 214, 220.
+- **B (5):** a fillet with several edge sets is built one set after the other, and Fusion blends all sets together.
+  Items 22, 26, 97, 115, 194.
+- **C (7):** no region of the sketch has the area of the Fusion profile. Items 107, 108, 117, 167, 199, 231, 234.
+- **D (3):** the result differs by less than 0.4 % in volume, and the tolerance 1e-4 refuses it. Items 226, 229, 235.
+- **E (30):** a face or edge pick does not resolve (type, area or length differs).
+  Items 23, 74, 75, 102-105, 113, 114, 123-126, 130, 131, 134-136, 138, 168, 185, 187-190, 192, 200, 221, 223, 228.
+- **F (15):** SolidCraft refuses the step for a reason that group A does not explain.
+  Items 24, 25, 176, 85, 172, 173, 127, 129, 142, 191, 216, 222, 224, 137, 139.
+- **G (6):** the converter or the export has no mapping. Items 0, 1, 73, 209, 210, 211.
 
-## Review Focus
+### Group A: the poisoned `Body` (evidence)
 
-1. **The export fails or the user stops it after a rollback.** The user expects the timeline marker back at its first
-   position and the design not saved. Test: `test_rollback_guard_restores_marker_on_exception` (Task 4).
-2. **Two bodies with the same name** (Fusion allows `Body1` in two components). The user expects both to convert, each
-   with its own SolidCraft body. Test: `test_body_map_unique_names_for_same_fusion_name` (Task 7).
-3. **Parameter expressions that use other parameters and units** (`-detail_depth`, `body_wall_thickness * 2`,
-   `10 mm + 0.5 in`, a unitless count). The user expects the same value in SolidCraft and a live link.
-   Test: `test_expression_conversion_table` (Task 6).
-4. **The SolidCraft server stops or hangs during a conversion.** The user expects an error that names the timeline
-   item, a nonzero exit code and no file at the output path. Test: `test_server_exit_mid_conversion` (Task 7).
-5. **A pick point snaps to the wrong face or edge** (a point near a boundary). The user expects a
-   `fusion/selection.unresolved` loss and the fallback, not a wrong feature. Test: `test_face_pick_type_mismatch`
-   (Task 7).
+I ran the conversion with a read-only probe (`fallback-poison-probe.py` in the notes folder). After each item it runs
+`body.repair` on `Body` inside a checkpoint and goes back. The result:
 
-## Task overview and status
+- Items 100 to 111: "nothing to repair: SMLib takes the part, its check passes".
+- Item 112 (Extrude36, a fallback): "SMLib's check fails the part: SmFace::Test #34 Face has partially Coincident Edges".
+- Items 113 to 120: the same failure. `body.repair` lowers the failed tests from 5 to 1 and cannot clear test #34.
 
-| Task | Model | Depends on | Status |
-|---|---|---|---|
-| 0 Repository and scaffold | sonnet | design approval | Completed |
-| 1 Fusion spike (gate) | sonnet | 0, user OK given | Completed |
-| 2 Bundle schema, writer and reader | sonnet | 1 | Completed |
-| 3 Add-in: health, timeline, sketches, parameters, components, UI | sonnet | 2 | Completed |
-| 4 Add-in: rollback, picks, results, derived | sonnet | 2, 3 | Completed |
-| 5 Converter: MCP client and SolidCraft session | sonnet | 0 | Completed |
-| 6 Converter: units, parameters, sketches | sonnet | 2, 5 | Completed |
-| 7 Converter: loop, picks, check, fallback, report, CLI, extrude | opus | 6 | Completed |
-| 8 Test fixtures from scripts | sonnet | 3, 4 | Completed |
-| 9 Converter: body operations | sonnet | 7, 8 | Completed |
-| 10 Converter: face operations | sonnet | 7, 8 | Completed |
-| 11 Converter: Emboss, Derive, components, plane | sonnet | 7, 8 | Completed |
-| 12 Acceptance on the police station "Body" | sonnet | 9, 10, 11, linked-feature fix | Completed |
+So the import of Fusion's `Body` after item 112 is the first bad body. Every later feature on `Body` is refused with
+"SMLib's check fails it as it was before this feature". The direct victims are 119, 120, 122, 133, 140, 141, 193, 196, 198,
+202, 203, 205, 206, 207. Items 214 and 220 fail the same way on copies of `Body` (`Body (2)`, `Body (2) (2) (1)`).
+Item 112 falls back because SolidCraft refuses the join: "no radial sector of the edge takes the new edge use".
+Extrude36 is a two-sided join (6.929 mm and 6.10 mm) of two profiles of Sketch25 on `Body`.
+If item 112 converts, `Body` stays valid. Then up to 16 items can convert, and the items between 113 and 235 that fail
+on picks (group E) may change too. This is an upper bound: each item still needs its own native build and check.
 
-**Parallel groups and gates:**
+### Group B: fillets (evidence)
 
-- After Task 0: Task 1 and Task 5 run in parallel. Task 5 needs no Fusion data.
-- Task 1 is a gate. If the rollback and capture of all 96 picked items takes more than 30 minutes, or entity tokens
-  change when the marker moves, stop and re-plan with the user. The bundle layout depends on these numbers.
-- After Task 2: Task 3 and Task 6 run in parallel (Task 6 also needs Task 5). They touch separate folders.
-  Task 4 runs after Task 3, because it fills in Task 3's `lib/hooks.py` and uses its fake Fusion objects.
-- Task 7 blocks Tasks 9 to 11, because they plug mappers into its loop and use its pick and check functions.
-- After Task 7 and Task 8: Tasks 9, 10 and 11 run in parallel. Each owns its own mapper file and test file.
-- Task 12 needs no repair: Extrude42 is a linked feature, and the add-in reads it through Extrude16 in Window.
-- Each task ends with a review by a fresh reviewer subagent, given the spec, this plan and the task's diff.
+Fillet1 (22), Fillet5 (26), Fillet8 (97), Fillet9 (115) and Fillet12 (194) each have 2 to 4 constant-radius edge sets.
+`map_fillet` builds one `solid.fillet` per set. The refusals are `trim_leaks` (22, 115) and "the fillet is larger than the
+faces beside its edges allow" (26, 97, 194). Both can come from the earlier sets that already changed the faces.
+`solid.fillet` in 0.61.0 has an `edge_radii` parameter (a list of radii) that the command text does not explain.
+It may blend all sets in one operation. This is not confirmed. The error text also names `tangent_chain: false`.
 
-## File structure
+### Group C: sketch regions (evidence and hypothesis)
 
-```text
-LICENSE                                   MIT
-README.md                                 install, export, convert
-pyproject.toml                            package fusion2solidcraft, console script, pytest markers
-docs/specs/2026-12-09-fusion-bundle-design.md
-docs/spike.md                             Task 1 results
-addin/FusionBundleExport/
-  FusionBundleExport.py, FusionBundleExport.manifest   entry point (run, stop)
-  lib/ui.py                               command, file dialog, progress, stop
-  lib/health.py                           broken items and the message to the user
-  lib/zipwriter.py                        BundleWriter
-  lib/export_timeline.py, export_sketches.py, export_params.py, export_components.py
-  lib/rollback.py                         RollbackGuard
-  lib/export_features.py, export_picks.py, export_results.py, export_derived.py
-converter/fusion2solidcraft/
-  bundle.py                               load_bundle, Bundle, BundleRefused
-  schema/*.schema.json                    one JSON schema per bundle member (package data)
-  mcp_client.py, session.py               MCP stdio client, SolidCraftSession
-  units.py, params.py, sketches.py
-  convert.py, context.py, picks.py, check.py, fallback.py, report.py, cli.py
-  mappers/extrude.py, body_ops.py, face_ops.py, emboss.py, derive.py, plane.py, components.py
-tests/addin/, tests/converter/            pytest
-tests/fakes/                              fake Fusion objects, fake MCP server
-tests/fixtures/scripts/                   Fusion scripts that build the test designs
-tests/fixtures/bundles/                   exported test bundles
-tests/golden/broken_message.txt           the text both tools show for a broken item
-spike/                                    Task 1 scripts
-```
+Items 107 and 108 (Emboss5, Emboss6) use Sketch23. It has `OffsetCurves` and `Offset` dimensions of 0.3 mm.
+The likely cause is the one the parent session gave: Fusion moves the end of an offset curve by 0.077 mm to meet a touching
+curve, and SolidCraft does not. This is not confirmed. Items 117, 167, 199, 231 and 234 have the same loss text.
+I did not check whether their sketches use offsets. Task 4 starts with that check.
 
----
+### Group D: tiny bodies (evidence)
 
-### Task 0: Repository and scaffold
+| Item | Difference to Fusion |
+| --- | --- |
+| 226 Extrude57 | volume 1.25522 mm3 against 1.2554 mm3 (1.4e-4 relative, limit 1e-4) |
+| 229 Combine9 | faces 9 against 10, volume 0.339881 against 0.341144 mm3 (3.7e-3) |
+| 235 Combine10 | faces 7 against 11, volume 0.34028 against 0.341364 mm3 (3.2e-3), area 3.96011 against 3.96871 mm2 |
 
-**Files:**
-- Create: `LICENSE`, `README.md`, `pyproject.toml`, `.gitignore`, `docs/specs/2026-12-09-fusion-bundle-design.md`,
-  `docs/research/2026-12-09-fusion-to-solidcraft-options.md`, `tasks/todo.md`, `tasks/lessons.md`,
-  `converter/fusion2solidcraft/__init__.py`, `tests/conftest.py`, `tests/test_smoke.py`
+The absolute differences are 0.0002 to 0.0013 mm3. The shape check (`shape_check.py`) runs `inspect.compare` only when the
+counts alone differ. If it also ran for these small relative differences, the proof is the same one the final compare uses:
+maximum surface deviation 0.01 mm. I have not run `inspect.compare` on these three, so the result is unknown.
 
-**Interfaces:**
-- Produces: pytest markers `fusion` and `solidcraft`. Fixtures `solidcraft_cli` (path or skip) and `fusion_available`
-  (skip unless the env var `F2S_FUSION=1`). Console script `fusion2solidcraft = fusion2solidcraft.cli:main`.
+### Group E: picks (evidence, no single cause)
 
-- [ ] **Step 1:** `git init` in `C:\source\personal\fusion2solidcraft`, commit the license and an empty README on
-  `main`, then create branch `feature/v1`.
-- [ ] **Step 2:** Write `tests/test_smoke.py::test_package_imports` (`import fusion2solidcraft`, version string is
-  `"0.1.0"`).
-- [ ] **Step 3:** Run `python -m pytest tests/test_smoke.py -v`. Expected: FAIL (no package).
-- [ ] **Step 4:** Add `pyproject.toml` (setuptools, `package-dir = {"" = "converter"}`, `requires-python = ">=3.9"`),
-  `__init__.py` with `__version__ = "0.1.0"`, `conftest.py` with the markers and fixtures above. Copy the spec in.
-- [ ] **Step 5:** Run `python -m pip install -e . pytest` then `python -m pytest -v`. Expected: 1 passed.
-- [ ] **Step 6:** Commit `chore: scaffold repository`.
+The 30 items split into smaller causes. None is proven.
 
-**Model:** sonnet
+- Type: 102, 103 and 105 pick a Fusion `NurbsSurface`; SolidCraft's face at that point is a torus. 104, 123, 124 and 125 differ in area.
+- Tiny faces: 74, 75, 134, 135, 136, 138 pick faces of 0.0087 to 0.5 mm2; SolidCraft's face at the point is larger. This looks
+  like a topology difference upstream, not a resolver bug.
+- Window: 168, 185, 187 to 190 and 192. The Window body already differs in face and edge counts (26 against 28 edges) after the
+  converted items 174 to 186. The offset items 172 and 173 of the Window fall back (group F).
+- Others: 23, 113, 114, 126, 130, 131, 200, 221, 223, 228.
 
-**Prompt:**
+### Group F: SolidCraft refusals (SolidCraft limits or bugs)
 
-```text
-Create the repository for fusion2solidcraft. The source folder is
-C:\Users\chris\AppData\Roaming\Claude\scratch-workspaces\d8b9d389-5e20-45f6-992b-e14f29d4ab56\
-e11fa0c9-1c57-409a-90a9-7d6b00142e28\scratch-2026-12-08-70b165
-(one path, written on two lines; call it SRC). Read in full: SRC\docs\specs\2026-12-09-fusion-bundle-design.md, and
-Task 0 plus "Global Constraints" in SRC\tasks\todo.md.
-Do Task 0 exactly. Copy SRC\tasks\todo.md and SRC\tasks\lessons.md to tasks\ and
-SRC\docs\reports\2026-12-09-fusion-to-solidcraft-options.md to docs\research\ in the repository.
-The repository is C:\source\personal\fusion2solidcraft (it does not exist yet). MIT license with
-the copyright holder the user's git user.name. Work on branch feature/v1. Do not add a remote and do not push.
-Report: the commit ids and the pytest output.
-```
+| Items | SolidCraft message | Upstream draft |
+| --- | --- | --- |
+| 24, 25, 176 | offset or shell: "the body built is not a manifold solid" | U4 |
+| 85, 172, 173 | offset faces: "an edge tolerance over 1 mm in SMLib" | U4 |
+| 127, 129, 142 | offset faces: moves too far; blend section no circle; "no certified bound" | U4 |
+| 191 | boolean: "no face use of the other operand at a common edge" | U1 |
+| 216 | boolean: "Edge endpoints within face domain" | U1 |
+| 222, 224 | union: "edge where more than two faces meet ... not in order" | U5 |
+| 137, 139 | Delete Face: "select all the round faces" | converter task 5 |
 
----
+Items 137 and 139 are a converter task, not a SolidCraft limit. The others stay as fallbacks unless a workaround turns up.
 
-### Task 1: Fusion spike (gate)
+### Group G: converter or export limits
 
-**Files:**
-- Create: `spike/rollback_cost.py`, `spike/token_stability.py`, `spike/result_step_cost.py`, `docs/spike.md`
+- 0 (Derive): the STEP holds 5 bodies and one name was given. The fallback imports nothing. 1 (Move1) moves the hidden `Chassis`.
+  Both leave no warning marks. I leave them.
+- 73 (OffsetFaces1): the picks lie on more than one body. One `solid.offset_face` per body may work.
+- 209, 210: the pick is a `sketch_curve` (a curve of the sketch), not a profile. The mapper reads only `profile` picks.
+- 211 (Plane1): the add-in recorded no properties (`{}`). The converter cannot read the plane. This needs a change in the add-in
+  and a new export from Fusion. I do not open Fusion, so this stays.
 
-**Interfaces:**
-- Produces: `docs/spike.md` with these numbers, which Task 2 and Task 4 use: rollback time per feature type (median,
-  maximum, total for the 96 items), capture time per state, whether `BRepBody.entityToken`, `BRepFace.entityToken` and
-  `BRepEdge.entityToken` stay the same for one entity at two marker positions, STEP export time and size for the
-  bodies after one feature, whether the 15 unread extrude profiles read after a rollback, whether the "Body" design
-  has bodies in sub-components, and Fusion's peak private memory.
+### Also in the numbers
 
-- [ ] **Step 1:** Write the three scripts as Fusion scripts run through the Fusion MCP server. Each one records the
-  marker position at the start and puts it back in a `finally` block. None saves.
-- [ ] **Step 2:** Open the police station "Body" design. Run `rollback_cost.py` over each item of type Split Body,
-  Remove, Combine, Fillet, Shell, Delete Face, Move, Offset Faces and over the 15 extrudes.
-- [ ] **Step 3:** Run `token_stability.py` on 10 bodies, 10 faces and 10 edges at the end and at 3 earlier positions.
-- [ ] **Step 4:** Run `result_step_cost.py` on 10 body-changing features of different types.
-- [ ] **Step 5:** Check `design.isModified` and the marker position. Close the design without saving.
-- [ ] **Step 6:** Write `docs/spike.md` with a table per measurement and a verdict on the gate in "Parallel groups and
-  gates". Commit `docs: add Fusion spike results`.
+- The report of rerun17 holds 156 losses: 71 `sketch.constraint-dropped`, 43 `feature.not-supported`, 38 `selection.unresolved` and
+  3 `feature.geometry-differs` (items 226, 229, 235). The task brief said 157 and 5. `docs/acceptance-v1.md` says 3 and is right.
+- The 71 `sketch.constraint-dropped` losses do not make a fallback. They are out of scope. 25 of them are "45 degrees of
+  freedom left" on Sketch2.
 
-**Model:** sonnet
+## Phase 2 plan
 
-**Prompt:**
+Rule for each task: tests first, a review by a fresh reviewer subagent, then the full suite (baseline 781 passed, 3 skipped).
+All work goes on branch `feature/fewer-fallbacks` with one worktree per task (`C:\source\personal\fusion2solidcraft-wt\<task>`,
+branch `ffb/<task>`). Do not merge into main. Do not push. Every task prompt starts with the same preface (see "Common preface").
+
+Estimated effect: 11 items with good confidence (tasks 2, 3, 5, 7), up to 17 from task 1, up to 7 from task 4.
+Taken together: 105 converted today, about 120 to 145 after. The wide range exists because task 1 and task 4 are unproven.
+
+| # | Task | Items | Effort | Model | Depends on | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Convert Extrude36 (item 112) so `Body` stays valid | 112 + up to 16 | medium | opus | none | Not Started |
+| 2 | Blend fillet edge sets together | up to 5 | small | sonnet | none | Not Started |
+| 3 | Shape proof for tiny volume differences | up to 3 | small | sonnet | none | Not Started |
+| 4 | Offset curve ends in sketch regions | up to 7 | high | opus | none | Not Started |
+| 5 | Delete Face: add the whole round chain | up to 2 | small | sonnet | 2 (same file) | Not Started |
+| 6 | Offset Faces on several bodies | up to 1 | small | sonnet | 2, 5 (same file) | Not Started |
+| 7 | Extrude with a `sketch_curve` pick | up to 2 | small | sonnet | 1 (same file) | Not Started |
+| 8 | Pick resolver study (group E) | unknown | medium | haiku, then sonnet | 1 | Not Started |
+| 9 | Integration run, item-by-item compare, docs | all | small | sonnet | 1 to 8 | Not Started |
+
+### Parallel groups and gates
+
+- Start together: tasks 1, 2, 3 and 4. They touch different files: `mappers/extrude.py` and `fallback.py` (1),
+  `mappers/face_ops.py` fillet (2), `shape_check.py` (3), `sketch_*.py` and `picks.py` profile code (4).
+- Gate: tasks 5 and 6 edit `mappers/face_ops.py` like task 2. Run them after task 2, in one worktree chain, to avoid a conflict.
+- Gate: task 7 edits `mappers/extrude.py` like task 1. Run it after task 1.
+- Gate: task 8 needs the new `Body` of task 1, because a valid `Body` changes which picks still fail. Its first part is read-only.
+- Gate: task 9 runs last. A conversion takes about 6.5 minutes (387 s in rerun17).
+- No task changes the component tree, the import names or the fallback logic, except task 1 where it must not.
+
+### Common preface (put at the start of every task prompt)
 
 ```text
-Run the Fusion spike, Task 1 of C:\source\personal\fusion2solidcraft\tasks\todo.md.
-Read in full first: that task, "Global Constraints", the spec
-C:\source\personal\fusion2solidcraft\docs\specs\2026-12-09-fusion-bundle-design.md (sections "Constraints",
-"Selections", "Check", "Fallback"), and docs\research\2026-12-09-fusion-to-solidcraft-options.md (M4, M5).
-Use the Fusion MCP tools (fusion_mcp_execute). The user allowed you to move the timeline marker. You must NEVER save a
-design. Put the marker back in a finally block and close the design without saving. Write files only in your
-worktree. Report: the gate verdict first, then the numbers.
+Repository: C:\source\personal\fusion2solidcraft (branch main at 755b03b). Work in your own git worktree on a branch cut from
+feature/fewer-fallbacks. Read C:\Users\chris\.claude\CLAUDE.md, README.md, docs/acceptance-v1.md and tasks/todo.md in full first.
+Write the tests first and watch them fail. Use only the Python standard library at run time. Keep comments few. Keep doc
+lines under 140 characters. Do not merge, do not push, do not open Fusion, do not send anything out.
+Before you rely on a SolidCraft command, run find_commands with detail: true and read its parameters. SolidCraft is 0.61.0.
+After the change: run `python -m pytest` (baseline 781 passed, 3 skipped), then have a fresh reviewer subagent review your diff.
+A change may not make any item worse. Report the items that now convert, with the report lines as proof.
+Tool for a live probe: the script fallback-poison-probe.py in the notes folder shows how to wrap convert._convert_item.
 ```
 
----
+### Task 1: Convert Extrude36 (item 112) [opus, no dependency]
 
-### Task 2: Bundle schema, writer and reader
+Why: group A. One refusal makes 16 later items fall back.
 
-**Files:**
-- Create: `converter/fusion2solidcraft/schema/manifest.schema.json`,
-  `timeline`, `feature`, `sketch`, `parameters`, `components`, `result` schemas,
-  `addin/FusionBundleExport/lib/zipwriter.py`, `addin/FusionBundleExport/lib/health.py`,
-  `converter/fusion2solidcraft/bundle.py`, `tests/golden/broken_message.txt`,
-  `tests/addin/test_zipwriter.py`, `tests/addin/test_health.py`, `tests/converter/test_bundle.py`
-
-**Interfaces:**
-- Consumes: `docs/spike.md` (Task 1).
-- Produces (add-in): `BundleWriter(path: str)` with `add_json(member: str, obj) -> None`,
-  `add_bytes(member: str, data: bytes) -> None`, `finish(complete: bool, manifest_fields: dict) -> str` (returns the
-  final path). `BrokenItem(index: int, name: str, health: str, message: str)`.
-  `broken_items(items: list[dict]) -> list[BrokenItem]`, `broken_message(items: list[BrokenItem]) -> str`.
-- Produces (converter): `load_bundle(path: str) -> Bundle`. `BundleRefused(Exception)` with `code: str`,
-  `message: str`, `items: list[BrokenItem]`. `Bundle` with `manifest: dict`, `design_id: str`,
-  `timeline: list[TimelineItem]`, `feature(index: int) -> dict`, `sketch(index: int) -> dict`,
-  `parameters() -> list[dict]`, `components() -> dict`, `result(index: int) -> dict | None`,
-  `result_step(index: int) -> bytes | None`, `export_step() -> bytes`, `derived_step(design_id: str) -> bytes`.
-  `TimelineItem(index, name, type, health, health_message, suppressed, group)`. The converter has its own
-  `BrokenItem` and `broken_message` in `bundle.py`, with the same fields and the same text.
-
-- [ ] **Step 1:** Write the schemas from the spec layout and the spike results. Write `tests/golden/broken_message.txt`:
-
-  ```text
-  The design has timeline items with errors or warnings. Repair them in Fusion, then export the design again.
-    187  Extrude42  error  Profile sketch is missing
-  ```
-
-  The tests build the item `BrokenItem(187, "Extrude42", "error", "Profile sketch is missing")`.
-
-- [ ] **Step 2:** Write the failing tests:
-  - `test_finish_writes_temp_then_renames`: no file at the final path before `finish`, the file is there after.
-  - `test_manifest_has_sha256_per_member`: each member's SHA-256 in the manifest matches its bytes.
-  - `test_incomplete_flag`: `finish(complete=False, ...)` gives `manifest["complete"] is False`.
-  - `test_broken_items_lists_error_and_warning`: items with health `error` and `warning` come back, `ok` does not.
-  - `test_broken_message_matches_golden` (add-in and converter, one test each).
-  - `test_load_refuses_incomplete`: `BundleRefused.code == "fusion/bundle.incomplete"`.
-  - `test_load_refuses_unhealthy`: code `fusion/bundle.unhealthy`, `items[0].index == 187`, message equals golden.
-  - `test_load_refuses_limits`: a 33 MiB member, 4,097 members, 257 MiB expanded, each refused.
-  - `test_load_refuses_bad_sha` and `test_load_refuses_wrong_format` (`fusion-bundle/2`).
-  - `test_load_accepts_both_extensions`.
-- [ ] **Step 3:** Run `python -m pytest tests/addin/test_zipwriter.py tests/addin/test_health.py
-  tests/converter/test_bundle.py -v`. Expected: FAIL.
-- [ ] **Step 4:** Implement the add-in side and the converter side. The reader uses `zipfile` in memory and checks
-  each member against its schema with a small validator for the schema subset that the schema files use (type, required,
-  properties, items, enum).
-- [ ] **Step 5:** Run the same command. Expected: all pass.
-- [ ] **Step 6:** Commit `feat: bundle schema, writer and reader`.
-
-**Model:** sonnet
-
-**Prompt:**
+Prompt:
 
 ```text
-Implement Task 2 of tasks\todo.md in your worktree of C:\source\personal\fusion2solidcraft.
-Read in full first: Task 2, "Global Constraints", "Review Focus", the spec in docs\specs\ (section "Bundle format"
-and "Losses"), and docs\spike.md. Use TDD as the steps say. Standard library only at run time.
-Report: the files changed, the pytest output and any schema choice the spike forced.
+Goal: make timeline item 112 (Extrude36) of the police bundle convert natively, so that Body stays valid for SMLib.
+Facts: Extrude36 is a Join, two sides (6.929 mm and -6.10 mm), two profiles of Sketch25 (47 curves, plane YZ), on Body.
+Today SolidCraft refuses the join with "SMLib boolean: solidcore: no radial sector of the edge takes the new edge use".
+The STEP fallback import of Fusion's Body after this item fails SMLib's check (SmFace::Test #34 Face has partially Coincident
+Edges); body.repair cannot clear it. Before item 112, Body passes the check.
+Steps:
+1. Build a small harness that converts the bundle up to item 111, then tries item 112 variants. Use a checkpoint per try.
+   Variants: two one-sided extrudes (6.929 and 6.10) in sequence; one profile at a time; each profile as operation new, then
+   a combine; a join with the sides swapped; a join of the profiles in separate steps.
+2. For each variant that SolidCraft accepts, run the existing check (volume 1e-4, area 1e-3, bounding box, counts, then the shape
+   proof). Keep only a variant that passes, and confirm Body still passes body.repair's "nothing to repair" probe afterwards.
+3. Put the winning variant into mappers/extrude.py as a rule that applies only when the plain join is refused with this
+   error or when the extrude is a two-sided join of several profiles (state which in the code and test). Do not change any
+   item that converts today.
+4. If no variant works, stop and report each variant with SolidCraft's error text. That text goes into upstream draft U1.
+Tests: a unit test with the fake MCP server for the rule and for the "plain join still used" case; a live test marked
+solidcraft for item 112 if a small repro exists.
+Done: item 112 converts, the probe shows Body valid after item 112, and the items 119 to 207 listed in tasks/todo.md group A
+get their own try (report which convert).
 ```
 
----
+### Task 2: Blend fillet edge sets together [sonnet, no dependency]
 
-### Task 3: Add-in: health, timeline, sketches, parameters, components, UI
+Why: group B.
 
-**Files:**
-- Create: `addin/FusionBundleExport/FusionBundleExport.py`, `FusionBundleExport.manifest`, `lib/ui.py`,
-  `lib/export.py`, `lib/hooks.py`,
-  `lib/export_timeline.py`, `lib/export_sketches.py`, `lib/export_params.py`, `lib/export_components.py`,
-  `tests/fakes/fusion.py`, `tests/addin/test_export_*.py`
-
-**Interfaces:**
-- Consumes: `BundleWriter`, `broken_items`, `broken_message` (Task 2).
-- Produces: `export_design(design, writer: BundleWriter, progress: Callable[[int, int, str], bool]) -> bool` in
-  `lib/export.py`. `progress(done, total, label)` returns `False` when the user stopped. The function returns `True`
-  when complete. It calls the hooks `export_features(design, writer, progress)` and
-  `export_results(design, writer, progress)` that Task 4 fills in (Task 3 ships them as no-ops in `lib/hooks.py`).
-
-- [ ] **Step 1:** Write the failing tests with fake Fusion objects:
-  - `test_health_gate_writes_nothing`: one item with health `error`, no file written, the message shown equals the
-    golden text, the fake design has no change.
-  - `test_timeline_json`: index, name, type, health, health message, suppressed, group for 3 items.
-  - `test_sketch_curves_and_flags`: line, arc, circle, ellipse arc, spline, text, construction and reference flags,
-    projected curve with its solved geometry.
-  - `test_sketch_constraints_and_dimension_expressions`: a symmetry constraint names its 3 entities, a dimension
-    records `expression == "body_wall_thickness * 2"`.
-  - `test_parameters_owner_and_role`: a model parameter records owner feature index and role `AlongDistance`.
-  - `test_components_transforms`: 2 occurrences with their 4x4 transforms.
-  - `test_stop_marks_incomplete`: `progress` returns `False` at item 3, `manifest["complete"] is False`.
-- [ ] **Step 2:** Run `python -m pytest tests/addin -v`. Expected: FAIL.
-- [ ] **Step 3:** Implement. The UI command is **Export Fusion bundle**, with a file dialog that defaults to the
-  design name plus `.fusion-bundle` in the last folder used, and a progress dialog with a cancel button.
-- [ ] **Step 4:** Run `python -m pytest tests/addin -v`. Expected: all pass.
-- [ ] **Step 5:** In Fusion, run the add-in on a small design that a script made. Confirm the bundle loads with
-  `load_bundle` and the design shows `isModified == False`.
-- [ ] **Step 6:** Commit `feat(addin): export timeline, sketches, parameters and components`.
-
-**Model:** sonnet
-
-**Prompt:**
+Prompt:
 
 ```text
-Implement Task 3 of tasks\todo.md in your worktree of C:\source\personal\fusion2solidcraft.
-Read in full first: Task 3, "Global Constraints", "Review Focus", the spec in docs\specs\ (sections "Bundle format",
-"Sketches", "Parameters", "Components", "Add-in behavior") and docs\spike.md. Use TDD with the fake Fusion objects.
-For the live check in Fusion, use a new design that a script makes, never a user design, and never save.
-Report: files changed, pytest output, and the live check result.
+Goal: convert fillets that have several constant-radius edge sets (items 22, 26, 97, 115, 194 of the police bundle).
+Today map_fillet in mappers/face_ops.py emits one solid.fillet per edge set, so later sets meet faces that earlier sets changed.
+Steps:
+1. With find_commands (detail: true) read solid.fillet. It has edge_radii (a list of LengthExpr) that the text does not explain.
+   Probe it in a headless session on a small box with two edge sets of two radii: does one call blend all edges at once?
+   Check the volume against a hand calculation.
+2. If edge_radii works, emit one solid.fillet with all edges of all sets and edge_radii in the order of the edges. Keep the
+   parameter link: a radius that is a model parameter stays an expression (see ctx.length). Keep the one-set path unchanged.
+3. If it does not work, try tangent_chain false with the explicit edges, and a retry on a trim_leaks refusal. Report what you tried.
+4. Convert the police bundle up to each of the five items (use a checkpointed harness) and report which convert and pass the check.
+Tests first: fake-server tests for the new step shape (one call, edge_radii order, expressions kept) and for the one-set path.
+Done: the items that convert, with the check result of each. Items that still fail: SolidCraft's message, for upstream draft U3/U6.
 ```
 
----
+### Task 3: Shape proof for tiny volume differences [sonnet, no dependency]
 
-### Task 4: Add-in: rollback, picks, results, derived
+Why: group D.
 
-**Files:**
-- Create: `lib/rollback.py`, `lib/export_features.py`, `lib/export_picks.py`, `lib/export_results.py`,
-  `lib/export_derived.py`; modify `lib/hooks.py`; tests `tests/addin/test_rollback.py`, `test_features.py`,
-  `test_picks.py`, `test_results.py`
-
-**Interfaces:**
-- Consumes: `BundleWriter` (Task 2), the hook names in `lib/hooks.py` (Task 3), `docs/spike.md`.
-- Produces: `RollbackGuard(timeline)` context manager: `.roll_before(index: int)`. On exit it puts the marker at the
-  start position, also after an exception. Pick records: face `{"kind": "face", "token", "body_token", "point_cm":
-  [x,y,z], "surface": str, "area_cm2": float}`, edge `{"kind": "edge", "token", "body_token", "point_cm", "curve": str,
-  "length_cm": float}`, body `{"kind": "body", "token", "name"}`. Result record per body: `{"token", "name",
-  "faces": int, "edges": int, "volume_cm3", "area_cm2", "bbox_cm": [[x,y,z],[x,y,z]]}`.
-
-- [ ] **Step 1:** Write the failing tests:
-  - `test_rollback_guard_restores_marker_on_exception` (Review Focus 1).
-  - `test_rollback_guard_restores_marker_on_stop`.
-  - `test_feature_json_extrude`: operation, extent type, distances as expressions, two-sided flag, profile picks.
-  - `test_feature_json_per_type`: one test per type in the inventory, with the API property names.
-  - `test_face_pick_point_on_face` and `test_edge_pick_mid_point`: world point, type, area or length.
-  - `test_result_written_only_for_body_features`: a sketch gets no `results/<index>.json`, an extrude does.
-  - `test_result_step_has_changed_bodies_only`.
-  - `test_derive_writes_final_step`: `derived/<design-id>/final.step` and the transform in the feature file.
-- [ ] **Step 2:** Run `python -m pytest tests/addin -v`. Expected: the new tests FAIL.
-- [ ] **Step 3:** Implement. Use the rollback method and the capture order from `docs/spike.md`.
-- [ ] **Step 4:** Run `python -m pytest tests/addin -v`. Expected: all pass.
-- [ ] **Step 5:** In Fusion, export the police station "Body" design. Confirm the marker is back, `isModified` is
-  `False`, and the time and size agree with the spike. Close without saving.
-- [ ] **Step 6:** Commit `feat(addin): picks, results and derived bodies`.
-
-**Model:** sonnet
-
-**Prompt:**
+Prompt:
 
 ```text
-Implement Task 4 of tasks\todo.md in your worktree of C:\source\personal\fusion2solidcraft.
-Read in full first: Task 4, "Global Constraints", "Review Focus", the spec in docs\specs\ (sections "Selections",
-"Check", "Fallback", "Derive and copied bodies") and docs\spike.md. Use TDD with the fake Fusion objects.
-The user allowed you to move the timeline marker in the police station "Body" design. You must NEVER save it.
-Report: files changed, pytest output, export time and bundle size, and isModified after the export.
+Goal: let a feature pass when the volume or area differs by a small relative amount but the shape proof (inspect.compare,
+maximum surface deviation 0.01 mm both ways, as in the final compare) holds. Items 226, 229 and 235 of the police bundle.
+Today check_shape in shape_check.py runs only when the face or edge counts alone differ.
+Steps:
+1. Read check.py, shape_check.py, shape.py and parity.py. Reproduce the three items: convert up to each item and run
+   inspect.compare between the SolidCraft body and Fusion's body from results/<index>.step.
+2. If the deviation is 0.01 mm or less, extend the check: when volume or area is outside the relative limit, still run the
+   shape proof. Bound it: the bounding box must still match (0.01 mm) and the body count must match. Write the volume
+   difference into the report notes, as the count differences are.
+3. If the deviation is larger, report the numbers. Do not loosen anything. The item stays a fallback.
+Tests first: a case that passes (small volume difference, deviation within the limit), a case that fails (deviation too large),
+and a case with a different bounding box. Done: which of 226, 229, 235 convert; the numbers; no other item changes status.
 ```
 
----
+### Task 4: Offset curve ends in sketch regions [opus, no dependency]
 
-### Task 5: Converter: MCP client and SolidCraft session
+Why: group C. This task has the most uncertainty.
 
-**Files:**
-- Create: `converter/fusion2solidcraft/mcp_client.py`, `session.py`, `tests/fakes/mcp_server.py`,
-  `tests/converter/test_mcp_client.py`, `tests/converter/test_session.py`
-
-**Interfaces:**
-- Produces: `McpClient(argv: list[str])` with `start() -> None`, `call(tool: str, args: dict, timeout_s: float = 120)
-  -> dict`, `close() -> None`. `McpError(Exception)`, `McpTimeout(McpError)`, `McpServerExited(McpError)`.
-  `open_session(connect: bool = False, cli: str = "solidcraft-cli") -> SolidCraftSession`.
-  `SolidCraftSession` with `batch(steps: list[dict]) -> list[dict]` (raises `StepFailed(step: int, message: str)`),
-  `checkpoint(name: str) -> None`, `restore(name: str) -> None`, `measure() -> dict`, `topology(body: str) -> dict`,
-  `import_step(data: bytes, names: list[str]) -> list[str]`, `remove_bodies(names: list[str]) -> None`,
-  `body_names() -> list[str]`, `save(path: str) -> None`, `close() -> None`.
-
-- [ ] **Step 1:** Write the failing tests against the fake server:
-  - `test_initialize_handshake` and `test_call_returns_structured_result`.
-  - `test_timeout_raises` (fake server never replies, `timeout_s=0.5`).
-  - `test_server_exit_raises` (fake server exits after the first call).
-  - `test_batch_failure_names_step` (`StepFailed.step == 2`).
-- [ ] **Step 2:** Run `python -m pytest tests/converter/test_mcp_client.py tests/converter/test_session.py -v`.
-  Expected: FAIL.
-- [ ] **Step 3:** Implement. Newline-delimited JSON-RPC 2.0 over the child's stdin and stdout, a reader thread and a
-  queue per request id. Find the command names for checkpoint, restore, import, remove and save with
-  `find_commands`, and write them as constants in `session.py`.
-- [ ] **Step 4:** Add `test_live_box_roundtrip` (marker `solidcraft`): a box, `measure`, `checkpoint`, a cut,
-  `restore`, the volume is the box volume again, `save` to a temp `.sc`.
-- [ ] **Step 5:** Run `python -m pytest tests/converter -v`. Expected: all pass, the live test runs here.
-- [ ] **Step 6:** Commit `feat(converter): MCP client and SolidCraft session`.
-
-**Model:** sonnet
-
-**Prompt:**
+Prompt:
 
 ```text
-Implement Task 5 of tasks\todo.md in your worktree of C:\source\personal\fusion2solidcraft.
-Read in full first: Task 5, "Global Constraints", "Review Focus" item 4, and the spec in docs\specs\ (sections
-"Constraints" and "Decisions"). Run `solidcraft-cli skill solidcraft-modeling` and read SKILL.md and reference.md in
-full before you use any SolidCraft command. solidcraft-cli is in C:\Program Files\SolidCraft. Standard library only.
-Report: files changed, pytest output, and the SolidCraft command ids you chose.
+Goal: make the regions of Sketch23, Sketch26, Sketch4 (2), Sketch35, Sketch43 and Sketch45 of the police bundle match the
+areas of the Fusion profiles (items 107, 108, 117, 167, 199, 231, 234).
+Facts: items 107 and 108 fail with "no region of sketch Sketch23 has the area 9.63374 mm2". Sketch23 has OffsetCurves and Offset
+dimensions of 0.3 mm. Hypothesis (not confirmed): Fusion moves the end of an offset curve by 0.077 mm to meet a touching curve,
+and SolidCraft does not. See sketch_offsets.py and sketch_run.py.
+Steps:
+1. Read-only first: for each of the six sketches, list the regions with sketch.inspect (area_mm2, centroid) and the Fusion
+   profile areas from the bundle. Say which sketches have offset curves, trims or fixed splines, and by how much each wanted
+   region differs. Write the table to the notes folder.
+2. Find the cause per sketch. Confirm or reject the 0.077 mm hypothesis by measuring the curve ends in the bundle against the
+   SolidCraft curves.
+3. Fix what the converter can fix (for example: end the offset curve at the touching curve as Fusion recorded it, using the
+   recorded curve geometry instead of SolidCraft's own offset). Do not guess: the region area must match within 1e-3.
+4. If the cause is a SolidCraft limit, write the minimal repro for upstream draft U2 and stop for that sketch.
+Tests first: a sketch fixture with an offset curve whose end Fusion moved; the region area must match after the fix.
+Done: the items that convert and pass the check; the table of causes; no sketch that works today changes.
 ```
 
----
+### Task 5: Delete Face with the whole round chain [sonnet, after task 2]
 
-### Task 6: Converter: units, parameters, sketches
+Why: items 137 and 139. SolidCraft says: "to remove a tangent chain of rounds, select all the round faces. Include face 17".
 
-**Files:**
-- Create: `converter/fusion2solidcraft/units.py`, `params.py`, `sketches.py`, `tests/converter/test_units.py`,
-  `test_params.py`, `test_sketches.py`
-
-**Interfaces:**
-- Consumes: `Bundle` (Task 2), `SolidCraftSession` (Task 5).
-- Produces: `cm_to_mm(v: float) -> float`, `point_mm(p_cm: list[float]) -> list[float]`, `rad_to_deg(v: float) ->
-  float`, `expression(expr: str, unit: str) -> str`. `ParamMap` with `sc_name(fusion_name: str) -> str` and
-  `expr_for(owner_index: int, role: str) -> str | None`. `write_parameters(bundle, session) -> ParamMap`.
-  `sketch_steps(index: int, sketch: dict, params: ParamMap) -> tuple[list[dict], list[Loss]]`, where
-  `Loss(code: str, index: int, message: str, suggestion: str | None)` lives in `report.py` (this task creates it).
-
-- [ ] **Step 1:** Write the failing tests:
-  - `test_expression_conversion_table` (Review Focus 3): `-detail_depth`, `body_wall_thickness * 2`,
-    `10 mm + 0.5 in`, `2.5` with unit `cm`, a unitless count `4`, an angle `30 deg`. Each gives the same value in
-    SolidCraft and keeps the parameter names.
-  - `test_user_parameters_first`: user parameters come before model parameters that use them.
-  - `test_sketch_curve_types`: each curve type gives one step with millimeter values.
-  - `test_offset_constraint_maps_to_sketch_offset`.
-  - `test_unmapped_constraint_is_loss`: code `fusion/sketch.constraint-dropped`, the sketch still maps.
-  - `test_projected_curve_fixed_when_source_unresolved`.
-- [ ] **Step 2:** Run `python -m pytest tests/converter/test_units.py tests/converter/test_params.py
-  tests/converter/test_sketches.py -v`. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Add `test_live_sketch_dof` (marker `solidcraft`): a fully constrained test sketch gives `dof == 0`
-  from `sketch.solve`.
-- [ ] **Step 5:** Run `python -m pytest tests/converter -v`. Expected: all pass.
-- [ ] **Step 6:** Commit `feat(converter): units, parameters and sketches`.
-
-**Model:** sonnet
-
-**Prompt:**
+Prompt:
 
 ```text
-Implement Task 6 of tasks\todo.md in your worktree of C:\source\personal\fusion2solidcraft.
-Read in full first: Task 6, "Global Constraints", "Review Focus" item 3, and the spec in docs\specs\ (sections
-"Sketches", "Parameters", "Feature inventory"). Run `solidcraft-cli skill solidcraft-modeling` and read SKILL.md and
-reference.md in full. Use TDD. Report: files changed, pytest output, and every constraint type that became a loss.
+Goal: convert items 137 (DeleteFace11) and 139 (DeleteFace13). map_delete_face in mappers/face_ops.py sends "grow": false and the
+picks only. SolidCraft refuses: face 0 (a cylinder) borders face 17, a cylinder; select all the round faces.
+Steps: read face.delete with find_commands (detail: true) (it may have grow, heal and chain options). Find which neighbour faces
+Fusion removed (compare the Fusion result in results/<index>.json with the body before). Add the neighbour round faces to the
+pick only when SolidCraft names them and the Fusion result agrees; the check must still pass. Do not grow a pick otherwise.
+Tests first: fake-server test for the pick growth; a case that must not grow.
+Done: which of 137 and 139 convert; the check results.
 ```
 
----
+### Task 6: Offset Faces on several bodies [sonnet, after tasks 2 and 5]
 
-### Task 7: Converter: loop, picks, check, fallback, report, CLI, extrude
+Why: item 73 falls back with "the picks lie on more than one body".
 
-**Files:**
-- Create: `converter/fusion2solidcraft/convert.py`, `context.py`, `picks.py`, `check.py`, `fallback.py`, `report.py`
-  (extend), `cli.py`, `mappers/__init__.py`, `mappers/extrude.py`, tests `tests/converter/test_convert.py`,
-  `test_picks.py`, `test_check.py`, `test_fallback.py`, `test_report.py`, `test_cli.py`, `test_extrude.py`
-
-**Interfaces:**
-- Consumes: Tasks 2, 5 and 6.
-- Produces:
-  - `MAPPERS: dict[str, Callable[[FeatureContext], list[dict]]]` in `mappers/__init__.py`, keyed by the Fusion
-    timeline type. Task 7 also creates `mappers/body_ops.py`, `face_ops.py`, `emboss.py`, `derive.py`,
-    `components.py` and `plane.py`, each with an empty `register(mappers: dict) -> None`, and `mappers/__init__.py`
-    calls each `register`. Tasks 9 to 11 then edit only their own mapper files.
-    A mapper returns batch steps or raises `NotMapped(reason: str, suggestion: str | None)`.
-  - `FeatureContext` with `bundle`, `index: int`, `feature: dict`, `bodies: BodyMap`, `params: ParamMap`,
-    `session: SolidCraftSession`.
-  - `BodyMap` with `sc_name(token: str) -> str`, `bind(token: str, fusion_name: str) -> str` (returns a SolidCraft
-    name that is unique), `drop(token: str) -> None`.
-  - `resolve_face(ctx, pick: dict) -> list[float]`, `resolve_edge(ctx, pick: dict) -> list[float]` (points in mm),
-    `resolve_body(ctx, pick: dict) -> str`. Each raises `Unresolved(reason: str)`.
-  - `check_result(measured: dict, expected: dict) -> CheckOutcome(ok: bool, reasons: list[str])`.
-  - `apply_fallback(ctx, checkpoint: str, loss: Loss) -> None`.
-  - `Report` with `item(index, name, status, losses)`, `efficiency() -> float`, `write(path: str)`. Status values:
-    `converted`, `fallback`, `sketch`.
-  - `convert(bundle: Bundle, session: SolidCraftSession, report: Report, progress) -> None`.
-  - `main(argv: list[str]) -> int` for `fusion2solidcraft convert <bundle> <out.sc> [--connect] [--report <file>]`:
-    0 done, 2 bundle refused, 1 other error. `--connect` uses the running SolidCraft app. The `.sc` goes to a temp
-    name, then is renamed. The report defaults to `<out>.report.json`. Progress prints one line per timeline index.
-
-- [ ] **Step 1:** Write the failing tests:
-  - `test_loop_checkpoint_per_item` (fake session records `checkpoint` before each batch).
-  - `test_not_mapped_goes_to_fallback`: an unknown type gives status `fallback` and loss
-    `fusion/feature.not-supported`.
-  - `test_check_failure_goes_to_fallback`: volume off by 1e-3 relative gives `fusion/feature.geometry-differs`.
-  - `test_check_tolerances`: volume 0.9 of the limit passes, 1.1 fails, same for area and bounding box.
-  - `test_fallback_removes_then_imports_and_binds`: the consumed bodies are removed, the STEP bodies are imported
-    with the Fusion names, `BodyMap` points the tokens at them.
-  - `test_body_map_unique_names_for_same_fusion_name` (Review Focus 2).
-  - `test_face_pick_type_mismatch` (Review Focus 5): topology gives a cylinder where the pick says plane, so
-    `Unresolved`, then loss `fusion/selection.unresolved` and fallback.
-  - `test_server_exit_mid_conversion` (Review Focus 4): exit code 1, the message names the timeline index, no file at
-    the output path.
-  - `test_cli_refused_bundle_exit_2_and_message`: the message equals the golden text.
-  - `test_report_counts_and_efficiency`.
-  - `test_cli_default_report_path` and `test_cli_connect_flag_passed_to_session`.
-  - `test_extrude_one_sided_join`, `test_extrude_two_sided_cut`, `test_extrude_new_body_binds_token`,
-    `test_extrude_distance_uses_parameter_expression`.
-  - `test_final_compare_with_export_step`.
-- [ ] **Step 2:** Run `python -m pytest tests/converter -v`. Expected: the new tests FAIL.
-- [ ] **Step 3:** Implement. The loop per item: sketch items map through `sketch_steps` with no check. For other
-  items: `checkpoint`, resolve picks, `batch`, `measure` plus `topology`, `check_result`; keep it on success, else
-  `restore` and `apply_fallback`. After the last item, compare with `export_step()`.
-- [ ] **Step 4:** Run `python -m pytest tests/converter -v`. Expected: all pass.
-- [ ] **Step 5:** Add `test_live_extrude_fixture` (marker `solidcraft`) on a hand-written bundle with a sketch and two
-  extrudes. Run it. Expected: both items `converted`.
-- [ ] **Step 6:** Commit `feat(converter): conversion loop, check, fallback and extrude`.
-
-**Model:** opus
-
-**Prompt:**
+Prompt:
 
 ```text
-Design and implement Task 7 of tasks\todo.md in your worktree of C:\source\personal\fusion2solidcraft.
-This task sets the interfaces that Tasks 9 to 11 plug into, so keep them exactly as the Interfaces block says.
-Read in full first: Task 7, "Global Constraints", "Review Focus", the whole spec in docs\specs\, and the code from
-Tasks 2, 5 and 6. Run `solidcraft-cli skill solidcraft-modeling` and read SKILL.md and reference.md in full.
-Use TDD. Report: files changed, pytest output, and any interface you had to change, with the reason.
+Goal: convert item 73 (OffsetFaces1, distance -0.05 mm, faces on more than one body). Today _faces in mappers/face_ops.py
+refuses picks on more than one body. Emit one solid.offset_face step per body, with the faces of that body. Keep the feature name
+unique per step. Keep the single-body path unchanged. Tests first. Done: item 73 converts and passes the check, or report why not.
 ```
 
----
+### Task 7: Extrude with a `sketch_curve` pick [sonnet, after task 1]
 
-### Task 8: Test fixtures from scripts
+Why: items 209 and 210 (Extrude53, Extrude54) record a `sketch_curve` pick (curve c4 of Sketch 208) and no profile.
 
-**Files:**
-- Create: `tests/fixtures/scripts/make_<type>.py` (one per feature type in the inventory, plus `make_broken.py` with
-  an extrude whose profile sketch was deleted), `tests/fixtures/export_all.py`, `tests/fixtures/bundles/*.fusion-bundle`,
-  `tests/converter/test_fixtures_load.py`
-
-**Interfaces:**
-- Consumes: the add-in (Tasks 3 and 4).
-- Produces: one bundle per feature type, named `<type>.fusion-bundle`, and `broken.fusion-bundle` made with the
-  health gate turned off by a test-only flag `F2S_ALLOW_BROKEN=1` that the add-in reads only in fixture runs.
-  Task 8 adds the flag check to `addin/FusionBundleExport/lib/export.py`.
-  Each script makes a new design and closes it without saving.
-
-- [ ] **Step 1:** Write `test_fixtures_load`: each bundle in `tests/fixtures/bundles` except `broken` loads, and
-  `broken` is refused with `fusion/bundle.unhealthy`.
-- [ ] **Step 2:** Run `python -m pytest tests/converter/test_fixtures_load.py -v`. Expected: FAIL (no bundles).
-- [ ] **Step 3:** Write the scripts and `export_all.py`. Run `export_all.py` in Fusion.
-- [ ] **Step 4:** In Fusion, run the add-in on the broken design without the flag. Confirm that the message names the
-  item and gives the Fusion error text, and that no file is written.
-- [ ] **Step 5:** Run `python -m pytest tests/converter/test_fixtures_load.py -v`. Expected: all pass.
-- [ ] **Step 6:** Commit `test: fixture bundles from scripts`.
-
-**Model:** sonnet
-
-**Prompt:**
+Prompt:
 
 ```text
-Implement Task 8 of tasks\todo.md in your worktree of C:\source\personal\fusion2solidcraft.
-Read in full first: Task 8, "Global Constraints", and the spec in docs\specs\ (sections "Decisions", "Add-in
-behavior"). Every fixture design comes from a script in a new, unsaved design. Never open or change a user design.
-Report: the list of bundles with their sizes, and the text of the add-in's message on the broken design.
+Goal: convert items 209 and 210. The picks are {kind: sketch_curve, sketch_index: 208, curve_id: c4, point}. Fusion extrudes the
+closed region that the curve bounds. Read mappers/extrude.py and picks.resolve_profile. Map a sketch_curve pick to the sketch
+region that is bounded by that curve (the region whose boundary holds the curve and whose area matches the Fusion result), and
+refuse when more than one region fits. Tests first, including the refusal. Done: items 209 and 210 convert and pass, or report why not.
 ```
 
----
+### Task 8: Pick resolver study (group E) [haiku for the read-only table, then sonnet]
 
-### Task 9: Converter: body operations
+Why: 30 items, the largest group, no single cause. The study decides which fixes are worth doing.
 
-**Files:**
-- Create: `converter/fusion2solidcraft/mappers/body_ops.py`, `tests/converter/test_body_ops.py`
-
-**Interfaces:**
-- Consumes: `MAPPERS`, `FeatureContext`, `resolve_body`, `NotMapped`, `BodyMap` (Task 7); fixtures (Task 8).
-- Produces: mappers for Remove, Split Body, Combine (join, cut), Move and Copy/Paste Body.
-
-- [ ] **Step 1:** Write the failing tests, one per type with a fake session, plus `test_live_<type>` (marker
-  `solidcraft`) on each fixture bundle: status `converted`. Also `test_split_by_curved_face` and
-  `test_combine_keep_tools`.
-- [ ] **Step 2:** Run `python -m pytest tests/converter/test_body_ops.py -v`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Field values use `ParamMap.expr_for` when the bundle has a parameter for them.
-- [ ] **Step 4:** Run `python -m pytest tests/converter/test_body_ops.py -v`. Expected: all pass.
-- [ ] **Step 5:** Commit `feat(converter): body operations`.
-
-**Model:** sonnet
-
-**Prompt:**
+Prompt:
 
 ```text
-Implement Task 9 of tasks\todo.md in your worktree of C:\source\personal\fusion2solidcraft.
-Read in full first: Task 9, "Global Constraints", the spec in docs\specs\ (sections "Selections", "Check",
-"Fallback"), and the Task 7 code in converter\fusion2solidcraft (convert.py, context.py, picks.py, mappers\).
-Run `solidcraft-cli skill solidcraft-modeling` and read SKILL.md and reference.md in full. Touch only body_ops.py and
-its test file. Report: files changed, pytest output, and each option that became a loss.
+Part 1 (read-only, haiku): for each of the 30 items of group E in tasks/todo.md, run the converter up to that item on the new
+Body (after task 1) and write one row: the Fusion pick (surface, area, point), the SolidCraft faces at the point (type, area),
+and whether the point lies on an edge between two faces. Write the table to the notes folder.
+Part 2 (sonnet): from the table, propose resolver rules that are safe (for example: a Fusion NurbsSurface may match a SolidCraft
+torus when the area and the bounding box match). For each rule list the items it moves. Implement only a rule that cannot pick the
+wrong face: when two faces fit, the pick stays unresolved. Tests first. Done: the table, the rules, and the items that convert.
 ```
 
----
+### Task 9: Integration run, compare, docs [sonnet, last]
 
-### Task 10: Converter: face operations
-
-**Files:**
-- Create: `converter/fusion2solidcraft/mappers/face_ops.py`, `tests/converter/test_face_ops.py`
-
-**Interfaces:**
-- Consumes: `MAPPERS`, `FeatureContext`, `resolve_face`, `resolve_edge`, `NotMapped` (Task 7); fixtures (Task 8).
-- Produces: mappers for Offset Faces (Press Pull), Delete Face, Fillet and Shell.
-
-- [ ] **Step 1:** Write the failing tests, one per type with a fake session, plus `test_live_<type>` on each fixture
-  bundle. Also `test_fillet_radius_expression` and `test_delete_face_heal`.
-- [ ] **Step 2:** Run `python -m pytest tests/converter/test_face_ops.py -v`. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run `python -m pytest tests/converter/test_face_ops.py -v`. Expected: all pass.
-- [ ] **Step 5:** Commit `feat(converter): face operations`.
-
-**Model:** sonnet
-
-**Prompt:**
+Prompt:
 
 ```text
-Implement Task 10 of tasks\todo.md in your worktree of C:\source\personal\fusion2solidcraft.
-Read in full first: Task 10, "Global Constraints", "Review Focus" item 5, the spec in docs\specs\ (sections
-"Selections", "Check", "Fallback"), and the Task 7 code. Run `solidcraft-cli skill solidcraft-modeling` and read
-SKILL.md and reference.md in full. Touch only face_ops.py and its test file.
-Report: files changed, pytest output, and each option that became a loss.
+Merge the task branches into feature/fewer-fallbacks (the user approves nothing beyond that branch; do not touch main).
+Run `python -m pytest`. Convert C:\source\personal\fusion2solidcraft-acceptance\rerun2\police-body.fusion-bundle into
+C:\source\personal\fusion2solidcraft-acceptance\rerun18-fewer-fallbacks\ with the report and the log. Compare the report with
+rerun17-import-names item by item: no item may go from converted to fallback, the final compare must be 43 of 43, the
+component tree must be root 31 bodies, Supports 12, Window 1, and the fallback import names must stay. Update
+docs/acceptance-v1.md (counts, loss table, "Fallbacks by reason") and README.md (new rules). Docs go through the humanizer and ste
+skills. Lines stay under 140 characters. Report converted, still falling back and why, and the branch and commit.
 ```
 
----
+## Upstream report drafts (not sent)
 
-### Task 11: Converter: Emboss, Derive, components, plane
+Each draft needs a minimal repro from Phase 2 before anyone sends it. I wrote them from the messages in the report only.
 
-**Files:**
-- Create: `converter/fusion2solidcraft/mappers/emboss.py`, `derive.py`, `components.py`, `plane.py`,
-  `tests/converter/test_emboss.py`, `test_derive.py`, `test_components.py`, `test_plane.py`
+- **U1. Boolean refusals on a join and a cut.**
+  Version 0.61.0. A two-sided extrude join of two profiles on a body (item 112) fails with "SMLib boolean: solidcore:
+  SmApiBoolean: topology::brep::p6: no radial sector of the edge takes the new edge use; caused by topology::edge: no radial
+  sector lies between the faces". Item 191 gives "boolean::merge::p2::make_faceuse: the radial sector search at a common edge
+  found no face use of the other operand". Item 216 gives "SmBrep::Test #71 Point: Edge endpoints within face domain".
+  Expected: the join succeeds, or the error names the feature that causes it. Needs: a repro design.
+- **U2. Offset curve end in a sketch (only if task 4 confirms it).**
+  Fusion moves the end of an offset curve about 0.077 mm to meet a touching curve. SolidCraft keeps the end. A sketch region then
+  has a different area. Needs: the Sketch23 curves as a repro.
+- **U3. Fillet regression from 0.60.1 to 0.61.0.**
+  Fillet1 (item 22) built on 0.60.1 and now fails with "SMLib fillet: the blend failed (status 1001): trim_leaks". Fillet9
+  (item 115) gives the same. Expected: the same result as 0.60.1. Needs: the body before item 22 as a repro.
+- **U4. Offset faces and shell refusals.**
+  "the body built is not a manifold solid, as its input was" (24, 25, 176), "an edge tolerance over 1 mm in SMLib" (85, 172, 173),
+  "the face may move in too far" (127), "a blend on a moved face whose section is no circle" (129), "no certified bound" (142).
+  These are stated limits. Ask whether any of them is a bug. Needs: one repro for each class.
+- **U5. Union of two solids.**
+  Items 222 and 224: "smlib_boolean_union_all: stage_failed: merging the other operand into the primary failed: an edge
+  where more than two faces meet whose faces do not read in order". Needs: a repro.
+- **U6. STEP import fails SMLib's check and blocks later features.**
+  The STEP data that Fusion exports for `Body` after item 112 fails SmFace::Test #34 "Face has partially Coincident Edges".
+  `body.repair` lowers the failed tests from 5 to 1 and cannot clear test #34. Every later operation on the body is refused
+  with "SMLib's check fails it as it was before this feature". Ask for: an operation that accepts an input that fails only
+  this test, or a repair for it. The same STEP data also gives the warning marks that the user sees in SolidCraft.
+  Needs: the file `results/112.step` as a repro.
+- **U7. `solid.fillet` parameter `edge_radii` has no description.**
+  The command text lists the parameter and does not explain it. Ask for the meaning (used by task 2).
 
-**Interfaces:**
-- Consumes: Task 7 interfaces; fixtures (Task 8).
-- Produces: mappers for Emboss, Derive, Occurrence and Construction Plane.
+## Review (fill in when Phase 2 ends)
 
-- [ ] **Step 1:** Write the failing tests:
-  - `test_emboss_flat`, `test_emboss_on_cylinder`, `test_deboss`, each with a fake session and a live fixture test.
-  - `test_derive_imports_with_transform_and_loss`: loss `fusion/derive.base-body`, body at the Fusion transform.
-  - `test_occurrence_places_component`.
-  - `test_offset_plane`.
-- [ ] **Step 2:** Run `python -m pytest tests/converter/test_emboss.py tests/converter/test_derive.py
-  tests/converter/test_components.py tests/converter/test_plane.py -v`. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run the same command. Expected: all pass.
-- [ ] **Step 5:** Commit `feat(converter): emboss, derive, components and planes`.
-
-**Model:** sonnet
-
-**Prompt:**
-
-```text
-Implement Task 11 of tasks\todo.md in your worktree of C:\source\personal\fusion2solidcraft.
-Read in full first: Task 11, "Global Constraints", the spec in docs\specs\ (sections "Derive and copied bodies",
-"Components", "Check", "Fallback"), and the Task 7 code. Run `solidcraft-cli skill solidcraft-modeling` and read
-SKILL.md and reference.md in full. Touch only the four mapper files and their tests.
-Report: files changed, pytest output, and each option that became a loss.
-```
-
----
-
-### Task 12: Acceptance on the police station "Body"
-
-**Blocked:** none. Extrude42 is a linked feature; the add-in reads it through Extrude16 in Window.
-
-**Files:**
-- Create: `docs/acceptance-v1.md`
-
-- [ ] **Step 1:** The police station "Body" design is open and active. Confirm no timeline item has an error or a warning.
-- [ ] **Step 2:** Export it with the add-in. Record time, bundle size and Fusion's peak memory. Confirm the marker is
-  back and `isModified` is `False`. Close without saving.
-- [ ] **Step 3:** Run `fusion2solidcraft convert police-body.fusion-bundle police-body.sc --report
-  police-body.report.json`. Record time and peak memory of the converter and of SolidCraft.
-- [ ] **Step 4:** Check the report: 236 items, each `converted`, `fallback` or `sketch`, each loss named, final
-  compare with `export.step` passed.
-- [ ] **Step 5:** In SolidCraft, change `body_wall_thickness` and `detail_depth` with `coalesce_parameters: true`.
-  Confirm the rebuild has no error. Set them back.
-- [ ] **Step 6:** Write `docs/acceptance-v1.md`: each acceptance line of the spec with its evidence, the efficiency
-  next to Dutchman 0.5.1 (2 of 188 solid items), and the losses by code. Commit `docs: v1 acceptance`.
-
-**Model:** sonnet
-
-**Prompt:**
-
-```text
-Run the acceptance, Task 12 of tasks\todo.md, in C:\source\personal\fusion2solidcraft on branch feature/v1
-after all task branches are merged. Read in full first: Task 12, "Global Constraints", and the spec section
-"Acceptance". The user allowed you to move the timeline marker. NEVER save the design. Keep the bundle and the .sc
-outside the repository; do not commit the Minipolis design or its bundle.
-Report: each acceptance line as pass or fail with its evidence, then the efficiency and the losses by code.
-```
-
----
-
-## Review
-
-- All tasks are complete. The suite gives 653 passed and 3 skipped. The skipped tests need Fusion.
-- Each task had its own review. A final review of the whole branch found 4 Important items. One fix wave fixed them, and a
-  scoped re-review found no new Critical or Important item.
-- Acceptance on the police station "Body" design is partial. See `docs/acceptance-v1.md`.
-  - 62 items convert, 126 fall back and 48 are sketches. That is 33% of the solid items, against 1.1% for Dutchman 0.5.1.
-  - The final compare proves 42 of 43 bodies equal to `export.step`. One pair is undecided, because a SolidCraft boolean
-    fails on two coincident edges.
-  - `body_wall_thickness` and `detail_depth` do not drive the converted geometry.
-- Extrude42 is a linked feature, not a broken item. The add-in reads it through Extrude16 in the component Window.
-- Open items:
-  - Use the shape-parity rule in the check after each feature too. 15 fallbacks differ only in the edge count.
-  - Parked minor items: one token lookup helper, body names that collide on import, a sketch error that stops the run,
-    test-only add-in code and repeated Derive losses.
-  - Fitted splines fall back.
-  - A Move loses its link to a parameter.
-  - A candidate upstream issue: in SolidCraft 0.58, an intersect with all_bodies_touched consumes untouched bodies. It is
-    filed only with the user's approval.
+Not started.
