@@ -1,8 +1,8 @@
 # Acceptance of version 1
 
 This page gives the result of each acceptance line of the spec. The test design is the police station "Body" design with
-236 timeline items. The conversion ran on SolidCraft 0.61.0. The bundle, the `.sc` file and the report are kept outside
-the repository.
+236 timeline items. The conversion ran on SolidCraft 0.61.0 (run 19, after the work on fewer fallbacks). The bundle, the `.sc`
+file and the report are kept outside the repository.
 
 ## Result
 
@@ -67,18 +67,18 @@ The report has 236 items. Each item has one status:
 
 | Status | Items |
 | --- | --- |
-| converted | 105 |
-| fallback | 83 |
+| converted | 111 |
+| fallback | 77 |
 | sketch | 48 |
 
 Each loss has a code. No fallback item is without a loss. The loss counts by code:
 
 | Code | Count |
 | --- | --- |
-| `fusion/sketch.constraint-dropped` | 71 |
-| `fusion/selection.unresolved` | 38 |
-| `fusion/feature.not-supported` | 43 |
-| `fusion/feature.geometry-differs` | 3 |
+| `fusion/sketch.constraint-dropped` | 72 |
+| `fusion/selection.unresolved` | 32 |
+| `fusion/feature.not-supported` | 46 |
+| `fusion/feature.geometry-differs` | 0 |
 
 The other three codes (`derive.base-body`, `bundle.incomplete`, `bundle.unhealthy`) have no loss in this run.
 One item can have more than one loss. All `constraint-dropped` losses and 1 of the `not-supported` losses are on
@@ -123,10 +123,10 @@ So the rebuild has no error, but the two parameters do not drive the geometry, a
 
 | Tool | Converted items | Solid items | Efficiency |
 | --- | --- | --- | --- |
-| fusion2solidcraft v1 | 105 | 188 (105 converted and 83 fallback) | 55.9% |
+| fusion2solidcraft v1 | 111 | 188 (111 converted and 77 fallback) | 59.0% |
 | Dutchman 0.5.1 | 2 | 188 | 1.1% |
 
-Counted over all 236 items, including the 48 sketches, the efficiency of v1 is 105 of 236, which is 44.5%.
+Counted over all 236 items, including the 48 sketches, the efficiency of v1 is 111 of 236, which is 47.0%.
 
 ### Component structure: pass
 
@@ -140,31 +140,51 @@ The component tree matches the Fusion design:
 - `Supports`: 12 bodies.
 - `Window`: 1 body, in a component directly under the root.
 
+## Fewer fallbacks
+
+Run 19 (`rerun19-fewer-fallbacks`) has 6 more converted items than the run before it (`rerun17-import-names`: 105 converted,
+83 fallback). Compared item by item, no item got worse. The final compare is 43 of 43 bodies. The component tree is the
+same: root 31 bodies, `Supports` 12, `Window` 1. The fallback code did not change, so the import names stay.
+
+| Item | Change |
+| --- | --- |
+| 22 Fillet1 | A fillet with several edge sets is one `solid.fillet` with `edge_radii`. SolidCraft blends all sets together. |
+| 226 Extrude57, 229 Combine9, 235 Combine10 | The shape check runs when volume or area differs by up to 1e-2. |
+| 167 Extrude7, 231 Extrude58 | The sketch builds the regions of the Fusion profiles (repeated edges, a wrong projection). |
+
+The emboss mapper also accepts the negative depth that Fusion records (`-detail_depth`). No emboss converts yet, because
+SolidCraft refuses each one for another reason (see below).
+
 ## Fallbacks by reason
 
-The 83 fallback items, grouped by the first loss of each item:
+The 77 fallback items, by root cause:
 
 | Reason | Items |
 | --- | --- |
-| SolidCraft refused the step (kernel error such as offset, fillet, boolean or shell, or an input error) | 37 |
-| A face or edge pick did not resolve (the area, length or surface type differs from the Fusion pick) | 30 |
-| No region of the sketch has the area of the Fusion profile | 7 |
-| The feature failed its check (a body has no partner, or the body count differs) | 3 |
-| The extrude records no profile | 2 |
-| The derive source could not be imported as the recorded bodies, item 0 | 1 |
-| The body `Chassis` is not in SolidCraft, item 1 | 1 |
-| The picks lie on more than one body, item 73 | 1 |
-| The plane is not an offset plane, item 211 | 1 |
+| The Fusion `Body` after item 112 fails SMLib's check (SmFace test 34), so later features on it are refused | 17 |
+| A face or edge pick does not resolve (the area, length or surface type differs from the Fusion pick) | 30 |
+| SolidCraft refuses a kernel step (offset, shell, boolean, union, fillet, Delete Face chain) | 19 |
+| An emboss or a profile that SolidCraft cannot build (items 107, 108, 117, 199, 234) | 5 |
+| No mapping: derive, hidden body, offset on several bodies, text extrudes, plane without a distance | 6 |
+
+Item 112 (Extrude36) falls back because profile 6 of Sketch25 fails SMLib's check even as a new body on its own.
+Fusion's own body after item 112 fails the same test, so the flaw is in the design data. `body.repair` cannot clear it.
+Items 119 to 207 on `Body` (14 items) and the copies `Body (2)` (items 214 and 220) fail the same way.
+Items 107 and 108: Fusion moves the end of an offset curve of Sketch23 by 0.077 mm to meet a touching curve, and
+SolidCraft does not. The converter now draws that curve as Fusion recorded it, and the profiles resolve. SolidCraft's
+emboss then refuses them ("the text is not fitting the selected target face").
+Items 209 and 210 pick a sketch text (the letters "POLICE"), not a profile, and stay as they are.
 
 After each feature, the check compares the face count, the edge count, the volume, the area and the bounding box.
-If only the face or edge counts are different, the check also runs `inspect.compare`. The check then passes when the
-maximum surface deviation is 0.01 mm or less. The report puts the count differences of that feature in `warnings`.
+If the face counts, the edge counts, or a volume or area difference of 1e-2 or less is the only difference, the check also
+runs `inspect.compare`. The check then passes when the maximum surface deviation is 0.01 mm or less. The report puts the
+differences of that feature in `warnings`.
 
 The report gives the full message and the timeline index of each item.
 
 ## Files
 
 The bundle is in `C:\source\personal\fusion2solidcraft-acceptance\rerun2\`. The `.sc` file, the report and the log
-are in `C:\source\personal\fusion2solidcraft-acceptance\rerun15-join-split\`.
+are in `C:\source\personal\fusion2solidcraft-acceptance\rerun19-fewer-fallbacks\`.
 The parameter-change test used the `.sc` file of the earlier conversion in
 `C:\source\personal\fusion2solidcraft-acceptance\rerun4\`.

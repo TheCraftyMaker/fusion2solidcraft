@@ -8,7 +8,7 @@ Each native item also removes the warning marks that its STEP import causes in S
 **Baseline:** `rerun17-import-names`: 105 converted, 83 fallback, 48 sketches. Final compare 43 of 43, largest deviation 0.0026 mm.
 SolidCraft 0.61.0. Test suite on main: 781 passed, 3 skipped.
 
-**Status of this plan:** Phase 1 (analysis) is done. Phase 2 (code) has not started. It needs the user's approval.
+**Status of this plan:** Phase 1 and Phase 2 are done. See the review at the end.
 
 ## Phase 1 result: the 83 fallbacks by root cause
 
@@ -125,14 +125,14 @@ Taken together: 105 converted today, about 120 to 145 after. The wide range exis
 | # | Task | Items | Effort | Model | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Convert Extrude36 (item 112) so `Body` stays valid | 112 + up to 16 | medium | opus | none | Blocked (see result) |
-| 2 | Blend fillet edge sets together | up to 5 | small | sonnet | none | Not Started |
-| 3 | Shape proof for tiny volume differences | up to 3 | small | sonnet | none | Not Started |
-| 4 | Offset curve ends in sketch regions | up to 7 | high | opus | none | Not Started |
-| 5 | Delete Face: add the whole round chain | up to 2 | small | sonnet | 2 (same file) | Not Started |
-| 6 | Offset Faces on several bodies | up to 1 | small | sonnet | 2, 5 (same file) | Not Started |
-| 7 | Extrude with a `sketch_curve` pick | up to 2 | small | sonnet | 1 (same file) | Not Started |
-| 8 | Pick resolver study (group E) | unknown | medium | haiku, then sonnet | 1 | Not Started |
-| 9 | Integration run, item-by-item compare, docs | all | small | sonnet | 1 to 8 | Not Started |
+| 2 | Blend fillet edge sets together | up to 5 | small | sonnet | none | Completed |
+| 3 | Shape proof for tiny volume differences | up to 3 | small | sonnet | none | Completed |
+| 4 | Offset curve ends in sketch regions | up to 7 | high | opus | none | Completed |
+| 5 | Delete Face: add the whole round chain | up to 2 | small | sonnet | 2 (same file) | Completed, not merged |
+| 6 | Offset Faces on several bodies | up to 1 | small | sonnet | 2, 5 (same file) | Completed, not merged |
+| 7 | Extrude with a `sketch_curve` pick | up to 2 | small | sonnet | 1 (same file) | Completed, not merged |
+| 8 | Pick resolver study (group E) | unknown | medium | haiku, then sonnet | 1 | Not done |
+| 9 | Integration run, item-by-item compare, docs | all | small | sonnet | 1 to 8 | Completed |
 
 ### Parallel groups and gates
 
@@ -393,6 +393,22 @@ Each draft needs a minimal repro from Phase 2 before anyone sends it. I wrote th
 - **U7. `solid.fillet` parameter `edge_radii` has no description.**
   The command text lists the parameter and does not explain it. Ask for the meaning (used by task 2).
 
-## Review (fill in when Phase 2 ends)
+## Review
 
-Not started.
+Run 19 (`rerun19-fewer-fallbacks`): 111 converted, 77 fallback, 48 sketches (rerun17: 105, 83, 48). Final compare 43 of 43. Item by
+item against rerun17: six items went from fallback to converted (22, 167, 226, 229, 231, 235), none got worse. The component tree
+is unchanged (root 31, `Supports` 12, `Window` 1). The code of the fallback and its import names did not change. The suite on the
+branch gives 808 passed, 3 skipped (baseline 781 passed, 3 skipped).
+
+- Task 1: blocked. Profile 6 of Sketch25 fails SMLib's check on its own, and Fusion's own body after item 112 fails it too.
+  So 16 more items stay refused. Upstream draft U6 needs the profile as a repro.
+- Task 2: item 22 converts. Items 26, 97, 115 and 194 are SolidCraft limits (the fillet is larger than the faces allow).
+- Task 3: items 226, 229 and 235 convert.
+- Task 4: items 167 and 231 convert. The 0.077 mm hypothesis for Sketch23 is confirmed. Items 107 and 108 now resolve their
+  profiles, and SolidCraft's emboss refuses them. Upstream draft U2 is not needed. Item 234 comes from the bundle's spline data.
+- Tasks 5 and 6: no police item converts, so the code is not merged (branch `ffb/t56`). A Delete Face chain in SolidCraft grows
+  far beyond the three faces Fusion removed (items 137, 139). A -0.05 mm offset removes ten times less volume than Fusion's
+  (item 73): a candidate for upstream draft U4.
+- Task 7: the pick is a sketch text, not a curve. The mapping (branch `ffb/t7`) does not convert item 210 (deviation 0.0107 mm,
+  limit 0.01 mm) or item 209 (blocked by task 1's cause). Not merged.
+- Task 8: not done. It needed a valid `Body` after item 112.

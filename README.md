@@ -66,6 +66,18 @@ the add-in did not record stays sharp. The check after the step (volume, area an
 A fillet with one set keeps the plain `radius`. SolidCraft refuses a radius that takes the whole of a face
 it rolls on, and a fillet that it refuses stays a fallback.
 
+### The shape check
+
+After a feature, the converter compares the bodies with Fusion's result: face and edge counts, volume, area and bounding box.
+When only the counts differ, or the volume or area differs by 1e-2 or less, it also compares the shape with `inspect.compare`.
+The feature passes when the surface deviation is 0.01 mm or less in both directions and the bounding box agrees to 0.01 mm.
+The report keeps each difference in `warnings`.
+
+### Sketch regions
+
+A projected edge that repeats a curve already in the sketch is drawn once. An edge is projected only when its ends match
+the recorded curve. An offset chain whose open end Fusion moved onto another curve is drawn as Fusion recorded it.
+
 ### Fallback bodies and components
 
 The converter keeps the Fusion component of each body. When a feature falls back, it imports Fusion's result bodies from
