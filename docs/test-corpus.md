@@ -1,0 +1,83 @@
+# Test corpus
+
+The police station "Body" design uses 51 of the 170 rows of `docs/coverage.md`. The corpus below covers the other rows.
+It also keeps the Minipolis designs as the main acceptance test.
+
+## Rules
+
+- Each test design is small and has one feature family. Its name is the family, for example `revolve`.
+- A script builds each design through the Fusion API. The repository already has this: `tests/fixtures/scripts/make_*.py`
+  builds a design in a new document, the add-in exports it to `tests/fixtures/bundles/<name>.fusion-bundle`, and the
+  script closes the document without saving it. `tests/fixtures/export_all.py` runs all scripts.
+- The user runs the scripts in Fusion. The scripts never open, change or save an existing design.
+- A script uses user parameters for its main sizes, so the corpus also tests the parameter links.
+- Each bundle stays under 100 KB, so it can go into the repository. Today's 15 fixture bundles are 9 KB to 33 KB.
+- A third-party design goes into the corpus only when its licence allows it. Its bundle stays outside the repository
+  unless the licence allows redistribution.
+
+## Minipolis designs
+
+| Design | Bundle | Status |
+| --- | --- | --- |
+| Police station "Body" | `fusion2solidcraft-acceptance\rerun2\police-body.fusion-bundle` | Converted in run 21 |
+| Chassis (the derive source of "Body") | inside the police bundle as `derived/` STEP | Not exported on its own |
+| The other Minipolis designs | none | The user exports them (task 1.7) |
+
+## New test designs
+
+Each row is one script. "Rows" names the rows of `docs/coverage.md` that the design covers.
+
+| Script | Contents | Rows |
+| --- | --- | --- |
+| `make_revolve` | Revolves: one side, two sides, symmetric, full, to a face; axis from a sketch line, an edge, an origin axis | Revolve |
+| `make_sweep` | Sweeps: one path, a path and a guide rail, perpendicular and parallel orientation, twist, taper | Sweep |
+| `make_loft` | Lofts: two and three sections, rails, a centerline, a point section, tangent end conditions | Loft |
+| `make_hole` | Holes: simple, counterbore, countersink, tapped; at sketch points and at a point; blind, to a face, through | Hole |
+| `make_thread` | Threads: cosmetic and modeled, full length and a length, metric and inch | Thread |
+| `make_chamfer` | Chamfers: equal distance, two distances, distance and angle, a tangent chain | Chamfer |
+| `make_pattern` | Rectangular, circular and path patterns of features, of bodies and of components; a skipped instance | Patterns |
+| `make_mirror` | Mirrors of features, bodies and components, about an origin plane and a body face | Mirror |
+| `make_extrude_options` | Extrudes to and from a face; taper; thin; surface; new component; two sketches | Extrude |
+| `make_primitives` | Box, cylinder, sphere, torus, coil, pipe | Primitives, Coil, Pipe |
+| `make_rib_web` | A rib and a web in a shelled box; a plastic boss | Rib, Web, Boss |
+| `make_draft_scale` | Draft from a fixed plane; uniform and non-uniform scale; split face; replace face | Draft, Scale, faces |
+| `make_fillet_options` | Variable, chord-length, G2 and setback fillets; a full round; a rule fillet | Fillet |
+| `make_shell_options` | Shell with inside, outside and both thicknesses; a rounded shell | Shell |
+| `make_surfaces` | Surface extrude, patch, stitch, unstitch, trim, untrim, extend, ruled, offset, thicken, boundary fill | Surfaces |
+| `make_sheet_metal` | A rule, a base flange, edge flanges, a hem, unfold and refold, a flat pattern | Sheet metal |
+| `make_construction` | Planes, axes and points by each `setBy*` method, with a sketch or a feature on each | Construction |
+| `make_sketch_entities` | Fitted, periodic and control point splines, a conic, a text, 3D sketch curves | Sketch entities |
+| `make_sketch_constraints` | Pattern, polygon, smooth, points constraints; driven, ellipse, tangent dimensions | Constraints |
+| `make_parameters` | User parameters with comments, a text parameter, formula expressions in sketch dimensions | Parameters |
+| `make_timeline` | Timeline groups, a suppressed feature, a suppressed sketch, the marker before the end | Timeline |
+| `make_assembly` | Nested components, a grounded component, joints of each type with limits, joint origins, a rigid group | Assembly |
+| `make_appearance` | Materials and appearances on bodies, faces and components | Appearances |
+| `make_configuration` | A configured design with parameter, suppress and appearance columns | Configurations |
+
+The existing 15 scripts stay. `make_fillet` and `make_shell` keep their names. The new option scripts sit next to them.
+
+## Public sample designs
+
+Fusion shows sample designs in its Data Panel, and the Autodesk Online Gallery has shared designs. Their licences differ
+and are often not stated. Task 4.1 checks the licence of each one before it is used. Nothing is downloaded without the
+user's approval. The self-made scripts above come first, because they have no licence question and are small.
+
+## How the corpus runs
+
+1. **Export (in Fusion, by the user).** Run `tests/fixtures/export_all.py` through the Fusion script tool. Give `only` to
+   make some scripts. The output goes to `tests/fixtures/bundles/`. This is the only step that needs Fusion.
+2. **Unit layer (no Fusion, no SolidCraft).** The tests in `tests/addin` run each new reader against fake Fusion objects.
+   The tests in `tests/converter` run each mapper with the fake MCP server and check the steps it sends.
+3. **Live layer (needs `solidcraft-cli`).** A new test, `tests/corpus/test_corpus_live.py`, converts each bundle. It
+   compares the report with `tests/corpus/expected.json`: the status of each timeline item and `final_check.ok`.
+   The final compare already proves each body within 0.01 mm of `export.step`. The test is marked `solidcraft`.
+4. **Coverage count.** A script, `tests/corpus/coverage_count.py`, reads `expected.json` and the status cells of
+   `docs/coverage.md`. It prints the count per status and fails when a row says `done` and no corpus item proves it.
+5. **Minipolis acceptance.** The police bundle and the other Minipolis bundles run as today, outside the repository, with
+   an item-by-item compare to the last accepted report. An item must not go from converted to fallback.
+
+## Continuous integration without Fusion
+
+Layers 2 and 4 need only Python. They run in CI on every change. Layer 3 needs `solidcraft-cli`. It runs on a computer
+that has SolidCraft, or in CI when task 4.1 finds that the SolidCraft terms allow it. The bundles are in the repository,
+so CI never needs Fusion.

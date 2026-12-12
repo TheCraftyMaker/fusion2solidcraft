@@ -1,0 +1,62 @@
+# SolidCraft upstream report drafts (not sent)
+
+These drafts collect the SolidCraft gaps and refusals that the converter meets. Nobody sent any of them.
+The user decides what goes to the SolidCraft maintainers, and when. Each draft needs the item in "Needs" before it is sent.
+
+All drafts are for SolidCraft 0.61.0. Drafts U1 to U7 come from the fewer-fallbacks plan (`tasks/todo-v2.md`).
+Drafts U8 to U18 come from the coverage study (`docs/coverage.md`).
+
+## Refusals and defects seen on the police design
+
+- **U1. Boolean refusals on a join and a cut.** A two-sided join of two profiles (item 112) fails with "no radial sector
+  of the edge takes the new edge use". Item 191 fails with "the radial sector search at a common edge found no face use of
+  the other operand". Item 216 fails with "SmBrep::Test #71 Point: Edge endpoints within face domain".
+  Needs: a repro design for 191 and 216. For 112, see U6.
+- **U2. Offset curve end in a sketch.** Withdrawn. The converter now draws the curve as Fusion recorded it (`todo-v2.md`).
+- **U3. Fillet regression from 0.60.1 to 0.61.0.** Fillet1 (item 22) and Fillet9 (item 115) built on 0.60.1 and failed
+  on 0.61.0 with "trim_leaks". Item 22 now converts with `edge_radii`. Item 115 still fails.
+  Needs: the body before item 115 as a repro, and a check that 0.60.1 builds it.
+- **U4. Offset faces and shell refusals.** The messages are these:
+  "the body built is not a manifold solid" (24, 25, 176), "an edge tolerance over 1 mm in SMLib" (85, 172, 173),
+  "the face may move in too far" (127), "a blend on a moved face whose section is no circle" (129),
+  "no certified bound" (142). Also: an offset of -0.05 mm on faces of several bodies (item 73) removes ten times
+  less volume than Fusion. Needs: one repro for each class.
+- **U5. Union of two solids.** Items 222 and 224: "an edge where more than two faces meet whose faces do not read in order".
+  Needs: a repro.
+- **U6. A sketch region gives a body that fails SMLib's check.** Profile 6 of Sketch25 belongs to police item 112.
+  Extruded alone as a new body, it fails "SmFace::Test #34 Face has partially Coincident Edges". Fusion's own body fails the same test.
+  `body.repair` cannot clear it, and every later operation on the body is refused. Ask for: an operation that accepts such
+  an input, or a repair. Needs: the sketch as a repro (`results/112.step` and the Sketch25 curves).
+- **U7. `solid.fillet` parameter `edge_radii` has no description.** The full parameter notes (`detail: true`) still do not
+  explain it. The converter uses it with `tangent_chain: false` (README, "Fillets with several edge sets").
+- **U19. Delete Face grows the chain too far.** For items 137 and 139, `face.delete` asks for the whole tangent chain of
+  rounds. The chain that it removes is far larger than the three faces that Fusion removes. Needs: a repro.
+
+## Missing commands and options (from the coverage study)
+
+Before a draft is sent, read the full parameter notes (`find_commands` with `detail: true`) of its command.
+The study read only the short form for some commands. "Seen" says which form was read.
+
+| Draft | Fusion function | What SolidCraft lacks | Seen |
+| --- | --- | --- | --- |
+| U8 | Silhouette Split | No command found | search |
+| U9 | Sweep with a guide surface | `solid.sweep` takes rails, no guide surface | short form |
+| U10 | Chamfer corner type miter or blend | `solid.chamfer` has no corner option | `detail: true` |
+| U11 | Draft from a parting line; two-sided or symmetric draft | `solid.draft` takes one neutral plane | `detail: true` |
+| U12 | Rounded shell | `solid.shell` has no corner option | `detail: true` |
+| U13 | Pattern compute option (optimized, identical, adjust) | The pattern commands have no such option | short form |
+| U14 | Full round fillet and rule fillet | `solid.fillet` has no full round type and no rule selection | `detail: true` |
+| U15 | Spiral coil | `solid.coil` takes revolutions, height and pitch only | short form |
+| U16 | Configuration columns: theme, thread, insert, plastic and sheet rules, property, joint snap | Not in `config.column` | short |
+| U17 | Contact sets | Only a `contact_sets` flag on `joint.sweep`; no command that makes one | search |
+| U18 | Surface extend, perpendicular mode | `surface.extend` modes are natural, tangent, curvature, law | short form |
+
+The text of each draft, when it is sent, follows this form:
+
+```text
+SolidCraft version: 0.61.0
+Function: <the Fusion function and its option>
+What I want to do: rebuild a Fusion feature of this kind with its parameters, so it stays editable.
+What happens: <no command | the command has no option for X>
+Repro: <a small design or the steps>
+```
