@@ -57,6 +57,15 @@ target, or that meet a profile that does, and builds each other profile with `op
 with a probe: it joins the profiles in a checkpoint, counts the shells of the design, and goes back. When the shells cannot
 be read or SolidCraft refuses the probe, the extrude stays one join and the usual check decides whether it converts.
 
+### Fillets with several edge sets
+
+Fusion blends all edge sets of a fillet together. The converter sends one `solid.fillet` with the edges of every set and
+gives each edge the radius of its set in `edge_radii`. SolidCraft takes `edge_radii` only with `tangent_chain: false`, so the
+converter does not grow the chain: it uses the edges that the add-in recorded. An edge that Fusion added to the chain and
+the add-in did not record stays sharp. The check after the step (volume, area and bounding box) can miss a very short edge.
+A fillet with one set keeps the plain `radius`. SolidCraft refuses a radius that takes the whole of a face
+it rolls on, and a fillet that it refuses stays a fallback.
+
 ### Fallback bodies and components
 
 The converter keeps the Fusion component of each body. When a feature falls back, it imports Fusion's result bodies from

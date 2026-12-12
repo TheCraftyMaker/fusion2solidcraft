@@ -30,14 +30,36 @@ def test_fillet_radius_without_a_parameter_is_the_recorded_value(make_bundle):
     assert p["radius"] == "1.5 mm"
 
 
-def test_fillet_edge_sets_become_one_step_each(make_bundle):
+def test_fillet_edge_sets_become_one_blended_step(make_bundle):
+    """Fusion blends all sets of a fillet together: one step lists every edge and gives each edge its own radius."""
+    sets = [{"type": "ConstantRadiusFilletEdgeSet", "radius": expr("1 mm", 0.1)},
+            {"type": "ConstantRadiusFilletEdgeSet", "radius": expr("wall * 2", 0.4)}]
+    picks = [edge(CORNERS[0], role="edges.0"), edge(CORNERS[1], role="edges.0"), edge(CORNERS[2], role="edges.1")]
+    ctx = context(make_bundle, fillet_feature(sets, picks), [distance_param("Radius", "1 mm")] + USER)
+    (p,) = steps_of(ctx, "Fillet", ["solid.fillet"])
+    assert p == {"name": "Fillet1", "body": "Body1", "edges": [[0.0, 10.0, 5.0], [20.0, 10.0, 5.0], [20.0, 0.0, 5.0]],
+                 "radius": "1 mm", "edge_radii": ["1 mm", "1 mm", "wall * 2"], "type": "constant", "tangent_chain": False}
+
+
+def test_fillet_sets_are_ordered_by_set_number_not_by_pick_order(make_bundle):
     sets = [{"type": "ConstantRadiusFilletEdgeSet", "radius": expr("1 mm", 0.1)},
             {"type": "ConstantRadiusFilletEdgeSet", "radius": expr("2 mm", 0.2)}]
-    picks = [edge(CORNERS[0], role="edges.0"), edge(CORNERS[1], role="edges.0"), edge(CORNERS[2], role="edges.1")]
-    ctx = context(make_bundle, fillet_feature(sets, picks), [distance_param("Radius", "1 mm")])
-    first, second = steps_of(ctx, "Fillet", ["solid.fillet", "solid.fillet"])
-    assert (first["radius"], len(first["edges"]), first["name"]) == ("1 mm", 2, "Fillet1")
-    assert (second["radius"], len(second["edges"]), second["name"]) == ("2 mm", 1, "Fillet1 (2)")
+    picks = [edge(CORNERS[2], role="edges.1"), edge(CORNERS[0], role="edges.0"), edge(CORNERS[1], role="edges.0")]
+    (p,) = steps_of(context(make_bundle, fillet_feature(sets, picks)), "Fillet", ["solid.fillet"])
+    assert p["edges"] == [[0.0, 10.0, 5.0], [20.0, 10.0, 5.0], [20.0, 0.0, 5.0]]
+    assert p["edge_radii"] == ["1 mm", "1 mm", "2 mm"]
+
+
+def test_fillet_with_a_tangent_chain_and_two_sets_sends_the_picked_edges_alone(make_bundle):
+    sets = [{"type": "ConstantRadiusFilletEdgeSet", "radius": expr("1 mm", 0.1)}] * 2
+    picks = [edge(CORNERS[0], role="edges.0"), edge(CORNERS[1], role="edges.1")]
+    (p,) = steps_of(context(make_bundle, fillet_feature(sets, picks, is_tangent_chain=True)), "Fillet", ["solid.fillet"])
+    assert p["tangent_chain"] is False and len(p["edge_radii"]) == len(p["edges"]) == 2
+
+
+def test_fillet_one_set_has_no_edge_radii(make_bundle):
+    (p,) = steps_of(context(make_bundle, fillet_feature()), "Fillet", ["solid.fillet"])
+    assert "edge_radii" not in p
 
 
 def test_fillet_without_tangent_chain(make_bundle):
