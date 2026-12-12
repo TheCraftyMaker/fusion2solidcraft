@@ -106,8 +106,8 @@ def _fillet_options(props: dict) -> None:
 
 
 def map_fillet(ctx: FeatureContext) -> List[dict]:
-    """One solid.fillet per edge set. Every set must have a constant radius: the add-in records no radii for a
-    variable or chord-length set."""
+    """One solid.fillet for all edge sets: Fusion blends the sets together, and `edge_radii` gives each edge the radius of
+    its set. Every set must have a constant radius: the add-in records no radii for a variable or chord-length set."""
     suggestion = "solid.fillet"
     props = _props(ctx, "fillet")
     _fillet_options(props)
@@ -130,15 +130,16 @@ def map_fillet(ctx: FeatureContext) -> List[dict]:
     points = {n: [resolve_edge(ctx, p) for p in groups[n]] for n in groups}
     body = _one_body(ctx, picks, suggestion)
 
-    steps = []
-    for n, edge_set in enumerate(sets):
-        # The model parameter of a radius is known by its role only when the feature has one set.
-        radius = ctx.length("Radius" if len(sets) == 1 else None, edge_set["radius"])
-        name = ctx.feature["name"] if n == 0 else f"{ctx.feature['name']} ({n + 1})"
-        steps.append({"command": suggestion, "params": {"name": name, "body": body, "edges": points[n],
-                                                        "radius": radius, "type": "constant",
-                                                        "tangent_chain": chain}})
-    return steps
+    # The model parameter of a radius is known by its role only when the feature has one set.
+    radii = [ctx.length("Radius" if len(sets) == 1 else None, edge_set["radius"]) for edge_set in sets]
+    params = {"name": ctx.feature["name"], "body": body, "edges": [pt for n in sorted(groups) for pt in points[n]],
+              "radius": radii[0], "type": "constant", "tangent_chain": chain}
+    if len(sets) > 1:
+        # SolidCraft takes edge_radii only for the picked edges alone, so the chain is not grown. An edge that Fusion
+        # added to the chain and the add-in did not record stays sharp, and only the check after the step can show it.
+        params["edge_radii"] = [radii[n] for n in sorted(groups) for _ in groups[n]]
+        params["tangent_chain"] = False
+    return [{"command": suggestion, "params": params}]
 
 
 def _thickness(props: dict, key: str, attr: str, what: str) -> Optional[dict]:
