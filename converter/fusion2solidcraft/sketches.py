@@ -12,7 +12,8 @@ from .params import ParamMap
 from .report import FEATURE_NOT_SUPPORTED, Loss
 from .sketch_constraints import ConstraintMapper, dimension_value
 from .sketch_curves import NAMED_KINDS, BodyName, curve_kind, draw_step, fixed_id, point_step, project_ref
-from .sketch_geometry import same_curve, sketch_plane
+from .curve_match import same_curve
+from .sketch_geometry import sketch_plane
 from .sketch_offsets import Offset, OffsetKey, OffsetSteps, find_offsets, offset_key
 from .sketch_state import SketchIds, SketchSteps, Step
 

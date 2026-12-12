@@ -6,8 +6,8 @@ from __future__ import annotations
 import math
 from typing import Collection, Dict, List, Mapping, Optional, Tuple
 
-from .sketch_geometry import (SAME_TOL, TOL, closed_loop, free_ends, norm_type, on_a_curve, same_extent, side_point,
-                              spacing)
+from .curve_match import SAME_TOL, closed_loop, free_ends, on_a_curve
+from .sketch_geometry import TOL, norm_type, same_extent, side_point, spacing
 
 OFFSET_DIMENSIONS = ("offset", "offsetcurves")
 OffsetKey = Tuple[Tuple[str, ...], object, Tuple[float, ...]]

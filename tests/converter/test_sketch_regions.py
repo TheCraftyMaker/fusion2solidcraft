@@ -3,7 +3,7 @@ duplicate curves that a face projection records."""
 
 import math
 
-from fusion2solidcraft.sketch_geometry import same_curve
+from fusion2solidcraft.curve_match import same_curve
 from fusion2solidcraft.sketches import sketch_build, sketch_steps
 from sketch_records import PMAP, commands, curve, nurbs, sketch
 
