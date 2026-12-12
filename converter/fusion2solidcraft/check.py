@@ -7,6 +7,10 @@ from typing import Dict, List, NamedTuple, Optional
 VOLUME_REL = 1e-4
 AREA_REL = 1e-3
 BBOX_MM = 0.01
+# The pairing limits of the shape check. A body that misses VOLUME_REL or AREA_REL but stays inside these limits, with the
+# bounding box unchanged, is only a candidate: it passes when the surface deviation proves the shape (see shape_check.py).
+PAIRING_VOLUME_REL = 1e-2
+PAIRING_AREA_REL = 1e-2
 
 
 class CheckOutcome(NamedTuple):
@@ -64,14 +68,25 @@ def count_differences(m: dict, e: dict) -> List[str]:
     return [f"{kind} {m[kind]}, Fusion {e[kind]}" for kind in ("faces", "edges") if m[kind] != e[kind]]
 
 
-def differences(m: dict, e: dict, counts: bool = True) -> List[str]:
+def size_differences(m: dict, e: dict, volume_rel: float = VOLUME_REL, area_rel: float = AREA_REL) -> List[str]:
+    """The volume and area of the measured body m that differ from the expected body e by more than the relative limits."""
+    out = []
+    if _relative(m["volume"], e["volume"]) > volume_rel:
+        out.append(f"volume {m['volume']:.6g} mm3, Fusion {e['volume']:.6g} mm3 (limit relative {volume_rel:g})")
+    if _relative(m["area"], e["area"]) > area_rel:
+        out.append(f"area {m['area']:.6g} mm2, Fusion {e['area']:.6g} mm2 (limit relative {area_rel:g})")
+    return out
+
+
+def differences(m: dict, e: dict, counts: bool = True, pairing: bool = False) -> List[str]:
     """What keeps the measured body m from being a partner of the expected body e. Empty when it is one.
-    With counts=False only the volume, the area and the bounding box decide."""
+    With counts=False only the volume, the area and the bounding box decide. With pairing=True the volume and area
+    limits are the wider PAIRING_* limits."""
     out = count_differences(m, e) if counts else []
-    if _relative(m["volume"], e["volume"]) > VOLUME_REL:
-        out.append(f"volume {m['volume']:.6g} mm3, Fusion {e['volume']:.6g} mm3 (limit relative {VOLUME_REL:g})")
-    if _relative(m["area"], e["area"]) > AREA_REL:
-        out.append(f"area {m['area']:.6g} mm2, Fusion {e['area']:.6g} mm2 (limit relative {AREA_REL:g})")
+    if pairing:
+        out += size_differences(m, e, PAIRING_VOLUME_REL, PAIRING_AREA_REL)
+    else:
+        out += size_differences(m, e)
     worst = max(abs(a - b) for a, b in zip(m["bbox"], e["bbox"]))
     if worst > BBOX_MM:
         out.append(f"bounding box off by {worst:.4g} mm (limit {BBOX_MM:g} mm)")
@@ -80,15 +95,16 @@ def differences(m: dict, e: dict, counts: bool = True) -> List[str]:
 
 def geometry_partners(free: List[dict], e: dict) -> List[dict]:
     """The measured bodies that agree with the expected body e in volume, area and bounding box. The counts of faces
-    and edges do not decide here: they only describe how the CAD system split the same shape."""
-    return [m for m in free if not differences(m, e, counts=False)]
+    and edges do not decide here: they only describe how the CAD system split the same shape. The pairing limits apply,
+    because a feature may pass the per-feature shape check with a small volume difference and the shape proof follows."""
+    return [m for m in free if not differences(m, e, counts=False, pairing=True)]
 
 
 def compare(measured: List[dict], expected: List[dict], hints: Optional[Dict[str, str]] = None,
-            counts: bool = True) -> CheckOutcome:
+            counts: bool = True, pairing: bool = False) -> CheckOutcome:
     """Pair each expected body with a measured partner. Both lists are in the normalized form of fusion_body and
     sc_body. `hints` maps an expected key to the measured key to try first. With counts=False the face and edge counts
-    do not decide."""
+    do not decide. With pairing=True the wider pairing limits apply."""
     hints = hints or {}
     if len(measured) != len(expected):
         return CheckOutcome(False, [f"body count {len(measured)} in SolidCraft, {len(expected)} in Fusion"])
@@ -96,12 +112,13 @@ def compare(measured: List[dict], expected: List[dict], hints: Optional[Dict[str
     pairs: Dict[str, str] = {}
     reasons: List[str] = []
     for e in expected:
-        order = sorted(free, key=lambda m: m["key"] != hints.get(e["key"]))
-        partner = next((m for m in order if not differences(m, e, counts)), None)
+        order = sorted(free, key=lambda m: (m["key"] != hints.get(e["key"]), _relative(m["volume"], e["volume"])
+                                            if pairing else 0))
+        partner = next((m for m in order if not differences(m, e, counts, pairing)), None)
         if partner is None:
             nearest = min(free, key=lambda m: _relative(m["volume"], e["volume"]))
             reasons.append(f"{e['label']}: no partner; nearest {nearest['label']}: "
-                           + "; ".join(differences(nearest, e, counts)))
+                           + "; ".join(differences(nearest, e, counts, pairing)))
             continue
         free.remove(partner)
         pairs[e["key"]] = partner["key"]
@@ -109,14 +126,15 @@ def compare(measured: List[dict], expected: List[dict], hints: Optional[Dict[str
 
 
 def check_result(measured: dict, expected: dict, names: Optional[Dict[str, str]] = None,
-                 counts: bool = True) -> CheckOutcome:
+                 counts: bool = True, pairing: bool = False) -> CheckOutcome:
     """Check measured ({"bodies": [measure bodies]}) against expected (results/<index>.json).
 
     Passes when the body count is the same and each Fusion body has a SolidCraft partner with the same face and edge
     count, the volume within a relative 1e-4, the area within a relative 1e-3 and the bounding box within 0.01 mm.
     `pairs` maps each Fusion token to its partner's SolidCraft name. `names` maps tokens to names to try first.
-    With counts=False the face and edge counts are not compared.
+    With counts=False the face and edge counts are not compared. With pairing=True the volume and area limits are the
+    wider PAIRING_* limits.
     """
     return compare(
-        [sc_body(b) for b in measured["bodies"]], [fusion_body(b) for b in expected["bodies"]], names, counts
+        [sc_body(b) for b in measured["bodies"]], [fusion_body(b) for b in expected["bodies"]], names, counts, pairing
     )

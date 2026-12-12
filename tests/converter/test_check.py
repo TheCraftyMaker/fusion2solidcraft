@@ -69,3 +69,19 @@ def test_bbox_must_have_six_numbers():
     body["bbox_cm"] = [0, 0, 0, 0.2, 0.2]
     with pytest.raises(ValueError):
         check_result(measured(box_mm(Box(0, 0, 0, 2, 2, 2))), {"bodies": [body]})
+
+
+@pytest.mark.parametrize("scale, pairing, ok", [(1.001, False, False), (1.001, True, True), (1.05, True, False)])
+def test_pairing_limits_are_wider_for_the_shape_check(scale, pairing, ok):
+    mine = dict(box_mm(Box(0, 0, 0, 20, 10, 5)), volume_mm3=1000.0 * scale)
+    out = check_result(measured(mine), {"bodies": [box_cm("t1", "Body1", Box(0, 0, 0, 20, 10, 5))]}, counts=False,
+                       pairing=pairing)
+    assert out.ok is ok
+
+
+def test_final_compare_pairs_a_body_that_the_shape_check_accepted():
+    from fusion2solidcraft.check import fusion_body, geometry_partners, sc_body
+
+    mine = sc_body(dict(box_mm(Box(0, 0, 0, 20, 10, 5)), volume_mm3=1002.0, name="Body1"))
+    theirs = fusion_body(box_cm("t1", "Body1", Box(0, 0, 0, 20, 10, 5)))
+    assert geometry_partners([mine], theirs) == [mine]
