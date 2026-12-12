@@ -124,7 +124,7 @@ Taken together: 105 converted today, about 120 to 145 after. The wide range exis
 
 | # | Task | Items | Effort | Model | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Convert Extrude36 (item 112) so `Body` stays valid | 112 + up to 16 | medium | opus | none | Not Started |
+| 1 | Convert Extrude36 (item 112) so `Body` stays valid | 112 + up to 16 | medium | opus | none | Blocked (see result) |
 | 2 | Blend fillet edge sets together | up to 5 | small | sonnet | none | Not Started |
 | 3 | Shape proof for tiny volume differences | up to 3 | small | sonnet | none | Not Started |
 | 4 | Offset curve ends in sketch regions | up to 7 | high | opus | none | Not Started |
@@ -184,6 +184,44 @@ solidcraft for item 112 if a small repro exists.
 Done: item 112 converts, the probe shows Body valid after item 112, and the items 119 to 207 listed in tasks/todo.md group A
 get their own try (report which convert).
 ```
+
+#### Task 1 result: no variant converts (SolidCraft 0.61.0)
+
+The cause is the sketch region, not the join. Profile 6 of Sketch25 (the profile at sketch x 7.83 mm) gives a body that
+fails SMLib's check by itself: a one-sided extrude (6.929 mm) with `operation: new` is refused with 2 failures of
+"SmFace::Test #34 Face has partially Coincident Edges". Profile 1 (the other profile) builds a valid body the same way.
+
+The region boundary holds the projected spline `c40` of the bundle (SolidCraft `s4`) and the projected arc `c38`
+(`f_c38`, radius 1 mm). The spline starts at the start point of the arc and has the same tangent there. It stays very near
+the arc (profile 9, between the two, has an area of 0.0000087 mm2), and it ends on the arc 0.00022 mm before the start of
+the line `f_c20`. So two edges of the region lie almost on top of each other.
+The region has the area of the Fusion profile (3.707005 mm2 in both). Fusion's own `Body` after item 112 fails the same
+SMLib test (see "Group A"). The converter builds the sketch as Fusion recorded it. So, as far as these tries show, a native
+build that passes needs a region boundary that is not Fusion's.
+
+Variants tried, each in a checkpoint on the design converted up to item 111 (the check of `Body` before them:
+"nothing to repair"). Each one was refused:
+
+| Variant | SolidCraft message |
+| --- | --- |
+| The mapped join (two sides, 6.929 mm and -6.10 mm, profiles 6 and 1) | no radial sector of the edge takes the new edge use |
+| One side only, 6.929 mm | the same |
+| Two one-sided joins (6.929 mm, then 6.10 mm with `direction: negative`) | the same, at the first join |
+| Two one-sided joins (6.929 mm, then -6.10 mm) | the same, at the first join |
+| One join for each profile (profile 6 first) | the same, at profile 6 |
+| Sides swapped (`distance` -6.10 mm, `distance2` 6.929 mm) | the second operand fails SMLib's check: 17 failures (#28, #34, #5) |
+| Sides swapped with `direction: negative` | no radial sector of the edge takes the new edge use |
+| `touching: one_body` | no radial sector of the edge takes the new edge use |
+| `all_bodies_touched` in place of the target | `smlib_boolean_union_all`: no radial sector of the edge takes the new edge use |
+| Both profiles as `operation: new`, then `solid.combine` | the new body fails SMLib's check: 2 failures of test #34 |
+| Each profile as `operation: new`, then one or two `solid.combine` | the same, at profile 6 |
+| Profile 6 with the sliver regions 7, 8 and 9 of the same sketch (as one new body) | the same 2 failures of test #34 |
+| Join of profiles 1, 6 and 9, or 1, 6, 7, 8 and 9 | cannot relate two edges 0.00002 mm apart, or needs vertex tolerance 0.76 mm |
+| Profile by its curves without `s4`, or with `s3` | no profile of Sketch25 is bounded by these curves |
+| `s4` (or `s4` and `s3`) deleted from the sketch, then the join by point | unknown profile at the point (the region opens) |
+
+No code changed. Items 119 to 220 of group A keep their fallback, because `Body` still comes from the STEP import of item 112.
+The minimal repro for upstream drafts U1 and U6 is profile 6 of Sketch25 with `operation: new`.
 
 ### Task 2: Blend fillet edge sets together [sonnet, no dependency]
 
@@ -350,7 +388,8 @@ Each draft needs a minimal repro from Phase 2 before anyone sends it. I wrote th
   `body.repair` lowers the failed tests from 5 to 1 and cannot clear test #34. Every later operation on the body is refused
   with "SMLib's check fails it as it was before this feature". Ask for: an operation that accepts an input that fails only
   this test, or a repair for it. The same STEP data also gives the warning marks that the user sees in SolidCraft.
-  Needs: the file `results/112.step` as a repro.
+  Needs: the file `results/112.step` as a repro. Task 1 found the source: profile 6 of Sketch25 alone, as a new body,
+  fails the same test #34 (see "Task 1 result").
 - **U7. `solid.fillet` parameter `edge_radii` has no description.**
   The command text lists the parameter and does not explain it. Ask for the meaning (used by task 2).
 
