@@ -1,7 +1,7 @@
 # Acceptance of version 1
 
 This page gives the result of each acceptance line of the spec. The test design is the police station "Body" design with
-236 timeline items. The conversion ran on SolidCraft 0.61.0 (run 19, after the work on fewer fallbacks). The bundle, the `.sc`
+236 timeline items. The conversion ran on SolidCraft 0.61.0 (run 21, after the work on fewer fallbacks). The bundle, the `.sc`
 file and the report are kept outside the repository.
 
 ## Result
@@ -142,7 +142,7 @@ The component tree matches the Fusion design:
 
 ## Fewer fallbacks
 
-Run 19 (`rerun19-fewer-fallbacks`) has 6 more converted items than the run before it (`rerun17-import-names`: 105 converted,
+Run 21 (`rerun21-final`, equal to run 19) has 6 more converted items than the run before it (`rerun17-import-names`: 105 converted,
 83 fallback). Compared item by item, no item got worse. The final compare is 43 of 43 bodies. The component tree is the
 same: root 31 bodies, `Supports` 12, `Window` 1. The fallback code did not change, so the import names stay.
 
@@ -185,6 +185,6 @@ The report gives the full message and the timeline index of each item.
 ## Files
 
 The bundle is in `C:\source\personal\fusion2solidcraft-acceptance\rerun2\`. The `.sc` file, the report and the log
-are in `C:\source\personal\fusion2solidcraft-acceptance\rerun19-fewer-fallbacks\`.
+are in `C:\source\personal\fusion2solidcraft-acceptance\rerun21-final\`.
 The parameter-change test used the `.sc` file of the earlier conversion in
 `C:\source\personal\fusion2solidcraft-acceptance\rerun4\`.
