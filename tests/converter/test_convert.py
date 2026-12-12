@@ -39,7 +39,7 @@ def test_check_failure_goes_to_fallback(make_bundle):
     def off(session, params):
         result = grow(session, params)
         body = session.bodies[params.get("body_name") or "Body1"]
-        body["volume_mm3"] *= 1.001
+        body["volume_mm3"] *= 1.05
         return result
 
     session.effects["solid.extrude"] = off

@@ -59,19 +59,70 @@ def test_feature_check_undecided_compare_falls_back(make_bundle):
     assert "could not compare" in report.items[1]["losses"][0].message
 
 
-def test_feature_compare_runs_only_when_counts_are_the_only_difference(make_bundle):
-    session = counts_only(fake(), 0.0)
+def scaled_volume(session, factor, area=1.0):
+    """The plate that SolidCraft builds has its volume and area scaled by `factor` and `area`."""
     build = session.effects["solid.extrude"]
 
     def off(s, params):
         result = build(s, params)
-        s.bodies[params["body_name"]]["volume_mm3"] *= 1.001
+        s.bodies[params["body_name"]]["volume_mm3"] *= factor
+        s.bodies[params["body_name"]]["area_mm2"] *= area
         return result
 
     session.effects["solid.extrude"] = off
+    return session
+
+
+def test_small_volume_difference_passes_when_the_shape_proof_holds(make_bundle):
+    session = scaled_volume(counts_only(fake(), 0.001, edges=12), 1.001)
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "converted"
+    assert report.items[1]["losses"] == []
+    notes = [w for w in report.warnings if "volume" in w]
+    assert len(notes) == 1 and notes[0].startswith("timeline item 1 (Extrude1): Body1: volume 1001 mm3, Fusion 1000 mm3")
+    assert len(session.calls("compare")) == 1
+    assert ("restore", "shape") in session.log
+
+
+def test_small_area_difference_passes_when_the_shape_proof_holds(make_bundle):
+    session = scaled_volume(counts_only(fake(), 0.001, edges=12), 1.0, area=1.005)
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "converted"
+    assert any("area" in w for w in report.warnings)
+
+
+def test_volume_difference_fails_when_the_deviation_is_over_the_limit(make_bundle):
+    session = scaled_volume(counts_only(fake(), 0.5, edges=12), 1.001)
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "fallback"
+    message = report.items[1]["losses"][0].message
+    assert "volume" in message and "deviate by up to 0.5 mm" in message
+    assert session.bodies["Body1"]["shape"] == "fusion"
+
+
+def test_volume_difference_over_the_pairing_limit_is_not_compared(make_bundle):
+    session = scaled_volume(counts_only(fake(), 0.0, edges=12), 1.05)
     report, _ = run(plate_bundle(make_bundle), session)
     assert report.items[1]["status"] == "fallback"
     assert "volume" in report.items[1]["losses"][0].message
+    assert session.calls("compare") == []
+
+
+def test_volume_difference_with_another_bounding_box_is_not_compared(make_bundle):
+    session = counts_only(fake(), 0.0, edges=12)
+    build = session.effects["solid.extrude"]
+
+    def moved(s, params):
+        result = build(s, params)
+        body = s.bodies[params["body_name"]]
+        body["volume_mm3"] *= 1.001
+        body["bbox"] = {"min": body["bbox"]["min"], "max": [v + 0.5 for v in body["bbox"]["max"]]}
+        return result
+
+    session.effects["solid.extrude"] = moved
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "fallback"
+    assert "bounding box" in report.items[1]["losses"][0].message
     assert session.calls("compare") == []
 
 
