@@ -86,6 +86,39 @@ def test_projected_edge_names_its_body(make_bundle):
     assert [p["params"]["ref"] for p in project] == [{"edge": [10.0, 0.0, 0.0], "body": "Body1"}]
 
 
+def test_projected_edge_with_other_ends_is_drawn_and_fixed(make_bundle):
+    """The edge of Body1 at the point runs 0 to 20 mm. The Fusion curve runs 0 to 10 mm, so the projection is not Fusion's
+    curve."""
+    session = fake()
+    session.topo["Body1"] = box_topology("Body1", PLATE)
+    sketch = rect_sketch(2, w=1.0)
+    sketch["curves"][0]["projected_from"] = {"kind": "edge", "point": [0.5, 0.0, 0.0], "body": "t1"}
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
+                timeline_item(2, "Sketch2", "Sketch")]
+    path = make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: rect_sketch(0), 2: sketch},
+                       results={1: [box_cm("t1", "Body1", PLATE)]}, steps={1: b"STEP-1"})
+    run(path, session)
+    last = session.calls("batch")[-1][1]
+    assert "sketch.project" not in [s["command"] for s in last]
+    assert {"command": "sketch.constraint.fix", "params": {"entities": ["f_l0"], "fixed": True}} in last
+
+
+def test_projected_edge_with_the_same_ends_on_a_turned_plane_is_projected(make_bundle):
+    """The sketch lies on the XZ plane. Its curve runs along the top front edge of Body1, from (0, 0, 5) to (20, 0, 5) mm."""
+    session = fake()
+    session.topo["Body1"] = box_topology("Body1", PLATE)
+    sketch = rect_sketch(2)
+    sketch["transform"] = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1]
+    sketch["curves"][0]["geometry"] = {"start": [0, 0.5, 0], "end": [2, 0.5, 0]}
+    sketch["curves"][0]["projected_from"] = {"kind": "edge", "point": [1.0, 0.0, 0.5], "body": "t1"}
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
+                timeline_item(2, "Sketch2", "Sketch")]
+    path = make_bundle(timeline, features={1: extrude_feature(1, "Extrude1")}, sketches={0: rect_sketch(0), 2: sketch},
+                       results={1: [box_cm("t1", "Body1", PLATE)]}, steps={1: b"STEP-1"})
+    run(path, session)
+    assert "sketch.project" in [s["command"] for s in session.calls("batch")[-1][1]]
+
+
 def test_projected_curve_that_does_not_resolve_is_drawn_and_fixed(make_bundle):
     session = fake()
     sketch = rect_sketch(0)

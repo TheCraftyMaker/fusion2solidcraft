@@ -38,15 +38,15 @@ def test_curve_map_leaves_out_projected_curves():
 
 
 def test_only_edge_sources_are_projected_once():
-    def line(cid, source):
-        return curve(cid, "SketchLine", {"start": [0, 0, 0], "end": [1, 0, 0]}, reference=True, projected_from=source)
+    def line(cid, source, y=0):
+        return curve(cid, "SketchLine", {"start": [0, y, 0], "end": [1, y, 0]}, reference=True, projected_from=source)
 
     edge = {"kind": "edge", "point": [0.5, 0, 0], "body": None}
     curves = [
         line("a", edge),
         line("b", dict(edge)),
-        line("c", {"kind": "face", "point": [0.5, 0, 0], "body": None}),
-        line("d", {"kind": "vertex", "point": [0, 0, 0], "body": None}),
+        line("c", {"kind": "face", "point": [0.5, 1, 0], "body": None}, y=1),
+        line("d", {"kind": "vertex", "point": [0, 2, 0], "body": None}, y=2),
     ]
     steps, losses = sketch_steps(2, sketch(curves), PMAP)
     assert losses == []

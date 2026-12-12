@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Optional, Sequence
+from typing import List, Optional, Sequence
 
 from .vectors import dot, norm, sub, unit
 
@@ -103,10 +103,9 @@ def edge_distance(edge: dict, faces_by_name: dict, p: Sequence[float]) -> float:
     return mid if circle is None else min(circle, mid)
 
 
-def edge_at(ctx, body: str, point_mm_: Sequence[float]) -> bool:
-    """True when an edge of the SolidCraft body lies at the point (a projected sketch curve's source)."""
+def edges_at(ctx, body: str, point_mm_: Sequence[float]) -> List[dict]:
+    """The edges of the SolidCraft body that lie at the point (a projected sketch curve's source)."""
     topo = ctx.topology(body)
     faces_by_name = {f.get("name"): f for f in topo.get("faces", [])}
-    return any(
-        not is_seam(e) and edge_distance(e, faces_by_name, point_mm_) <= POINT_TOL_MM for e in topo.get("edges", [])
-    )
+    return [e for e in topo.get("edges", [])
+            if not is_seam(e) and edge_distance(e, faces_by_name, point_mm_) <= POINT_TOL_MM]
