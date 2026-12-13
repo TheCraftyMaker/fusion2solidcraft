@@ -12,7 +12,7 @@ Each row is one Fusion item or one option group of an item. The columns are:
   For a feature type, the cell gives "used / converted natively".
 - **Export:** does the add-in record what a native build needs? `yes`, `part` or `no`.
 - **Mapper:** does a converter mapper build it? `yes`, `part` or `no`.
-- **SolidCraft:** the SolidCraft 0.61.0 command that can carry it, from `find_commands`. `none found` means that a search
+- **SolidCraft:** the SolidCraft 0.63.0 command that can carry it, from `find_commands`. `none found` means that a search
   found no command.
 - **Status:** the first missing link, in the order export, mapper, SolidCraft.
 
@@ -37,6 +37,8 @@ not "wrong geometry".
   `export_sketches.py`, `sketch_curves.py`, `export_params.py`, `export_components.py`).
 - The bundle schema: `converter/fusion2solidcraft/schema/`.
 - The mappers: `converter/fusion2solidcraft/mappers/` and the sketch modules `sketch_*.py`.
+- SolidCraft 0.63.0: the command list from `solidcraft-cli commands --schemas`. It confirms each `none found` and
+  each missing option in the rows below.
 - SolidCraft 0.61.0: `find_commands`, with `detail: true` for `solid.fillet`, `solid.shell`, `solid.hole`, `solid.loft`,
   `solid.chamfer` and `solid.draft`. For the other rows, the short form of the command was read. Each mapper task in the plan reads
   the full form of each command before a mapper uses it.
@@ -47,9 +49,9 @@ not "wrong geometry".
 | --- | --- |
 | `done` | 46 |
 | `partial` | 13 |
-| `no-export` | 73 |
+| `no-export` | 74 |
 | `no-mapper` | 20 |
-| `no-sc` | 11 |
+| `no-sc` | 10 |
 | `out` | 7 |
 | Total | 170 |
 
@@ -313,7 +315,7 @@ The acceptance test shows that `body_wall_thickness` drives only the sketch dime
 | Joint origin | - | no | no | `joint.origin` | `no-export` |
 | Rigid group | - | no | no | `joint.rigid_group` | `no-export` |
 | Motion link | - | no | no | `joint.motion_link` | `no-export` |
-| Contact set | - | no | no | `contact_sets` flag of `joint.sweep` only | `no-sc` |
+| Contact set | - | no | no | `contact.create`, `contact.edit` | `no-export` |
 | Drive joints and motion studies | - | no | no | none | `out` |
 
 Motion studies are animations, not geometry. They are out of scope.

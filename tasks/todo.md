@@ -4,12 +4,14 @@
 and is ready to publish or contribute. The Minipolis designs stay the main acceptance test.
 
 **Baseline:** main at a0ff0c9. Police "Body" run 21 (`rerun21-final`): 111 converted, 77 fallback, 48 sketches. Final
-compare 43 of 43. Suite: 808 passed, 3 skipped. SolidCraft 0.61.0.
+compare 43 of 43. Suite: 808 passed, 3 skipped. Run 21 used SolidCraft 0.61.0.
+The installed SolidCraft is 0.63.0. A police run of main on 0.63.0 gives the same status for all 236 items.
 
 **Inputs:** `docs/coverage.md` (what converts today, 170 rows), `docs/test-corpus.md` (the test designs),
 `tasks/upstream-drafts.md` (SolidCraft gaps, not sent). Earlier plans: `tasks/todo-v1.md`, `tasks/todo-v2.md`.
 
-**Status of this plan:** approved by the user on 2026-12-13. No task has started.
+**Status of this plan:** approved by the user on 2026-12-13. Phase 1 is in progress. Each task branch waits for the
+user's merge.
 
 ## Rules for every task
 
@@ -28,7 +30,7 @@ C:\source\personal\fusion2solidcraft-wt\<task> on branch cov/<task>. Read C:\Use
 docs/coverage.md, docs/test-corpus.md and tasks/todo.md in full first.
 Write the tests first and watch them fail. Use only the Python standard library at run time. Keep comments few.
 Keep doc lines under 140 characters. Do not merge, push, open Fusion, download or send anything.
-Before a mapper uses a SolidCraft command, run find_commands with detail: true and read all its parameters (SolidCraft 0.61.0).
+Before a mapper uses a SolidCraft command, run find_commands with detail: true and read all its parameters (SolidCraft 0.63.0).
 After the change: run `python -m pytest` and have a fresh reviewer subagent review the diff against the same files.
 Update the rows of docs/coverage.md that the task changes. Report the rows that changed status, with the test as proof.
 ```
@@ -40,13 +42,13 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 
 | # | Task | Model | Depends on | Runs with | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1.1 | Pick resolver study (group E, 30 items) | haiku, then sonnet | none | 1.2 to 1.6 | Not Started |
-| 1.2 | Construction geometry in the add-in and the mapper | sonnet | Gate F for its test | 1.1, 1.3 to 1.6 | Not Started |
-| 1.3 | Derive with several bodies; Move of a hidden body | sonnet | none | 1.1, 1.2, 1.4 to 1.6 | Not Started |
-| 1.4 | Text extrudes (items 209 and 210) | sonnet | none | 1.1 to 1.3, 1.5, 1.6 | Not Started |
-| 1.5 | Parameter links (formula dimensions, rerun of the change test) | sonnet | none | 1.1 to 1.4, 1.6 | Not Started |
-| 1.6 | Suppressed items built and suppressed | sonnet | none | 1.1 to 1.5 | Not Started |
-| 1.7 | The other Minipolis designs | haiku, then sonnet | the user's exports | 1.1 to 1.6 | Not Started |
+| 1.1 | Pick resolver study (group E, 30 items) | haiku, then sonnet | none | 1.2 to 1.6 | Completed |
+| 1.2 | Construction geometry in the add-in and the mapper | sonnet | Gate F for its test | 1.1, 1.3 to 1.6 | Blocked |
+| 1.3 | Derive with several bodies; Move of a hidden body | sonnet | none | 1.1, 1.2, 1.4 to 1.6 | Completed |
+| 1.4 | Text extrudes (items 209 and 210) | sonnet | none | 1.1 to 1.3, 1.5, 1.6 | Completed |
+| 1.5 | Parameter links (formula dimensions, rerun of the change test) | sonnet | none | 1.1 to 1.4, 1.6 | Completed |
+| 1.6 | Suppressed items built and suppressed | sonnet | Gate F for its test | 1.1 to 1.5 | Blocked |
+| 1.7 | The other Minipolis designs | haiku, then sonnet | the user's exports | 1.1 to 1.6 | Blocked |
 | 1.8 | Minipolis integration run and docs | sonnet | 1.1 to 1.7 | none | Not Started |
 | 2.0 | One module for each feature type (add-in, schema) | sonnet | none | 2.1 | Not Started |
 | 2.1 | Corpus harness and coverage count | sonnet | none | 2.0 | Not Started |
@@ -197,7 +199,8 @@ Part 2 (sonnet): add each new feature type or option that a design uses to docs/
 ```text
 Merge the Phase 1 branches into a branch cov/phase1 (not main). Run python -m pytest. Convert every Minipolis bundle and
 compare item by item with the last accepted report: no item may go from converted to fallback, every final compare must
-pass, the component trees must match. Update docs/acceptance-v1.md, README.md and docs/coverage.md. Run the humanizer and
+pass, the component trees must match. Write the SolidCraft version of the run in docs/acceptance-v1.md. Update
+docs/acceptance-v1.md, README.md and docs/coverage.md. Run the humanizer and
 ste skills on the docs. Report the counts per design and the branch.
 ```
 
@@ -315,7 +318,8 @@ Tests first. Done: make_assembly's component tree matches Fusion.
 Goal: record and rebuild joints (7 types, offsets, angle, limits, values), as-built joints, joint origins, rigid groups
 and motion links. Opus writes a design note first: how a Fusion joint's two geometry inputs (JointGeometry: key point,
 face, edge) map to joint.create origins, and how to check a joint (the occurrence transforms after the rebuild must equal
-Fusion's). Then sonnet implements it. Contact sets fall back (U17).
+Fusion's). Then sonnet implements it. Contact sets
+need their own export and `contact.create`.
 Done: make_assembly converts with its joints; each occurrence transform matches to 1e-6.
 ```
 
