@@ -343,7 +343,12 @@ Fusion's library names and SolidCraft's library names differ. A mapping table is
 | Direct design (no timeline) | - | no | no | `file.insert_step` | `no-export` |
 
 A linked feature is read through the feature it comes from. The mapper refuses an item with more than one source.
-Police item 187 (Extrude42) is linked and falls back on a face pick.
+Police item 187 (Extrude42) is linked and converts.
+
+A face pick is a world point that SolidCraft snaps to the nearest face. The converter sends the point only when it is on no
+other face. A planar face with straight edges that lacks the point does not count. A Fusion NURBS face matches the one
+analytic face at the point when the areas differ by less than 1 %. A point on the edge between two faces is replaced by the
+centroid of the face that matches. An edge pick and a pick on a cylinder or other curved face stay strict.
 
 A suppressed feature gets the loss "the item is suppressed in Fusion" and counts as a fallback. The converter builds
 nothing for it, so a user cannot turn it on later in SolidCraft. The better result is the feature, built and then suppressed
