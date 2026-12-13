@@ -128,12 +128,15 @@ class FakeSession:
     def activate(self, component):
         self.log.append(("activate", component))
 
-    def import_step(self, data, names, component=0, feature_name=None):
+    def import_step(self, data, names, component=0, feature_name=None, body_index=None):
         self.feature_names.append(feature_name)
-        self.log.append(("import_step", data, list(names)) + (() if component == 0 else (component,)))
+        self.log.append(("import_step", data, list(names)) + (() if component == 0 else (component,))
+                        + (() if body_index is None else ({"body_index": body_index},)))
         if self.import_error is not None:
             raise self.import_error
         made = self.step_bodies[data]
+        if body_index is not None:
+            made = made[body_index:body_index + 1]
         if len(made) != len(names):
             raise ValueError("the STEP data holds %d bodies but %d names were given" % (len(made), len(names)))
         if set(names) & set(self.bodies):
