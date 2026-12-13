@@ -45,7 +45,7 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 1.3 | Derive with several bodies; Move of a hidden body | sonnet | none | 1.1, 1.2, 1.4 to 1.6 | Not Started |
 | 1.4 | Text extrudes (items 209 and 210) | sonnet | none | 1.1 to 1.3, 1.5, 1.6 | Not Started |
 | 1.5 | Parameter links (formula dimensions, rerun of the change test) | sonnet | none | 1.1 to 1.4, 1.6 | Not Started |
-| 1.6 | Suppressed items built and suppressed | sonnet | none | 1.1 to 1.5 | Not Started |
+| 1.6 | Suppressed items built and suppressed | sonnet | none | 1.1 to 1.5 | In Progress (Gate F) |
 | 1.7 | The other Minipolis designs | haiku, then sonnet | the user's exports | 1.1 to 1.6 | Not Started |
 | 1.8 | Minipolis integration run and docs | sonnet | 1.1 to 1.7 | none | Not Started |
 | 2.0 | One module for each feature type (add-in, schema) | sonnet | none | 2.1 | Not Started |

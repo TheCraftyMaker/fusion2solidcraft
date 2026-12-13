@@ -46,14 +46,14 @@ not "wrong geometry".
 | Status | Rows |
 | --- | --- |
 | `done` | 46 |
-| `partial` | 13 |
+| `partial` | 14 |
 | `no-export` | 73 |
 | `no-mapper` | 20 |
 | `no-sc` | 11 |
 | `out` | 7 |
-| Total | 170 |
+| Total | 171 |
 
-The counts come from the tables below. The police design uses 51 of the 170 rows. The other 119 rows are not tested by it.
+The counts come from the tables below. The police design uses 51 of the 171 rows. The other 120 rows are not tested by it.
 
 ## 1. Solid features
 
@@ -337,6 +337,7 @@ Fusion's library names and SolidCraft's library names differ. A mapping table is
 | Health gate (refuse a broken design) | 236 | yes | yes | not needed | `done` |
 | Linked features | 1 / 0 | yes | part | as the source feature | `partial` |
 | Suppressed feature | - | yes | part | `timeline.suppress` | `partial` |
+| Suppressed sketch | - | yes | yes | `timeline.suppress` | `partial` |
 | Timeline groups | - | yes | no | `timeline.group` | `no-mapper` |
 | Rollback marker position | - | no | no | `timeline.rollback` | `no-export` |
 | Body visibility (hidden bodies) | 1 | yes | yes | hidden in the `.sc` file | `done` |
@@ -345,9 +346,17 @@ Fusion's library names and SolidCraft's library names differ. A mapping table is
 A linked feature is read through the feature it comes from. The mapper refuses an item with more than one source.
 Police item 187 (Extrude42) is linked and falls back on a face pick.
 
-A suppressed feature gets the loss "the item is suppressed in Fusion" and counts as a fallback. The converter builds
-nothing for it, so a user cannot turn it on later in SolidCraft. The better result is the feature, built and then suppressed
-with `timeline.suppress`. A suppressed sketch is skipped in the same way.
+A suppressed feature is built at its place in the timeline and then suppressed with `timeline.suppress`, so the user can turn
+it on later. Its report status is `suppressed`. Nothing is checked, because Fusion gives no result bodies for a suppressed
+feature. The old outcome stays (fallback, with the loss "the item is suppressed in
+Fusion, so it changes nothing"), in these cases:
+
+- the mapper needs the result bodies, for example the body names of a new-body extrude;
+- the design has components, because Fusion does not say which component a suppressed item belongs to;
+- SolidCraft refuses a step or gives no feature id (the converter then restores the design before the item).
+
+A suppressed sketch is built and suppressed after the last item, so a suppressed feature that uses it can be built first.
+Neither case is proven live: the fixture script `make_timeline.py` waits for Gate F. The police design has no suppressed item.
 
 ## 12. Configurations
 
@@ -370,7 +379,7 @@ These are findings of this study, not features. Each one has a task in the plan.
    So a plain fillet is written as "Rule", and the mapper accepts "Rule" for that reason. The add-in can write a rule fillet
    as "Constant", and the mapper then maps it as a plain fillet. It can write a full round as "Chord". The order of the
    stubs suggests 0, 1, 2. The stubs do not give the numbers. Task 2.14 confirms the numbers in Fusion before it changes the names.
-2. **Suppressed features are not built.** See section 11.
+2. **Some suppressed items are not built.** See section 11.
 3. **Text parameters are dropped without a loss.** `read_parameters` puts them in `read_errors`. The converter reports no
    loss for them.
 4. **Driven dimensions are sent as driving.** See section 7.

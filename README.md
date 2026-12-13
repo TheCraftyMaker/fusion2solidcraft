@@ -100,7 +100,7 @@ When SolidCraft refuses the move, which it does for a component that has more th
 
 The report is a JSON file. It holds these keys:
 
-- `items`: one entry for each timeline item, with its index, name, and status (`converted`, `fallback`, or `sketch`).
+- `items`: one entry for each timeline item, with its index, name, and status (`converted`, `fallback`, `sketch`, or `suppressed`).
   Each entry has its losses. A loss has a code, a message, and a suggestion.
 - `counts`, `efficiency`, and `solid_efficiency`: the number of items for each status, and the share of items that converted.
 - `final_check`: the compare with `export.step`, with `ok`, `reasons`, and `notes`.
