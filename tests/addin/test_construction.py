@@ -198,3 +198,12 @@ def test_the_reader_returns_properties_picks_and_unreadable():
     props, picks, unreadable = read_construction(Reader(), fx.Obj(
         "ConstructionPoint", definition=definition("ConstructionPointPointDefinition", pointEntity=vertex((1, 2, 3)))))
     assert props["definition"]["method"] == "Point" and len(picks) == 1 and unreadable == []
+
+
+def test_a_point3d_property_gives_a_point_pick():
+    rec = record("ConstructionAxisPerpendicularAtPointDefinition", "ConstructionAxis", face=fx.face(BODY),
+                 point=fx.Obj("Point3D", x=1.0, y=2.0, z=3.0))
+    assert roles(rec) == {"face": "face", "point": "point"}
+    assert {p["role"]: p for p in rec["picks"]}["point"]["point_cm"] == [1.0, 2.0, 3.0]
+    assert "unreadable_picks" not in rec["properties"]
+    check_schema(rec)

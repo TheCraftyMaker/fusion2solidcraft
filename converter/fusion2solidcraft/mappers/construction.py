@@ -22,7 +22,7 @@ ORIGIN_PLANES = {"XY": (0.0, 0.0, 1.0), "XZ": (0.0, 1.0, 0.0), "YZ": (1.0, 0.0, 
 ORDINALS = ("One", "Two", "Three")
 LINES = ("edge", "axis")
 PLANES = ("plane", "face")
-POINTS = ("vertex", "construct_point")
+POINTS = ("vertex", "construct_point", "point")
 
 
 def recorded(ctx: FeatureContext) -> Optional[dict]:
@@ -74,6 +74,8 @@ def _ref(ctx: FeatureContext, pick: dict):
         return pick["name"]
     if kind == "axis":
         return pick["name"]
+    if kind == "point":
+        return {"point": point_mm(pick["point_cm"])}
     if kind == "construct_point":
         return {"construct_point": pick["name"]}
     raise NotMapped(f"a {kind} pick has no mapping")

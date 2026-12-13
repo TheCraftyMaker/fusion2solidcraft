@@ -59,7 +59,8 @@
               "vertex",
               "plane",
               "axis",
-              "construct_point"
+              "construct_point",
+              "point"
             ]
           },
           "role": {

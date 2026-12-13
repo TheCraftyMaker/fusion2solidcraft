@@ -96,3 +96,17 @@ def test_a_failing_pick_goes_to_unreadable_and_keeps_the_others():
     picks, unreadable = read_picks(feature, [("splitBodies", "bodies"), ("splittingTool", "tool")])
     assert [p["kind"] for p in picks] == ["body"]
     assert unreadable == ["SketchLine"]
+
+
+def _circle(start, end):
+    """A closed edge: its first and last point are the same."""
+    def at(t):
+        return True, fx.P(1.0 if t in (start, end) else t, 0.0, 0.0)
+    evaluator = fx.Obj("CurveEvaluator3D", getParameterExtents=lambda: (True, start, end), getPointAtParameter=at)
+    return fx.Obj("BRepEdge", body=fx.body(), length=3.0, geometry=fx.Obj("Circle3D"), evaluator=evaluator)
+
+
+def test_closed_edge_pick_is_not_at_the_seam():
+    """The middle of a parameter range that runs from -pi to pi is the seam vertex, which also lies on the seam edge."""
+    assert edge_pick(_circle(-3.0, 3.0))["point_cm"] == [-1.5, 0.0, 0.0]
+    assert edge_pick(_circle(0.0, 4.0))["point_cm"] == [1.0, 0.0, 0.0]

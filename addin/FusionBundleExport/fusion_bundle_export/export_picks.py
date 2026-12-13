@@ -24,10 +24,16 @@ def face_pick(face, role=None):
 
 
 def edge_pick(edge, role=None):
-    """World point at the middle of the edge, curve type and length."""
+    """World point at the middle of the edge, curve type and length.
+
+    A closed edge (a circle) has its seam at the middle of a parameter range that is symmetric about zero, and a point
+    there also lies on the seam edge of the face. So a closed edge gives the point a quarter of the way along."""
     evaluator = edge.evaluator
     _, start, end = evaluator.getParameterExtents()
-    _, middle = evaluator.getPointAtParameter((start + end) / 2)
+    _, first = evaluator.getPointAtParameter(start)
+    _, last = evaluator.getPointAtParameter(end)
+    closed = max(abs(a - b) for a, b in zip(point(first), point(last))) < 1e-9
+    _, middle = evaluator.getPointAtParameter(start + (end - start) * (0.25 if closed else 0.5))
     rec = {"kind": "edge", "token": edge.entityToken, "body_token": native_token(edge.body),
            "point_cm": point(middle), "curve": short_type(edge.geometry), "length_cm": edge.length}
     return _with_role(rec, role)
@@ -84,6 +90,11 @@ def _geometry(obj, build):
         return {}
 
 
+def point_pick(p, role=None):
+    """A bare Point3D, as a definition gives it: a world point in cm."""
+    return _with_role({"kind": "point", "point_cm": point(p)}, role)
+
+
 def vertex_pick(vertex, role=None):
     rec = {"kind": "vertex", "token": vertex.entityToken, "body_token": native_token(vertex.body),
            "point_cm": point(vertex.geometry)}
@@ -116,7 +127,7 @@ def _with_role(rec, role):
 
 
 _READERS = {"BRepFace": face_pick, "BRepEdge": edge_pick, "BRepBody": body_pick, "Profile": profile_pick,
-            "BRepVertex": vertex_pick, "ConstructionPlane": plane_pick, "ConstructionAxis": axis_pick,
+            "BRepVertex": vertex_pick, "Point3D": point_pick, "ConstructionPlane": plane_pick, "ConstructionAxis": axis_pick,
             "ConstructionPoint": construct_point_pick}
 _READERS.update((name, sketch_curve_pick) for name in _SKETCH_CURVES)
 

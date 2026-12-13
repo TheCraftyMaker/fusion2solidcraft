@@ -291,3 +291,10 @@ def test_axis_and_point_have_a_schema_branch(kind, name):
     from fusion2solidcraft.bundle import _load_schema
     branches = [b for b in _load_schema("feature")["anyOf"] if b.get("properties", {}).get("type") == {"enum": [kind]}]
     assert branches and branches[0]["properties"]["properties"] == {"$ref": "#/definitions/" + name}
+
+
+def test_axis_normal_to_a_face_at_a_point_that_is_not_a_vertex(make_bundle):
+    record = define("PerpendicularAtPoint", [face("face"), pick("point", "point", point_cm=[0.5, 0.5, 1.0])],
+                    type_="ConstructionAxis")
+    (cmd, p), = steps(make_bundle, record)
+    assert cmd == "construct.axis.normal_to_face" and p["point"] == {"point": [5.0, 5.0, 10.0]}
