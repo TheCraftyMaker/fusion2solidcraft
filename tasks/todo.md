@@ -194,6 +194,11 @@ Part 2 (sonnet): add each new feature type or option that a design uses to docs/
 "Minipolis"), and add a task to this plan for each new gap. Do not fix anything in this task.
 ```
 
+Status: partly done. The gas station "Body" (v58) is exported and converted: 100 converted, 56 fallback, 37 sketches,
+final compare passed. It uses no feature or option that the police design does not use, so it adds no new gap. Its Derive
+and its Move of a hidden body are task 1.3. Open: Box (v27, the export did not finish in 30 minutes, Fusion stopped
+responding), Chassis (v26, open in Fusion before the task, not touched) and the two scenes (not started).
+
 ### 1.8 Minipolis integration run and docs [sonnet, last in Phase 1]
 
 ```text
