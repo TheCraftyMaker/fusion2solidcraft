@@ -44,13 +44,16 @@ def read_construction(reader, entity):
         value = reader.get(definition, name)
         if value is None or callable(value):
             continue
-        if _is_expression(value):
-            expressions[name] = {"expression": value.expression, "value": value.value}
-        elif isinstance(value, (bool, int, float, str)):
-            values[name] = value
-        elif _is_entity(value):
-            for item in as_list(value):
-                _add_pick(picks, unreadable, item, name)
+        try:
+            if _is_expression(value):
+                expressions[name] = {"expression": value.expression, "value": value.value}
+            elif isinstance(value, (bool, int, float, str)):
+                values[name] = value
+            elif _is_entity(value):
+                for item in as_list(value):
+                    _add_pick(picks, unreadable, item, name)
+        except PICK_ERRORS as exc:
+            reader.errors.append("%s: %s" % (name, type(exc).__name__))
     record = {"type": short_type(definition), "method": method_name(definition), "expressions": expressions,
               "values": values}
     return {"definition": record}, picks, unreadable

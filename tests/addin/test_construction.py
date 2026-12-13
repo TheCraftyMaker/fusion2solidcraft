@@ -149,7 +149,7 @@ def test_pick_records_of_axis_and_point_entities():
 
 
 def test_a_collection_of_entities_gives_one_pick_for_each_entity():
-    rec = record("ConstructionPointAverageDefinition", "ConstructionPoint",
+    rec = record("ConstructionPointPathDefinition", "ConstructionPoint",
                  points=fx.Coll([vertex((0, 0, 0)), vertex((1, 0, 0))]))
     assert [p["role"] for p in rec["picks"]] == ["points", "points"]
 
@@ -173,6 +173,14 @@ def test_an_attribute_that_does_not_read_is_recorded_as_an_error():
     assert rec["picks"][0]["name"] == "XY"
 
 
+def test_a_collection_that_does_not_read_is_recorded_as_an_error():
+    class Broken(fx.Coll):
+        def item(self, i):
+            raise RuntimeError("invalid")
+    rec = record("ConstructionPointCenterDefinition", "ConstructionPoint", circularEntity=Broken([None]))
+    assert rec["properties"]["read_errors"] == ["circularEntity: RuntimeError"]
+
+
 def test_an_entity_with_no_record_kind_is_listed_as_unreadable():
     rec = record("ConstructionPlaneOffsetDefinition", "ConstructionPlane", planarEntity=fx.Obj("Weird"),
                  offset=param("1", 1.0))
@@ -188,5 +196,5 @@ def test_an_item_with_no_definition_keeps_an_empty_record():
 
 def test_the_reader_returns_properties_picks_and_unreadable():
     props, picks, unreadable = read_construction(Reader(), fx.Obj(
-        "ConstructionPoint", definition=definition("ConstructionPointPointDefinition", point=vertex((1, 2, 3)))))
+        "ConstructionPoint", definition=definition("ConstructionPointPointDefinition", pointEntity=vertex((1, 2, 3)))))
     assert props["definition"]["method"] == "Point" and len(picks) == 1 and unreadable == []

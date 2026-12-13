@@ -14,7 +14,7 @@ def attempt(label, make):
     """The result of make(), or None when Fusion refuses it. The reason is kept for the printed line."""
     try:
         return make()
-    except RuntimeError as err:  # the Fusion API raises RuntimeError when it refuses a definition
+    except (RuntimeError, TypeError) as err:  # RuntimeError: Fusion refuses; TypeError: an earlier item was not built
         FAILED.append("%s: %s" % (label, str(err).splitlines()[0] if str(err) else type(err).__name__))
         return None
 
@@ -68,6 +68,7 @@ def build_planes(root, planes, body, cylinder):
     add("two_planes", lambda i: i.setByTwoPlanes(root.xYConstructionPlane, made["offset_xy"]))
     add("two_edges", lambda i: i.setByTwoEdges(vertical[0], vertical[1]))
     add("three_points", lambda i: i.setByThreePoints(top.vertices.item(0), top.vertices.item(1), top.vertices.item(2)))
+    add("offset_through_point", lambda i: i.setByOffsetThroughPoint(root.xYConstructionPlane, top.vertices.item(0)))
     add("tangent", lambda i: i.setByTangent(wall, s.expr("0 deg"), root.xYConstructionPlane))
     add("distance_on_path", lambda i: i.setByDistanceOnPath(top_edges[0], s.expr("0.5")))
     add("tangent_at_point", lambda i: i.setByTangentAtPoint(wall, top.vertices.item(0)))

@@ -191,7 +191,7 @@ Fusion has six hem types. The short form of `sheet.hem` shows one length and one
 | Item | Police | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
 | Construction plane: offset from an origin plane | 1 / 0 | yes | yes | `construct.plane.offset` | `partial` |
-| Construction plane: offset from a face or a plane | - | yes | yes | `construct.plane.offset` | `partial` |
+| Construction plane: offset from a face or a construction plane (the side of the offset is not known) | - | yes | no | `construct.plane.offset` | `no-mapper` |
 | Construction plane: offset through a point | - | yes | yes | `construct.plane.offset` (`through`) | `partial` |
 | Construction plane: at an angle, midplane, two edges, three points | - | yes | yes | `construct.plane.*` | `partial` |
 | Construction plane: tangent, distance on a path | - | yes | yes | `construct.plane.tangent`, `.along_path` | `partial` |
@@ -216,7 +216,8 @@ The API has these methods:
 The add-in reads the definition object of each item (`ConstructionPlaneOffsetDefinition` and the others). It records the
 method (the class name without `Construction<Kind>` and `Definition`), the expressions, the other values and each entity
 as a pick with the definition property as its role. An entity is a face, edge, vertex, origin or construction plane, axis
-or construction point. A path, a sketch point and a sketch curve have no mapping yet, so a method that uses one falls back.
+or construction point. An offset from a face or a construction plane falls back: Fusion measures it along the normal
+of the base, and SolidCraft's normal for that base is not known. An axis through a curved edge falls back too. A path, a sketch point and a sketch curve have no mapping yet, so a method that uses one falls back.
 `mappers/construction.py` maps a recorded definition. A bundle from an add-in that recorded no definition goes through the
 old path in `mappers/plane.py`: an offset plane is found from its model parameters and from the sketches that lie on it.
 

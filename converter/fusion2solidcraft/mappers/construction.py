@@ -3,7 +3,7 @@
 The record has `properties.definition` (type, method, expressions, values) and the entities of the method as picks, with
 the property name of the definition as role. A method maps when SolidCraft has a construct command for it and every
 entity is a pick that SolidCraft can name: an origin or construction plane or axis by name, a construction point by
-name, a face, edge or vertex by its world point. A body pick goes through the same checks as other face and edge picks.
+name, a face, edge or vertex by its world point. A face or edge pick goes through the same checks as the picks of other features.
 
 A method with no mapping, a definition that did not read, or a wrong number of entities makes the item fall back.
 """
@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ..context import FeatureContext, NotMapped
-from ..picks import Unresolved, resolve_edge, resolve_face
+from ..picks import Unresolved, curve_kind, resolve_edge, resolve_face
 from ..topology import POINT_TOL_MM
 from ..units import point_mm
 from ..vectors import dot, norm, sub
@@ -49,16 +49,6 @@ def _by_kind(picks: List[dict], kinds: Tuple[str, ...]) -> List[dict]:
     return sorted((p for p in picks if p.get("kind") in kinds), key=lambda p: _rank(p.get("role", "")))
 
 
-def _origin_name(name: str) -> str:
-    head = name.split()[0] if name.split() else name
-    return head if head in ORIGIN_PLANES else name
-
-
-def _axis_name(name: str) -> str:
-    head = name.split()[0] if name.split() else name
-    return head if head in ("X", "Y", "Z") else name
-
-
 def _vertex(ctx: FeatureContext, pick: dict) -> List[float]:
     """The world point in mm of a vertex pick, after an edge of its body that ends there was found."""
     token = pick.get("body_token")
@@ -81,9 +71,9 @@ def _ref(ctx: FeatureContext, pick: dict):
     if kind == "vertex":
         return {"vertex": _vertex(ctx, pick)}
     if kind == "plane":
-        return _origin_name(pick["name"])
+        return pick["name"]
     if kind == "axis":
-        return _axis_name(pick["name"])
+        return pick["name"]
     if kind == "construct_point":
         return {"construct_point": pick["name"]}
     raise NotMapped(f"a {kind} pick has no mapping")
@@ -126,12 +116,14 @@ Handler = Callable[[FeatureContext, dict, List[dict]], Tuple[str, dict]]
 def _offset(ctx, d, picks):
     (base,) = _expect(_by_kind(picks, PLANES), 1, "offset plane")
     offset = ctx.length("AlongDistance", _expression(d, "offset", "offset"))
-    if base["kind"] == "plane" and _origin_name(base["name"]) in ORIGIN_PLANES:
-        normal = base.get("normal")
-        if not normal:
-            raise NotMapped("the origin plane records no normal, so the side of the offset is not known")
-        if dot(normal, ORIGIN_PLANES[_origin_name(base["name"])]) < 0:
-            offset = f"-({offset})"
+    if base["kind"] != "plane" or base["name"] not in ORIGIN_PLANES:
+        raise NotMapped("an offset from a face or a construction plane has no mapping: the side of the offset follows "
+                        "a normal that SolidCraft may not share", "construct.plane.offset")
+    normal = base.get("normal")
+    if not normal:
+        raise NotMapped("the origin plane records no normal, so the side of the offset is not known")
+    if dot(normal, ORIGIN_PLANES[base["name"]]) < 0:
+        offset = f"-({offset})"
     return "construct.plane.offset", {"base": _ref(ctx, base), "offset": offset}
 
 
@@ -161,6 +153,12 @@ def _tangent(ctx, d, picks):
     if angle and abs(angle["value"]) > 1e-12:
         params["angle"] = _angle(ctx, angle)
     return "construct.plane.tangent", params
+
+
+def _straight_edge(ctx, d, picks):
+    if any(curve_kind(p.get("curve")) != "line" for p in picks if p.get("kind") == "edge"):
+        raise NotMapped("an axis through a curved edge has no mapping", "construct.axis.edge")
+    return _typed("construct.axis.edge", {"edge": ("edge",)}, "axis through an edge")(ctx, d, picks)
 
 
 def _pair(command: str, kinds: Tuple[str, ...], keys: Tuple[str, ...], what: str) -> Handler:
@@ -204,7 +202,7 @@ PLANE_METHODS: Dict[str, Handler] = {
     "DistanceOnPath": _on_path("plane"),
 }
 AXIS_METHODS: Dict[str, Handler] = {
-    "Edge": _typed("construct.axis.edge", {"edge": ("edge",)}, "axis through an edge"),
+    "Edge": _straight_edge,
     "TwoPoint": _pair("construct.axis.two_points", POINTS, ("a", "b"), "axis through two points"),
     "TwoPlane": _pair("construct.axis.two_planes", PLANES, ("a", "b"), "axis through two planes"),
     "CircularFace": _typed("construct.axis.through_cylinder", {"face": ("face",)}, "axis through a circular face"),

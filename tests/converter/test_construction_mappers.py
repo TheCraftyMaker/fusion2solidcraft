@@ -77,25 +77,14 @@ def test_offset_plane_keeps_a_model_parameter_of_the_item(make_bundle):
     record = plane_record("Offset", [plane("planarEntity")], {"offset": expr("d9", 1.5)})
     params = LIFT + [model_param("d9", "lift", 1.5, "mm", (INDEX, "AlongDistance"))]
     (_, p), = steps(make_bundle, record, params)
-    assert p["offset"] == "(lift)" or p["offset"] == "lift"
+    assert p["offset"] in ("lift", "(lift)")
 
 
-def test_offset_plane_from_a_construction_plane(make_bundle):
-    record = plane_record("Offset", [plane("planarEntity", "Plane1", (0, 0, 1))], {"offset": expr("5 mm", 0.5)})
-    (_, p), = steps(make_bundle, record)
-    assert p["base"] == "Plane1" and p["offset"] == "5 mm"
-
-
-def test_offset_plane_from_a_face(make_bundle):
-    record = plane_record("Offset", [face("planarEntity")], {"offset": expr("5 mm", 0.5)})
-    (_, p), = steps(make_bundle, record)
-    assert p["base"] == {"face": [10.0, 5.0, 10.0]} and p["offset"] == "5 mm"
-
-
-def test_offset_plane_from_a_face_that_the_body_does_not_have(make_bundle):
-    record = plane_record("Offset", [face("planarEntity", (1.0, 0.5, 5.0))], {"offset": expr("5 mm", 0.5)})
-    with pytest.raises(Exception, match="no face"):
-        run(make_bundle, record)
+@pytest.mark.parametrize("base", [plane("planarEntity", "Plane1", (0, 0, 1)), face("planarEntity"),
+                                  plane("planarEntity", "XY bracket", (0, 0, 1))])
+def test_offset_from_a_face_or_a_construction_plane_does_not_map(make_bundle, base):
+    with pytest.raises(NotMapped, match="no mapping"):
+        run(make_bundle, plane_record("Offset", [base], {"offset": expr("5 mm", 0.5)}))
 
 
 def test_offset_plane_needs_its_expression(make_bundle):
@@ -199,6 +188,12 @@ def test_axis_through_an_edge(make_bundle):
     record = define("Edge", [edge_at("edgeEntity", CORNERS[0])], type_="ConstructionAxis")
     assert steps(make_bundle, record) == [("construct.axis.edge", {"edge": {"edge": [0.0, 10.0, 5.0]},
                                                                     "name": "ConstructionAxis1"})]
+
+
+def test_axis_through_a_curved_edge_does_not_map(make_bundle):
+    pick_ = dict(edge_at("edgeEntity", CORNERS[0]), curve="Circle3D")
+    with pytest.raises(NotMapped, match="curved edge"):
+        run(make_bundle, define("Edge", [pick_], type_="ConstructionAxis"))
 
 
 def test_axis_through_two_points(make_bundle):
