@@ -58,7 +58,7 @@ def test_construction_clockwise_and_unsupported_curves():
     curves = [
         curve("a", "SketchLine", {"start": [0, 0, 0], "end": [1, 0, 0]}, construction=True),
         curve("b", "SketchArc", {"center": [0, 0, 0], "start": [1, 0, 0], "end": [0, 1, 0], "normal": [0, 0, -1]}),
-        curve("t", "SketchText", {"text": "x"}),
+        curve("t", "SketchFittedSpline", dict(nurbs([[0, 0, 0], [1, 1, 0], [2, 0, 0]], 2), periodic=True)),
     ]
     steps, losses = sketch_steps(7, sketch(curves), PMAP)
     assert steps[1]["params"]["construction"] is True

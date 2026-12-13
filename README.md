@@ -66,6 +66,14 @@ the add-in did not record stays sharp. The check after the step (volume, area an
 A fillet with one set keeps the plain `radius`. SolidCraft refuses a radius that takes the whole of a face
 it rolls on, and a fillet that it refuses stays a fallback.
 
+### Sketch text
+
+The bundle records a text with its words, height, angle and font, and no position. The converter finds the construction text
+box that Fusion draws around the text and draws the text centred on the middle of that box. It then moves the text so that its
+ink is centred there. A sketch with a text is built turned over (its frame turns 180 degrees about its x axis), because that
+is the frame in which SolidCraft draws the letters that Fusion extrudes. An extrude that picks the text uses
+`profiles: {type: text_regions}`. A text with no text box is not drawn, and the features that use it fall back.
+
 ### The shape check
 
 After a feature, the converter compares the bodies with Fusion's result: face and edge counts, volume, area and bounding box.

@@ -19,6 +19,7 @@ class FakeSession:
         self.step_bodies = {}
         self.dof = 0
         self.profiles = {}
+        self.inspected = {}
         self.restore_error = None
         self.import_error = None
         self.components = []
@@ -71,6 +72,10 @@ class FakeSession:
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
             self.profiles[name] = [{"index": 0, "area_mm2": (max(xs) - min(xs)) * (max(ys) - min(ys)),
                                     "centroid_sketch": [(max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2]}]
+
+    def sketch_inspect(self, sketch):
+        self.log.append(("sketch_inspect", sketch))
+        return self.inspected.get(sketch, {})
 
     def sketch_profiles(self, sketch):
         self.log.append(("sketch_profiles", sketch))

@@ -93,6 +93,10 @@ class SolidCraftSession:
         """The regions of a sketch: index, area_mm2 and centroid_sketch (mm, sketch space) of each."""
         return self._command(CMD_SKETCH_INSPECT, {"sketch": sketch}).get("profiles", [])
 
+    def sketch_inspect(self, sketch):
+        """The raw reply of sketch.inspect: the curves, points and profiles of a sketch, with the link of each text curve."""
+        return self._command(CMD_SKETCH_INSPECT, {"sketch": sketch})
+
     def component_names(self):
         """The names of the components of the design, without the root."""
         listed = self._command(CMD_COMPONENTS, {"compact": True}).get("components", [])
