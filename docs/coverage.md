@@ -356,7 +356,8 @@ Fusion, so it changes nothing"), in these cases:
 - SolidCraft refuses a step or gives no feature id (the converter then restores the design before the item).
 
 A suppressed sketch is built and suppressed after the last item, so a suppressed feature that uses it can be built first.
-Neither case is proven live: the fixture script `make_timeline.py` waits for Gate F. The police design has no suppressed item.
+The fixture `timeline.fusion-bundle` proves both cases live: the four suppressed items convert as `suppressed`, the final compare
+passes, and turning them on gives the volume of the Fusion design. The police design has no suppressed item.
 
 ## 12. Configurations
 
