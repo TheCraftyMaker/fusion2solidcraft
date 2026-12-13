@@ -9,7 +9,7 @@ compare 43 of 43. Suite: 808 passed, 3 skipped. SolidCraft 0.61.0.
 **Inputs:** `docs/coverage.md` (what converts today, 170 rows), `docs/test-corpus.md` (the test designs),
 `tasks/upstream-drafts.md` (SolidCraft gaps, not sent). Earlier plans: `tasks/todo-v1.md`, `tasks/todo-v2.md`.
 
-**Status of this plan:** waiting for the user's approval. No task has started.
+**Status of this plan:** approved by the user on 2026-12-13. No task has started.
 
 ## Rules for every task
 
