@@ -1,414 +1,412 @@
-# Fewer fallbacks: plan
+# Full-featured converter: plan
 
-The first plan (version 1) is in `tasks/todo-v1.md`. This plan starts from main at commit 755b03b.
+**Goal:** `fusion2solidcraft` converts any Fusion design that SolidCraft can carry, with its history and parameters,
+and is ready to publish or contribute. The Minipolis designs stay the main acceptance test.
 
-**Goal:** convert more timeline items of the police station "Body" design natively, with the geometry still proven equal to Fusion's.
-Each native item also removes the warning marks that its STEP import causes in SolidCraft.
+**Baseline:** main at a0ff0c9. Police "Body" run 21 (`rerun21-final`): 111 converted, 77 fallback, 48 sketches. Final
+compare 43 of 43. Suite: 808 passed, 3 skipped. SolidCraft 0.61.0.
 
-**Baseline:** `rerun17-import-names`: 105 converted, 83 fallback, 48 sketches. Final compare 43 of 43, largest deviation 0.0026 mm.
-SolidCraft 0.61.0. Test suite on main: 781 passed, 3 skipped.
+**Inputs:** `docs/coverage.md` (what converts today, 170 rows), `docs/test-corpus.md` (the test designs),
+`tasks/upstream-drafts.md` (SolidCraft gaps, not sent). Earlier plans: `tasks/todo-v1.md`, `tasks/todo-v2.md`.
 
-**Status of this plan:** Phase 1 and Phase 2 are done. See the review at the end.
+**Status of this plan:** approved by the user on 2026-12-13. No task has started.
 
-## Phase 1 result: the 83 fallbacks by root cause
+## Rules for every task
 
-The data are `rerun17-import-names/police-body.report.json` and the bundle `rerun2/police-body.fusion-bundle`.
-The list of the 83 items with their first loss is in the notes folder (`fallback-items-rerun17.txt`).
-Each item is in exactly one group (17 + 5 + 7 + 3 + 30 + 15 + 6 = 83).
+- Work in a git worktree at `C:\source\personal\fusion2solidcraft-wt\<task>` on branch `cov/<task>`, cut from main.
+  Do not merge and do not push. The user approves each merge.
+- Do not open Fusion. A task that needs a new export gives the user a script to run and stops at that gate.
+- Do not send anything outside the computer. Do not download anything without the user's approval.
+- Write the tests first and watch them fail. The converter uses only the Python standard library at run time.
+- A change must not make a police item worse. A task that touches the converter ends with an item-by-item compare.
 
-- **A (17 items):** the STEP import of item 112 makes `Body` fail SMLib's check, so later features on `Body` are refused.
-  Items 112, 119, 120, 122, 133, 140, 141, 193, 196, 198, 202, 203, 205, 206, 207, 214, 220.
-- **B (5):** a fillet with several edge sets is built one set after the other, and Fusion blends all sets together.
-  Items 22, 26, 97, 115, 194.
-- **C (7):** no region of the sketch has the area of the Fusion profile. Items 107, 108, 117, 167, 199, 231, 234.
-- **D (3):** the result differs by less than 0.4 % in volume, and the tolerance 1e-4 refuses it. Items 226, 229, 235.
-- **E (30):** a face or edge pick does not resolve (type, area or length differs).
-  Items 23, 74, 75, 102-105, 113, 114, 123-126, 130, 131, 134-136, 138, 168, 185, 187-190, 192, 200, 221, 223, 228.
-- **F (15):** SolidCraft refuses the step for a reason that group A does not explain.
-  Items 24, 25, 176, 85, 172, 173, 127, 129, 142, 191, 216, 222, 224, 137, 139.
-- **G (6):** the converter or the export has no mapping. Items 0, 1, 73, 209, 210, 211.
+### Common preface (start every task prompt with it)
 
-### Group A: the poisoned `Body` (evidence)
+```text
+Repository: C:\source\personal\fusion2solidcraft (main). Work in your own worktree
+C:\source\personal\fusion2solidcraft-wt\<task> on branch cov/<task>. Read C:\Users\chris\.claude\CLAUDE.md, README.md,
+docs/coverage.md, docs/test-corpus.md and tasks/todo.md in full first.
+Write the tests first and watch them fail. Use only the Python standard library at run time. Keep comments few.
+Keep doc lines under 140 characters. Do not merge, push, open Fusion, download or send anything.
+Before a mapper uses a SolidCraft command, run find_commands with detail: true and read all its parameters (SolidCraft 0.61.0).
+After the change: run `python -m pytest` and have a fresh reviewer subagent review the diff against the same files.
+Update the rows of docs/coverage.md that the task changes. Report the rows that changed status, with the test as proof.
+```
 
-I ran the conversion with a read-only probe (`fallback-poison-probe.py` in the notes folder). After each item it runs
-`body.repair` on `Body` inside a checkpoint and goes back. The result:
+## Overview
 
-- Items 100 to 111: "nothing to repair: SMLib takes the part, its check passes".
-- Item 112 (Extrude36, a fallback): "SMLib's check fails the part: SmFace::Test #34 Face has partially Coincident Edges".
-- Items 113 to 120: the same failure. `body.repair` lowers the failed tests from 5 to 1 and cannot clear test #34.
+Models: sonnet by default, haiku for read-only lookups, opus for design work and hard debugging.
+"Gate F" means: the user runs the fixture scripts in Fusion and puts the bundles in `tests/fixtures/bundles/`.
 
-So the import of Fusion's `Body` after item 112 is the first bad body. Every later feature on `Body` is refused with
-"SMLib's check fails it as it was before this feature". The direct victims are 119, 120, 122, 133, 140, 141, 193, 196, 198,
-202, 203, 205, 206, 207. Items 214 and 220 fail the same way on copies of `Body` (`Body (2)`, `Body (2) (2) (1)`).
-Item 112 falls back because SolidCraft refuses the join: "no radial sector of the edge takes the new edge use".
-Extrude36 is a two-sided join (6.929 mm and 6.10 mm) of two profiles of Sketch25 on `Body`.
-If item 112 converts, `Body` stays valid. Then up to 16 items can convert, and the items between 113 and 235 that fail
-on picks (group E) may change too. This is an upper bound: each item still needs its own native build and check.
-
-### Group B: fillets (evidence)
-
-Fillet1 (22), Fillet5 (26), Fillet8 (97), Fillet9 (115) and Fillet12 (194) each have 2 to 4 constant-radius edge sets.
-`map_fillet` builds one `solid.fillet` per set. The refusals are `trim_leaks` (22, 115) and "the fillet is larger than the
-faces beside its edges allow" (26, 97, 194). Both can come from the earlier sets that already changed the faces.
-`solid.fillet` in 0.61.0 has an `edge_radii` parameter (a list of radii) that the command text does not explain.
-It may blend all sets in one operation. This is not confirmed. The error text also names `tangent_chain: false`.
-
-### Group C: sketch regions (evidence and hypothesis)
-
-Items 107 and 108 (Emboss5, Emboss6) use Sketch23. It has `OffsetCurves` and `Offset` dimensions of 0.3 mm.
-The likely cause is the one the parent session gave: Fusion moves the end of an offset curve by 0.077 mm to meet a touching
-curve, and SolidCraft does not. This is not confirmed. Items 117, 167, 199, 231 and 234 have the same loss text.
-I did not check whether their sketches use offsets. Task 4 starts with that check.
-
-### Group D: tiny bodies (evidence)
-
-| Item | Difference to Fusion |
-| --- | --- |
-| 226 Extrude57 | volume 1.25522 mm3 against 1.2554 mm3 (1.4e-4 relative, limit 1e-4) |
-| 229 Combine9 | faces 9 against 10, volume 0.339881 against 0.341144 mm3 (3.7e-3) |
-| 235 Combine10 | faces 7 against 11, volume 0.34028 against 0.341364 mm3 (3.2e-3), area 3.96011 against 3.96871 mm2 |
-
-The absolute differences are 0.0002 to 0.0013 mm3. The shape check (`shape_check.py`) runs `inspect.compare` only when the
-counts alone differ. If it also ran for these small relative differences, the proof is the same one the final compare uses:
-maximum surface deviation 0.01 mm. I have not run `inspect.compare` on these three, so the result is unknown.
-
-### Group E: picks (evidence, no single cause)
-
-The 30 items split into smaller causes. None is proven.
-
-- Type: 102, 103 and 105 pick a Fusion `NurbsSurface`; SolidCraft's face at that point is a torus. 104, 123, 124 and 125 differ in area.
-- Tiny faces: 74, 75, 134, 135, 136, 138 pick faces of 0.0087 to 0.5 mm2; SolidCraft's face at the point is larger. This looks
-  like a topology difference upstream, not a resolver bug.
-- Window: 168, 185, 187 to 190 and 192. The Window body already differs in face and edge counts (26 against 28 edges) after the
-  converted items 174 to 186. The offset items 172 and 173 of the Window fall back (group F).
-- Others: 23, 113, 114, 126, 130, 131, 200, 221, 223, 228.
-
-### Group F: SolidCraft refusals (SolidCraft limits or bugs)
-
-| Items | SolidCraft message | Upstream draft |
-| --- | --- | --- |
-| 24, 25, 176 | offset or shell: "the body built is not a manifold solid" | U4 |
-| 85, 172, 173 | offset faces: "an edge tolerance over 1 mm in SMLib" | U4 |
-| 127, 129, 142 | offset faces: moves too far; blend section no circle; "no certified bound" | U4 |
-| 191 | boolean: "no face use of the other operand at a common edge" | U1 |
-| 216 | boolean: "Edge endpoints within face domain" | U1 |
-| 222, 224 | union: "edge where more than two faces meet ... not in order" | U5 |
-| 137, 139 | Delete Face: "select all the round faces" | converter task 5 |
-
-Items 137 and 139 are a converter task, not a SolidCraft limit. The others stay as fallbacks unless a workaround turns up.
-
-### Group G: converter or export limits
-
-- 0 (Derive): the STEP holds 5 bodies and one name was given. The fallback imports nothing. 1 (Move1) moves the hidden `Chassis`.
-  Both leave no warning marks. I leave them.
-- 73 (OffsetFaces1): the picks lie on more than one body. One `solid.offset_face` per body may work.
-- 209, 210: the pick is a `sketch_curve` (a curve of the sketch), not a profile. The mapper reads only `profile` picks.
-- 211 (Plane1): the add-in recorded no properties (`{}`). The converter cannot read the plane. This needs a change in the add-in
-  and a new export from Fusion. I do not open Fusion, so this stays.
-
-### Also in the numbers
-
-- The report of rerun17 holds 156 losses: 71 `sketch.constraint-dropped`, 43 `feature.not-supported`, 38 `selection.unresolved` and
-  3 `feature.geometry-differs` (items 226, 229, 235). The task brief said 157 and 5. `docs/acceptance-v1.md` says 3 and is right.
-- The 71 `sketch.constraint-dropped` losses do not make a fallback. They are out of scope. 25 of them are "45 degrees of
-  freedom left" on Sketch2.
-
-## Phase 2 plan
-
-Rule for each task: tests first, a review by a fresh reviewer subagent, then the full suite (baseline 781 passed, 3 skipped).
-All work goes on branch `feature/fewer-fallbacks` with one worktree per task (`C:\source\personal\fusion2solidcraft-wt\<task>`,
-branch `ffb/<task>`). Do not merge into main. Do not push. Every task prompt starts with the same preface (see "Common preface").
-
-Estimated effect: 11 items with good confidence (tasks 2, 3, 5, 7), up to 17 from task 1, up to 7 from task 4.
-Taken together: 105 converted today, about 120 to 145 after. The wide range exists because task 1 and task 4 are unproven.
-
-| # | Task | Items | Effort | Model | Depends on | Status |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Convert Extrude36 (item 112) so `Body` stays valid | 112 + up to 16 | medium | opus | none | Blocked (see result) |
-| 2 | Blend fillet edge sets together | up to 5 | small | sonnet | none | Completed |
-| 3 | Shape proof for tiny volume differences | up to 3 | small | sonnet | none | Completed |
-| 4 | Offset curve ends in sketch regions | up to 7 | high | opus | none | Completed |
-| 5 | Delete Face: add the whole round chain | up to 2 | small | sonnet | 2 (same file) | Completed, not merged |
-| 6 | Offset Faces on several bodies | up to 1 | small | sonnet | 2, 5 (same file) | Completed, not merged |
-| 7 | Extrude with a `sketch_curve` pick | up to 2 | small | sonnet | 1 (same file) | Completed, not merged |
-| 8 | Pick resolver study (group E) | unknown | medium | haiku, then sonnet | 1 | Not done |
-| 9 | Integration run, item-by-item compare, docs | all | small | sonnet | 1 to 8 | Completed |
+| # | Task | Model | Depends on | Runs with | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1.1 | Pick resolver study (group E, 30 items) | haiku, then sonnet | none | 1.2 to 1.6 | Not Started |
+| 1.2 | Construction geometry in the add-in and the mapper | sonnet | Gate F for its test | 1.1, 1.3 to 1.6 | Not Started |
+| 1.3 | Derive with several bodies; Move of a hidden body | sonnet | none | 1.1, 1.2, 1.4 to 1.6 | Not Started |
+| 1.4 | Text extrudes (items 209 and 210) | sonnet | none | 1.1 to 1.3, 1.5, 1.6 | Not Started |
+| 1.5 | Parameter links (formula dimensions, rerun of the change test) | sonnet | none | 1.1 to 1.4, 1.6 | Not Started |
+| 1.6 | Suppressed items built and suppressed | sonnet | none | 1.1 to 1.5 | Not Started |
+| 1.7 | The other Minipolis designs | haiku, then sonnet | the user's exports | 1.1 to 1.6 | Not Started |
+| 1.8 | Minipolis integration run and docs | sonnet | 1.1 to 1.7 | none | Not Started |
+| 2.0 | One module for each feature type (add-in, schema) | sonnet | none | 2.1 | Not Started |
+| 2.1 | Corpus harness and coverage count | sonnet | none | 2.0 | Not Started |
+| 2.2 | Revolve | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.3 | Hole | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.4 | Thread | sonnet | 2.3 | other 2.x | Not Started |
+| 2.5 | Chamfer | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.6 | Patterns and mirror | opus | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.7 | Extrude options | sonnet | 2.0, 2.1, 1.2, Gate F | other 2.x | Not Started |
+| 2.8 | Sweep | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.9 | Loft | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.10 | Primitives, coil, pipe | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.11 | Rib, web, boss | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.12 | Draft, scale, split face, replace face | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.13 | Body operation options (combine, split, move) | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.14 | Fillet and shell options; fillet type names | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.15 | Surface features | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.16 | Sheet metal | opus, then sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.17 | Sketch entities, constraints and dimensions | sonnet | 2.1, Gate F | other 2.x | Not Started |
+| 3.1 | Parameters: comments, text, names | sonnet | 1.5, 2.1 | 3.2, 3.6, 3.7 | Not Started |
+| 3.2 | Timeline groups and the marker | sonnet | 1.6, 2.1 | 3.1, 3.3 | Not Started |
+| 3.3 | Nested components and new-component operations | sonnet | 2.1 | 3.1, 3.2, 3.6 | Not Started |
+| 3.4 | Joints, joint origins, rigid groups | opus, then sonnet | 3.3 | 3.6, 3.7 | Not Started |
+| 3.5 | Linked components and direct designs | sonnet | 3.3 | 3.6, 3.7 | Not Started |
+| 3.6 | Appearances and materials | sonnet | 2.1 | 3.1 to 3.5 | Not Started |
+| 3.7 | Configurations | opus, then sonnet | 3.1, 3.2 | 3.4 to 3.6 | Not Started |
+| 4.1 | Licence and terms check | sonnet | none | any task | Not Started |
+| 4.2 | Packaging | sonnet | 4.1 | 4.3 to 4.6 | Not Started |
+| 4.3 | Add-in install package | sonnet | 4.1 | 4.2, 4.4 to 4.6 | Not Started |
+| 4.4 | CLI | sonnet | 2.1 | 4.2, 4.3, 4.5, 4.6 | Not Started |
+| 4.5 | Docs for users and contributors | sonnet | 4.2 to 4.4 | 4.6 | Not Started |
+| 4.6 | CI without Fusion | sonnet | 2.1, 4.1 | 4.2 to 4.5 | Not Started |
+| 4.7 | Release review | opus | all others | none | Not Started |
 
 ### Parallel groups and gates
 
-- Start together: tasks 1, 2, 3 and 4. They touch different files: `mappers/extrude.py` and `fallback.py` (1),
-  `mappers/face_ops.py` fillet (2), `shape_check.py` (3), `sketch_*.py` and `picks.py` profile code (4).
-- Gate: tasks 5 and 6 edit `mappers/face_ops.py` like task 2. Run them after task 2, in one worktree chain, to avoid a conflict.
-- Gate: task 7 edits `mappers/extrude.py` like task 1. Run it after task 1.
-- Gate: task 8 needs the new `Body` of task 1, because a valid `Body` changes which picks still fail. Its first part is read-only.
-- Gate: task 9 runs last. A conversion takes about 6.5 minutes (387 s in rerun17).
-- No task changes the component tree, the import names or the fallback logic, except task 1 where it must not.
+- Phase 1 starts at once. Tasks 1.1 to 1.6 touch different files: `picks.py` (1.1), the add-in plane reader and
+  `mappers/plane.py` (1.2), `mappers/derive.py` and `mappers/body_ops.py` (1.3), `mappers/extrude.py` (1.4),
+  `sketch_constraints.py` and `params.py` (1.5), `convert.py` (1.6). Task 1.7 waits for the user's exports.
+  Task 1.8 runs last, because a police conversion takes about 6 minutes and needs all branches merged.
+- Phase 2 gate: task 2.0 runs first. Today every feature type adds lines to the same dictionaries in
+  `feature_properties.py`, `export_features.py` and `schema/feature.schema.json`. After task 2.0 each type has its own
+  module and schema file, so the tasks 2.2 to 2.17 add new files and do not conflict. Task 2.1 runs beside 2.0.
+- Gate F: the tasks 2.2 to 2.17 each write a fixture script first. The user runs the scripts in Fusion in one batch
+  (`export_all.py` with `only`). Until the bundles exist, a task can finish its unit tests with fake Fusion objects and
+  stops before its live test.
+- Task 2.4 waits for 2.3, because a tapped hole and a thread share the thread data.
+- Task 2.7 waits for 1.2, because "to object" and "from object" can name a construction plane.
+- Phase 3 can start when its dependencies are done. Phase 3 does not wait for all of Phase 2.
+- Phase 4: task 4.1 can run at any time. Run it early, because its answers set the limits of 4.2, 4.3 and 4.6.
+- At most four tasks run at the same time, so the reviews stay readable.
 
-### Common preface (put at the start of every task prompt)
+## Phase 1: Minipolis first
 
-```text
-Repository: C:\source\personal\fusion2solidcraft (branch main at 755b03b). Work in your own git worktree on a branch cut from
-feature/fewer-fallbacks. Read C:\Users\chris\.claude\CLAUDE.md, README.md, docs/acceptance-v1.md and tasks/todo.md in full first.
-Write the tests first and watch them fail. Use only the Python standard library at run time. Keep comments few. Keep doc
-lines under 140 characters. Do not merge, do not push, do not open Fusion, do not send anything out.
-Before you rely on a SolidCraft command, run find_commands with detail: true and read its parameters. SolidCraft is 0.61.0.
-After the change: run `python -m pytest` (baseline 781 passed, 3 skipped), then have a fresh reviewer subagent review your diff.
-A change may not make any item worse. Report the items that now convert, with the report lines as proof.
-Tool for a live probe: the script fallback-poison-probe.py in the notes folder shows how to wrap convert._convert_item.
-```
+### 1.1 Pick resolver study [haiku, then sonnet]
 
-### Task 1: Convert Extrude36 (item 112) [opus, no dependency]
-
-Why: group A. One refusal makes 16 later items fall back.
-
-Prompt:
+Why: 30 police items fall back because a face or edge pick does not resolve. It is the largest group.
 
 ```text
-Goal: make timeline item 112 (Extrude36) of the police bundle convert natively, so that Body stays valid for SMLib.
-Facts: Extrude36 is a Join, two sides (6.929 mm and -6.10 mm), two profiles of Sketch25 (47 curves, plane YZ), on Body.
-Today SolidCraft refuses the join with "SMLib boolean: solidcore: no radial sector of the edge takes the new edge use".
-The STEP fallback import of Fusion's Body after this item fails SMLib's check (SmFace::Test #34 Face has partially Coincident
-Edges); body.repair cannot clear it. Before item 112, Body passes the check.
-Steps:
-1. Build a small harness that converts the bundle up to item 111, then tries item 112 variants. Use a checkpoint per try.
-   Variants: two one-sided extrudes (6.929 and 6.10) in sequence; one profile at a time; each profile as operation new, then
-   a combine; a join with the sides swapped; a join of the profiles in separate steps.
-2. For each variant that SolidCraft accepts, run the existing check (volume 1e-4, area 1e-3, bounding box, counts, then the shape
-   proof). Keep only a variant that passes, and confirm Body still passes body.repair's "nothing to repair" probe afterwards.
-3. Put the winning variant into mappers/extrude.py as a rule that applies only when the plain join is refused with this
-   error or when the extrude is a two-sided join of several profiles (state which in the code and test). Do not change any
-   item that converts today.
-4. If no variant works, stop and report each variant with SolidCraft's error text. That text goes into upstream draft U1.
-Tests: a unit test with the fake MCP server for the rule and for the "plain join still used" case; a live test marked
-solidcraft for item 112 if a small repro exists.
-Done: item 112 converts, the probe shows Body valid after item 112, and the items 119 to 207 listed in tasks/todo.md group A
-get their own try (report which convert).
+Part 1 (read-only, haiku): for each item of group E in tasks/todo-v2.md (23, 74, 75, 102-105, 113, 114, 123-126, 130, 131,
+134-136, 138, 168, 185, 187-190, 192, 200, 221, 223, 228), convert the police bundle
+(C:\source\personal\fusion2solidcraft-acceptance\rerun2\police-body.fusion-bundle) up to that item in a checkpointed
+harness and write one row: the Fusion pick (surface or curve type, area or length, point), the SolidCraft faces or edges
+at the point (type, area or length), and whether the point lies on an edge between two faces. Write the table to
+C:\Users\chris\AppData\Roaming\Claude\side-session-notes\local_074b06bf-e94f-4566-860f-c840d4a8a6be\task-1.1-picks.md.
+Part 2 (sonnet): from the table, propose resolver rules in picks.py that cannot pick the wrong face (for example: a Fusion
+NurbsSurface may match a SolidCraft torus when the area and the bounding box match; when two faces fit, the pick stays
+unresolved). For each rule list the items it moves. Implement only the safe rules. Tests first.
+Done: the table, the rules, and the items that now convert and pass the check.
 ```
 
-#### Task 1 result: no variant converts (SolidCraft 0.61.0)
+### 1.2 Construction geometry in the add-in and the mapper [sonnet, Gate F for the live test]
 
-The cause is the sketch region, not the join. Profile 6 of Sketch25 (the profile at sketch x 7.83 mm) gives a body that
-fails SMLib's check by itself: a one-sided extrude (6.929 mm) with `operation: new` is refused with 2 failures of
-"SmFace::Test #34 Face has partially Coincident Edges". Profile 1 (the other profile) builds a valid body the same way.
-
-The region boundary holds the projected spline `c40` of the bundle (SolidCraft `s4`) and the projected arc `c38`
-(`f_c38`, radius 1 mm). The spline starts at the start point of the arc and has the same tangent there. It stays very near
-the arc (profile 9, between the two, has an area of 0.0000087 mm2), and it ends on the arc 0.00022 mm before the start of
-the line `f_c20`. So two edges of the region lie almost on top of each other.
-The region has the area of the Fusion profile (3.707005 mm2 in both). Fusion's own `Body` after item 112 fails the same
-SMLib test (see "Group A"). The converter builds the sketch as Fusion recorded it. So, as far as these tries show, a native
-build that passes needs a region boundary that is not Fusion's.
-
-Variants tried, each in a checkpoint on the design converted up to item 111 (the check of `Body` before them:
-"nothing to repair"). Each one was refused:
-
-| Variant | SolidCraft message |
-| --- | --- |
-| The mapped join (two sides, 6.929 mm and -6.10 mm, profiles 6 and 1) | no radial sector of the edge takes the new edge use |
-| One side only, 6.929 mm | the same |
-| Two one-sided joins (6.929 mm, then 6.10 mm with `direction: negative`) | the same, at the first join |
-| Two one-sided joins (6.929 mm, then -6.10 mm) | the same, at the first join |
-| One join for each profile (profile 6 first) | the same, at profile 6 |
-| Sides swapped (`distance` -6.10 mm, `distance2` 6.929 mm) | the second operand fails SMLib's check: 17 failures (#28, #34, #5) |
-| Sides swapped with `direction: negative` | no radial sector of the edge takes the new edge use |
-| `touching: one_body` | no radial sector of the edge takes the new edge use |
-| `all_bodies_touched` in place of the target | `smlib_boolean_union_all`: no radial sector of the edge takes the new edge use |
-| Both profiles as `operation: new`, then `solid.combine` | the new body fails SMLib's check: 2 failures of test #34 |
-| Each profile as `operation: new`, then one or two `solid.combine` | the same, at profile 6 |
-| Profile 6 with the sliver regions 7, 8 and 9 of the same sketch (as one new body) | the same 2 failures of test #34 |
-| Join of profiles 1, 6 and 9, or 1, 6, 7, 8 and 9 | cannot relate two edges 0.00002 mm apart, or needs vertex tolerance 0.76 mm |
-| Profile by its curves without `s4`, or with `s3` | no profile of Sketch25 is bounded by these curves |
-| `s4` (or `s4` and `s3`) deleted from the sketch, then the join by point | unknown profile at the point (the region opens) |
-
-No code changed. Items 119 to 220 of group A keep their fallback, because `Body` still comes from the STEP import of item 112.
-The minimal repro for upstream drafts U1 and U6 is profile 6 of Sketch25 with `operation: new`.
-
-### Task 2: Blend fillet edge sets together [sonnet, no dependency]
-
-Why: group B.
-
-Prompt:
+Why: item 211 and every feature or sketch that sits on a construction plane, axis or point.
 
 ```text
-Goal: convert fillets that have several constant-radius edge sets (items 22, 26, 97, 115, 194 of the police bundle).
-Today map_fillet in mappers/face_ops.py emits one solid.fillet per edge set, so later sets meet faces that earlier sets changed.
-Steps:
-1. With find_commands (detail: true) read solid.fillet. It has edge_radii (a list of LengthExpr) that the text does not explain.
-   Probe it in a headless session on a small box with two edge sets of two radii: does one call blend all edges at once?
-   Check the volume against a hand calculation.
-2. If edge_radii works, emit one solid.fillet with all edges of all sets and edge_radii in the order of the edges. Keep the
-   parameter link: a radius that is a model parameter stays an expression (see ctx.length). Keep the one-set path unchanged.
-3. If it does not work, try tangent_chain false with the explicit edges, and a retry on a trim_leaks refusal. Report what you tried.
-4. Convert the police bundle up to each of the five items (use a checkpointed harness) and report which convert and pass the check.
-Tests first: fake-server tests for the new step shape (one call, edge_radii order, expressions kept) and for the one-set path.
-Done: the items that convert, with the check result of each. Items that still fail: SolidCraft's message, for upstream draft U3/U6.
+Goal: record each construction plane, axis and point with its definition, and map it to construct.plane.*,
+construct.axis.* and construct.point.*.
+1. Add-in: read the definition of ConstructionPlane, ConstructionAxis and ConstructionPoint (the definition object of
+   each, for example ConstructionPlaneOffsetDefinition). Record the method, its entities as picks (face, edge, vertex,
+   plane, sketch curve) and its expressions. Use fake Fusion objects in tests/addin.
+2. Schema: one definition for each construction type.
+3. Mapper: replace the guess in mappers/plane.py with the recorded definition. Keep the old path only for a bundle
+   from the old add-in (no definition recorded).
+4. Fixture script tests/fixtures/scripts/make_construction.py as in docs/test-corpus.md. Stop at Gate F for the live test.
+Done: unit tests for each method; police item 211 converts once the user re-exports the police design.
 ```
 
-### Task 3: Shape proof for tiny volume differences [sonnet, no dependency]
-
-Why: group D.
-
-Prompt:
+### 1.3 Derive with several bodies; Move of a hidden body [sonnet]
 
 ```text
-Goal: let a feature pass when the volume or area differs by a small relative amount but the shape proof (inspect.compare,
-maximum surface deviation 0.01 mm both ways, as in the final compare) holds. Items 226, 229 and 235 of the police bundle.
-Today check_shape in shape_check.py runs only when the face or edge counts alone differ.
-Steps:
-1. Read check.py, shape_check.py, shape.py and parity.py. Reproduce the three items: convert up to each item and run
-   inspect.compare between the SolidCraft body and Fusion's body from results/<index>.step.
-2. If the deviation is 0.01 mm or less, extend the check: when volume or area is outside the relative limit, still run the
-   shape proof. Bound it: the bounding box must still match (0.01 mm) and the body count must match. Write the volume
-   difference into the report notes, as the count differences are.
-3. If the deviation is larger, report the numbers. Do not loosen anything. The item stays a fallback.
-Tests first: a case that passes (small volume difference, deviation within the limit), a case that fails (deviation too large),
-and a case with a different bounding box. Done: which of 226, 229, 235 convert; the numbers; no other item changes status.
+Goal: convert police item 0 (Derive from Chassis v26) and item 1 (Move1, moves the hidden body Chassis).
+Facts: item 0 falls back with "the STEP data holds 5 bodies" and the record lists one name. Item 1 falls back with
+"the body 'Chassis' is not in SolidCraft".
+Steps: read mappers/derive.py and session.import_step. Find which of the 5 STEP bodies is the derived body (by volume and
+bounding box against the record or results), import only it, or import all and remove the others in one step. Then item 1
+can move it. Tests first. Done: items 0 and 1 convert and pass, or the reason with SolidCraft's message.
 ```
 
-### Task 4: Offset curve ends in sketch regions [opus, no dependency]
-
-Why: group C. This task has the most uncertainty.
-
-Prompt:
+### 1.4 Text extrudes [sonnet]
 
 ```text
-Goal: make the regions of Sketch23, Sketch26, Sketch4 (2), Sketch35, Sketch43 and Sketch45 of the police bundle match the
-areas of the Fusion profiles (items 107, 108, 117, 167, 199, 231, 234).
-Facts: items 107 and 108 fail with "no region of sketch Sketch23 has the area 9.63374 mm2". Sketch23 has OffsetCurves and Offset
-dimensions of 0.3 mm. Hypothesis (not confirmed): Fusion moves the end of an offset curve by 0.077 mm to meet a touching curve,
-and SolidCraft does not. See sketch_offsets.py and sketch_run.py.
-Steps:
-1. Read-only first: for each of the six sketches, list the regions with sketch.inspect (area_mm2, centroid) and the Fusion
-   profile areas from the bundle. Say which sketches have offset curves, trims or fixed splines, and by how much each wanted
-   region differs. Write the table to the notes folder.
-2. Find the cause per sketch. Confirm or reject the 0.077 mm hypothesis by measuring the curve ends in the bundle against the
-   SolidCraft curves.
-3. Fix what the converter can fix (for example: end the offset curve at the touching curve as Fusion recorded it, using the
-   recorded curve geometry instead of SolidCraft's own offset). Do not guess: the region area must match within 1e-3.
-4. If the cause is a SolidCraft limit, write the minimal repro for upstream draft U2 and stop for that sketch.
-Tests first: a sketch fixture with an offset curve whose end Fusion moved; the region area must match after the fix.
-Done: the items that convert and pass the check; the table of causes; no sketch that works today changes.
+Goal: convert police items 209 and 210 (Extrude53, Extrude54). The pick is a sketch text (curve id of a SketchText).
+Earlier try (not on a branch now): item 210 differed by 0.0107 mm (limit 0.01 mm); item 209 needs Body valid after item
+112. Steps: map a SketchText pick to solid.extrude profiles {type: text_regions, links: [...]} after the sketch builder
+draws the text (task 2.17 owns text drawing; if that is not done, draw the text here with the recorded font, height,
+angle and position, and move the code to 2.17 later). Find where the 0.0107 mm comes from (font outline or position).
+Do not loosen the 0.01 mm limit. Tests first. Done: 210 converts, or the cause of the deviation is proven.
 ```
 
-### Task 5: Delete Face with the whole round chain [sonnet, after task 2]
-
-Why: items 137 and 139. SolidCraft says: "to remove a tangent chain of rounds, select all the round faces. Include face 17".
-
-Prompt:
+### 1.5 Parameter links [sonnet]
 
 ```text
-Goal: convert items 137 (DeleteFace11) and 139 (DeleteFace13). map_delete_face in mappers/face_ops.py sends "grow": false and the
-picks only. SolidCraft refuses: face 0 (a cylinder) borders face 17, a cylinder; select all the round faces.
-Steps: read face.delete with find_commands (detail: true) (it may have grow, heal and chain options). Find which neighbour faces
-Fusion removed (compare the Fusion result in results/<index>.json with the body before). Add the neighbour round faces to the
-pick only when SolidCraft names them and the Fusion result agrees; the check must still pass. Do not grow a pick otherwise.
-Tests first: fake-server test for the pick growth; a case that must not grow.
-Done: which of 137 and 139 convert; the check results.
+Goal: keep the link from sketch dimensions to parameters when the expression is a formula, and repeat the parameter test
+of docs/acceptance-v1.md on today's output.
+1. sketch_constraints.dimension_value writes the value when the expression is a formula. Convert the formula with
+   params.convert (units, names) and send it as an expression. Keep the value only when SolidCraft refuses the expression,
+   and add a loss then.
+2. Run the test of docs/acceptance-v1.md ("A parameter change rebuilds without an error") on rerun21-final's .sc copy.
+Tests first. Done: formula dimensions stay linked; the test result in docs/acceptance-v1.md.
 ```
 
-### Task 6: Offset Faces on several bodies [sonnet, after tasks 2 and 5]
-
-Why: item 73 falls back with "the picks lie on more than one body".
-
-Prompt:
+### 1.6 Suppressed items built and suppressed [sonnet]
 
 ```text
-Goal: convert item 73 (OffsetFaces1, distance -0.05 mm, faces on more than one body). Today _faces in mappers/face_ops.py
-refuses picks on more than one body. Emit one solid.offset_face step per body, with the faces of that body. Keep the feature name
-unique per step. Keep the single-body path unchanged. Tests first. Done: item 73 converts and passes the check, or report why not.
+Goal: a suppressed Fusion feature or sketch becomes the same item in SolidCraft, built and then suppressed with
+timeline.suppress, so the user can turn it on later.
+Fact: convert._convert_item gives a suppressed item the loss "the item is suppressed in Fusion" and builds nothing.
+Problem: Fusion gives no result bodies for a suppressed feature, so the check cannot run. Build it with the marker rolled
+back to its place, check nothing, suppress it, and report it with a new status note. Refuse (fallback as today) when the
+mapper needs result bodies (new body names). Fixture: a suppressed extrude and a suppressed sketch in make_timeline.py.
+Tests first. Done: the unit tests, and the live test after Gate F.
 ```
 
-### Task 7: Extrude with a `sketch_curve` pick [sonnet, after task 1]
-
-Why: items 209 and 210 (Extrude53, Extrude54) record a `sketch_curve` pick (curve c4 of Sketch 208) and no profile.
-
-Prompt:
+### 1.7 The other Minipolis designs [haiku, then sonnet; waits for the user]
 
 ```text
-Goal: convert items 209 and 210. The picks are {kind: sketch_curve, sketch_index: 208, curve_id: c4, point}. Fusion extrudes the
-closed region that the curve bounds. Read mappers/extrude.py and picks.resolve_profile. Map a sketch_curve pick to the sketch
-region that is bounded by that curve (the region whose boundary holds the curve and whose area matches the Fusion result), and
-refuse when more than one region fits. Tests first, including the refusal. Done: items 209 and 210 convert and pass, or report why not.
+Gate: the user exports each Minipolis design with the add-in (README "Export a bundle from Fusion") into
+C:\source\personal\fusion2solidcraft-acceptance\<design>\. Then:
+Part 1 (haiku): convert each bundle and write a table per design: items, converted, fallback, sketches, final compare,
+and the fallback reasons grouped as in tasks/todo-v2.md. Write it to the notes folder.
+Part 2 (sonnet): add each new feature type or option that a design uses to docs/coverage.md (Police column becomes
+"Minipolis"), and add a task to this plan for each new gap. Do not fix anything in this task.
 ```
 
-### Task 8: Pick resolver study (group E) [haiku for the read-only table, then sonnet]
-
-Why: 30 items, the largest group, no single cause. The study decides which fixes are worth doing.
-
-Prompt:
+### 1.8 Minipolis integration run and docs [sonnet, last in Phase 1]
 
 ```text
-Part 1 (read-only, haiku): for each of the 30 items of group E in tasks/todo.md, run the converter up to that item on the new
-Body (after task 1) and write one row: the Fusion pick (surface, area, point), the SolidCraft faces at the point (type, area),
-and whether the point lies on an edge between two faces. Write the table to the notes folder.
-Part 2 (sonnet): from the table, propose resolver rules that are safe (for example: a Fusion NurbsSurface may match a SolidCraft
-torus when the area and the bounding box match). For each rule list the items it moves. Implement only a rule that cannot pick the
-wrong face: when two faces fit, the pick stays unresolved. Tests first. Done: the table, the rules, and the items that convert.
+Merge the Phase 1 branches into a branch cov/phase1 (not main). Run python -m pytest. Convert every Minipolis bundle and
+compare item by item with the last accepted report: no item may go from converted to fallback, every final compare must
+pass, the component trees must match. Update docs/acceptance-v1.md, README.md and docs/coverage.md. Run the humanizer and
+ste skills on the docs. Report the counts per design and the branch.
 ```
 
-### Task 9: Integration run, compare, docs [sonnet, last]
+## Phase 2: wider coverage
 
-Prompt:
+### 2.0 One module for each feature type [sonnet]
 
 ```text
-Merge the task branches into feature/fewer-fallbacks (the user approves nothing beyond that branch; do not touch main).
-Run `python -m pytest`. Convert C:\source\personal\fusion2solidcraft-acceptance\rerun2\police-body.fusion-bundle into
-C:\source\personal\fusion2solidcraft-acceptance\rerun18-fewer-fallbacks\ with the report and the log. Compare the report with
-rerun17-import-names item by item: no item may go from converted to fallback, the final compare must be 43 of 43, the
-component tree must be root 31 bodies, Supports 12, Window 1, and the fallback import names must stay. Update
-docs/acceptance-v1.md (counts, loss table, "Fallbacks by reason") and README.md (new rules). Docs go through the humanizer and ste
-skills. Lines stay under 140 characters. Report converted, still falling back and why, and the branch and commit.
+Goal: let the Phase 2 tasks add a feature type without editing shared files.
+1. Add-in: move each reader of feature_properties.py and each PICK_FIELDS entry of export_features.py into a module
+   fusion_bundle_export/features/<type>.py with register(readers). The registry builds _PROPERTIES and PICK_FIELDS.
+2. Schema: split schema/feature.schema.json into schema/features/<type>.schema.json, joined by json_schema.py.
+3. No behaviour change: the bundles of tests/fixtures/bundles and the police bundle must give the same records and the
+   same report (compare the report of the police conversion item by item).
+Done: the suite passes, the police report is unchanged, and a short "add a feature type" section in README.md.
 ```
 
-## Upstream report drafts (not sent)
+### 2.1 Corpus harness and coverage count [sonnet]
 
-Each draft needs a minimal repro from Phase 2 before anyone sends it. I wrote them from the messages in the report only.
+```text
+Goal: build steps 3 and 4 of "How the corpus runs" in docs/test-corpus.md.
+1. tests/corpus/expected.json: for each fixture bundle, the expected status of each timeline item and final_check.ok.
+   Fill it from today's 15 bundles by running them, and review each entry by hand.
+2. tests/corpus/test_corpus_live.py (marked solidcraft): converts each bundle and compares with expected.json.
+3. tests/corpus/coverage_count.py: prints the count per status from docs/coverage.md and fails when a `done` row has no
+   corpus item in expected.json that proves it. Give each coverage row a short id so the two files can refer to each other.
+Done: both run locally; the count matches the summary of docs/coverage.md.
+```
 
-- **U1. Boolean refusals on a join and a cut.**
-  Version 0.61.0. A two-sided extrude join of two profiles on a body (item 112) fails with "SMLib boolean: solidcore:
-  SmApiBoolean: topology::brep::p6: no radial sector of the edge takes the new edge use; caused by topology::edge: no radial
-  sector lies between the faces". Item 191 gives "boolean::merge::p2::make_faceuse: the radial sector search at a common edge
-  found no face use of the other operand". Item 216 gives "SmBrep::Test #71 Point: Edge endpoints within face domain".
-  Expected: the join succeeds, or the error names the feature that causes it. Needs: a repro design.
-- **U2. Offset curve end in a sketch (only if task 4 confirms it).**
-  Fusion moves the end of an offset curve about 0.077 mm to meet a touching curve. SolidCraft keeps the end. A sketch region then
-  has a different area. Needs: the Sketch23 curves as a repro.
-- **U3. Fillet regression from 0.60.1 to 0.61.0.**
-  Fillet1 (item 22) built on 0.60.1 and now fails with "SMLib fillet: the blend failed (status 1001): trim_leaks". Fillet9
-  (item 115) gives the same. Expected: the same result as 0.60.1. Needs: the body before item 22 as a repro.
-- **U4. Offset faces and shell refusals.**
-  "the body built is not a manifold solid, as its input was" (24, 25, 176), "an edge tolerance over 1 mm in SMLib" (85, 172, 173),
-  "the face may move in too far" (127), "a blend on a moved face whose section is no circle" (129), "no certified bound" (142).
-  These are stated limits. Ask whether any of them is a bug. Needs: one repro for each class.
-- **U5. Union of two solids.**
-  Items 222 and 224: "smlib_boolean_union_all: stage_failed: merging the other operand into the primary failed: an edge
-  where more than two faces meet whose faces do not read in order". Needs: a repro.
-- **U6. STEP import fails SMLib's check and blocks later features.**
-  The STEP data that Fusion exports for `Body` after item 112 fails SmFace::Test #34 "Face has partially Coincident Edges".
-  `body.repair` lowers the failed tests from 5 to 1 and cannot clear test #34. Every later operation on the body is refused
-  with "SMLib's check fails it as it was before this feature". Ask for: an operation that accepts an input that fails only
-  this test, or a repair for it. The same STEP data also gives the warning marks that the user sees in SolidCraft.
-  Needs: the file `results/112.step` as a repro. Task 1 found the source: profile 6 of Sketch25 alone, as a new body,
-  fails the same test #34 (see "Task 1 result").
-- **U7. `solid.fillet` parameter `edge_radii` has no description.**
-  The command text lists the parameter and does not explain it. Ask for the meaning (used by task 2).
+### 2.2 to 2.17: feature tasks
+
+Each feature task has the same steps. The task prompt is the common preface, then this template, then the task's own lines.
+
+```text
+Steps for feature <family>:
+1. Read the Fusion API class of the feature in the stubs (adsk/fusion.py of the installed Fusion) and list the options.
+2. Read the SolidCraft commands with find_commands (detail: true). Write down each option that has no SolidCraft match; it
+   gets a fallback with a clear loss and a line in tasks/upstream-drafts.md.
+3. Write the fixture script tests/fixtures/scripts/make_<family>.py as in docs/test-corpus.md.
+4. Add-in: a reader module fusion_bundle_export/features/<type>.py and its tests with fake Fusion objects.
+5. Schema: schema/features/<type>.schema.json.
+6. Mapper: converter/fusion2solidcraft/mappers/<family>.py with register(mappers), and tests with the fake MCP server.
+7. Stop at Gate F if the bundle is missing. With the bundle: add it to tests/corpus/expected.json and run the live test.
+Done: the coverage rows of the family are `done` or have a stated reason; no police item changes.
+```
+
+The own lines of each task:
+
+- **2.2** Revolve: angle on one side, two sides, symmetric, full turn, to object. The axis is a sketch line, an edge, an
+  origin axis or a construction axis. Map to `solid.revolve`.
+- **2.3** Hole: simple, counterbore, countersink, tap types, tip angle, extents. Placement at sketch points or at a
+  point. Map to `solid.hole`.
+- **2.4** Thread: cosmetic or modeled, type, size, designation, class, full length or a length. Map to `solid.thread`.
+  Share the thread data with 2.3.
+- **2.5** Chamfer: equal distance, two distances, distance and angle, tangent chain, corner type. Map to
+  `solid.chamfer`. A corner type other than "chamfer" falls back (U10).
+- **2.6** Patterns and mirror of features, bodies, faces and components. A pattern of features must name the SolidCraft
+  features that the earlier items built. Design that link first. Map to `solid.pattern.*`, `solid.mirror` and
+  `component.mirror`.
+- **2.7** Extrude: to object, from object, taper, thin with its wall location, surface, new component, profiles of
+  several sketches. Extend `mappers/extrude.py`.
+- **2.8** Sweep: path, guide rail, orientation, twist, taper, distance. A guide surface falls back (U9).
+- **2.9** Loft: sections, rails, centerline, point sections, end conditions. Map Fusion's free, direction, tangent and
+  curvature ends to `continuity` and `leave`.
+- **2.10** Box, cylinder, sphere, torus, coil, pipe. A spiral coil falls back (U15).
+- **2.11** Rib, web, plastic boss.
+- **2.12** Draft from a fixed plane (a parting line falls back, U11), scale (uniform and non-uniform), split face,
+  replace face.
+- **2.13** Combine into a new component. Split body with a tool that is not extended (sketch curve, body). Move of
+  faces, sketches and components.
+- **2.14** Fillet: variable, chord, setback, G2. Record the radii of each set type. Shell with both thicknesses. Confirm
+  the `FilletFeatureTypes` numbers with the fixture and fix `_FILLET_TYPE` (docs/coverage.md, "Known defects" 1). Old
+  bundles must stay readable.
+- **2.15** The surface features of `docs/coverage.md` section 2, thicken and boundary fill. Check the perpendicular
+  extend mode (U18).
+- **2.16** Sheet metal. Opus first writes a design note: rules, flanges, hems, unfold, flat pattern, and how a Fusion
+  rule maps to `sheet.manage_rules`. Then sonnet does the work in steps.
+- **2.17** Sketch: periodic splines, fit points of fitted splines, conics, sketch text, 3D sketch curves. Pattern,
+  polygon and points constraints. Ellipse, concentric and tangent dimensions. Driven dimensions (`isDriving`).
+
+## Phase 3: parameters and project structure
+
+### 3.1 Parameters [sonnet]
+
+```text
+Goal: record and rebuild user parameter comments and favorites, text parameters, and model parameter names.
+1. Add-in: comment and isFavorite of each parameter; text parameters with their text (today they go to read_errors).
+2. Converter: parameters.add with comment, favorite and text parameters. Report a loss for anything left out.
+3. Model parameters: make the role table of each mapper complete, so each feature field that has a Fusion model parameter
+   gets its expression. List the roles that the police bundle and the corpus use and the fields they drive.
+Tests first. Done: the parameter rows of docs/coverage.md; the parameter change test of the corpus.
+```
+
+### 3.2 Timeline groups and the marker [sonnet]
+
+```text
+Goal: rebuild Fusion timeline groups (timeline.group) with their names and members, and record the marker position at
+the time of the export so the converter can roll the SolidCraft timeline back to it (timeline.rollback) at the end.
+The add-in moves the marker during the export and puts it back; record the start position first.
+Tests first. Done: make_timeline converts with its groups and marker.
+```
+
+### 3.3 Nested components and new-component operations [sonnet]
+
+```text
+Goal: map nested occurrences (component.create with parent), the grounded flag, and the New Component operation of
+extrude, combine and the other features that have it. Read mappers/components.py first: today only top-level occurrences
+map. Keep the fallback component rule of README "Fallback bodies and components".
+Tests first. Done: make_assembly's component tree matches Fusion.
+```
+
+### 3.4 Joints, joint origins, rigid groups [opus for the design, then sonnet]
+
+```text
+Goal: record and rebuild joints (7 types, offsets, angle, limits, values), as-built joints, joint origins, rigid groups
+and motion links. Opus writes a design note first: how a Fusion joint's two geometry inputs (JointGeometry: key point,
+face, edge) map to joint.create origins, and how to check a joint (the occurrence transforms after the rebuild must equal
+Fusion's). Then sonnet implements it. Contact sets fall back (U17).
+Done: make_assembly converts with its joints; each occurrence transform matches to 1e-6.
+```
+
+### 3.5 Linked components and direct designs [sonnet]
+
+```text
+Goal: (a) an external (linked) component that is not a derive comes in as a STEP import in its component, with a loss
+like derive.base-body; (b) a direct design (no timeline) converts as one STEP import per component, with a clear report.
+Tests first with fixture bundles.
+```
+
+### 3.6 Appearances and materials [sonnet]
+
+```text
+Goal: record the physical material and the appearance of each body, face, component and occurrence, and rebuild them with
+material.assign, material.create and appearance.assign. Write a table from Fusion library names to SolidCraft library
+names (appearance.library, material.list); an appearance with no match becomes a color with its opacity.
+Tests first. Done: make_appearance converts with the same looks; a loss for each look with no match.
+```
+
+### 3.7 Configurations [opus for the design, then sonnet]
+
+```text
+Goal: record the configuration table (ConfigurationTopTable: rows, columns, cells) and rebuild it with config.row and
+config.column. Map parameter, suppress, appearance and material columns. Other column types fall back with a loss (U16).
+Opus first decides how a configured design is exported: the add-in exports the active row today; the record must say
+which row was active, and the converter must build the design for that row.
+```
+
+## Phase 4: ready to contribute
+
+### 4.1 Licence and terms check [sonnet, read-only]
+
+```text
+Goal: a note docs/licensing.md that answers, with sources:
+- The repository's own licence (MIT) and the copyright holder line.
+- The terms of the Fusion API and of Autodesk add-in distribution: may the add-in be published, and where?
+- The terms of SolidCraft and solidcraft-cli: may a public tool drive it, may CI install it (pip install solidcraft
+  downloads its CLI), may tests depend on it?
+- The licence of each test design and sample; the rule for third-party designs in the corpus.
+- Third-party code in the repository (none at run time today; check the tests and spike/).
+Read only public pages; do not download anything. List each question the user must decide.
+```
+
+### 4.2 Packaging [sonnet]
+
+```text
+Goal: a wheel and an sdist that install the converter and its schema files, with one version number (pyproject.toml and
+the add-in's ADDIN_VERSION read from one place or checked to match). Build locally with python -m build; install the wheel
+in a fresh venv and run `fusion2solidcraft --version` and a fixture conversion. Do not publish.
+```
+
+### 4.3 Add-in install package [sonnet]
+
+```text
+Goal: a release folder or zip of addin/FusionBundleExport with its manifest version set, install and uninstall steps in
+README.md, and a check that the add-in loads in Fusion (the user runs it; give the steps). Do not open Fusion.
+```
+
+### 4.4 CLI [sonnet]
+
+```text
+Goal: complete the command line: `convert` (as today), `check <bundle>` (schema and health, no SolidCraft), `inspect
+<bundle>` (items by type and the rows of docs/coverage.md they hit), `coverage` (the count of tests/corpus/coverage_count.py)
+and `--version`. Keep the exit codes of README.md. Tests first for each subcommand.
+```
+
+### 4.5 Docs for users and contributors [sonnet]
+
+```text
+Goal: README.md for users (install, export, convert, read the report), docs/bundle-format.md (from docs/specs and the
+schema), docs/coverage.md linked from README, CONTRIBUTING.md (worktrees, tests first, fixture scripts, Gate F, how to add
+a feature type after task 2.0), CHANGELOG.md. Run the humanizer and ste skills. Lines under 140 characters.
+```
+
+### 4.6 CI without Fusion [sonnet]
+
+```text
+Goal: a CI workflow file for the host the user chooses (the repository has no remote today; write it, do not push):
+python -m pytest without the fusion and solidcraft markers on Python 3.9 and 3.12, the schema check, ruff, and
+coverage_count.py. A second job runs the solidcraft tests only if task 4.1 allows it. Prove it with a local run of the same
+commands.
+```
+
+### 4.7 Release review [opus]
+
+```text
+Goal: a review of the whole repository before the user publishes it: code, docs, licence, the corpus, the upstream drafts.
+Use a fresh reviewer subagent with this plan and docs/coverage.md. List what blocks a release. Do not publish or send.
+```
 
 ## Review
 
-Run 21 (`rerun21-final`): 111 converted, 77 fallback, 48 sketches (rerun17: 105, 83, 48). Final compare 43 of 43. Item by
-item against rerun17: six items went from fallback to converted (22, 167, 226, 229, 231, 235), none got worse. The component tree
-is unchanged (root 31, `Supports` 12, `Window` 1). The code of the fallback and its import names did not change. The suite on the
-branch gives 808 passed, 3 skipped (baseline 781 passed, 3 skipped).
-
-- Task 1: blocked. Profile 6 of Sketch25 fails SMLib's check on its own, and Fusion's own body after item 112 fails it too.
-  So 16 more items stay refused. Upstream draft U6 needs the profile as a repro.
-- Task 2: item 22 converts. Items 26, 97, 115 and 194 are SolidCraft limits (the fillet is larger than the faces allow).
-- Task 3: items 226, 229 and 235 convert.
-- Task 4: items 167 and 231 convert. The 0.077 mm hypothesis for Sketch23 is confirmed. Items 107 and 108 now resolve their
-  profiles, and SolidCraft's emboss refuses them. Upstream draft U2 is not needed. Item 234 comes from the bundle's spline data.
-- Tasks 5 and 6: no police item converts, so the code is not merged (branch `ffb/t56`). A Delete Face chain in SolidCraft grows
-  far beyond the three faces Fusion removed (items 137, 139). A -0.05 mm offset removes ten times less volume than Fusion's
-  (item 73): a candidate for upstream draft U4.
-- Task 7: the pick is a sketch text, not a curve. The mapping (branch `ffb/t7`) does not convert item 210 (deviation 0.0107 mm,
-  limit 0.01 mm) or item 209 (blocked by task 1's cause). Not merged.
-- Task 8: not done. It needed a valid `Body` after item 112.
+Not started.
