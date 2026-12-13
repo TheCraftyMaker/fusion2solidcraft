@@ -190,10 +190,10 @@ Fusion has six hem types. The short form of `sheet.hem` shows one length and one
 
 | Item | Police | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Construction plane: offset from an origin plane | 1 / 0 | yes | yes | `construct.plane.offset` | `partial` |
+| Construction plane: offset from an origin plane | - | yes | yes | `construct.plane.offset` | `partial` |
 | Construction plane: offset from a face or a construction plane (the side of the offset is not known) | - | yes | no | `construct.plane.offset` | `no-mapper` |
 | Construction plane: offset through a point | - | yes | yes | `construct.plane.offset` (`through`) | `partial` |
-| Construction plane: at an angle, midplane, two edges, three points | - | yes | yes | `construct.plane.*` | `partial` |
+| Construction plane: at an angle, midplane, two edges, three points | 1 / 0 | yes | yes | `construct.plane.*` | `partial` |
 | Construction plane: tangent, distance on a path | - | yes | yes | `construct.plane.tangent`, `.along_path` | `partial` |
 | Construction plane: tangent at point, angle on a curved face, perpendicular | - | yes | no | `construct.plane.*` | `no-mapper` |
 | Construction plane: by plane, path (the Plane and Path objects are not recorded) | - | no | no | `construct.plane.*` | `no-export` |
@@ -203,7 +203,8 @@ Fusion has six hem types. The short form of `sheet.hem` shows one length and one
 | Construction point: path (the Path object is not recorded) | - | no | no | `construct.point.*` | `no-export` |
 
 `partial` here means that unit tests cover the method and the live test waits for the export of
-`tests/fixtures/scripts/make_construction.py` (Gate F). Police item 211 converts when the user exports the police design again.
+`tests/fixtures/scripts/make_construction.py` (Gate F). Police item 211 is a midplane between two faces. It falls back because the resolver rejects its first face pick
+(the point lies on a smaller face too, task 1.1).
 
 The API has these methods:
 
