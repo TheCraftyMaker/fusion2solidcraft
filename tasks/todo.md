@@ -42,11 +42,11 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 
 | # | Task | Model | Depends on | Runs with | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1.1 | Pick resolver study (group E, 30 items) | haiku, then sonnet | none | 1.2 to 1.6 | In Progress |
+| 1.1 | Pick resolver study (group E, 30 items) | haiku, then sonnet | none | 1.2 to 1.6 | Completed |
 | 1.2 | Construction geometry in the add-in and the mapper | sonnet | Gate F for its test | 1.1, 1.3 to 1.6 | Blocked |
 | 1.3 | Derive with several bodies; Move of a hidden body | sonnet | none | 1.1, 1.2, 1.4 to 1.6 | Completed |
 | 1.4 | Text extrudes (items 209 and 210) | sonnet | none | 1.1 to 1.3, 1.5, 1.6 | Completed |
-| 1.5 | Parameter links (formula dimensions, rerun of the change test) | sonnet | none | 1.1 to 1.4, 1.6 | In Progress |
+| 1.5 | Parameter links (formula dimensions, rerun of the change test) | sonnet | none | 1.1 to 1.4, 1.6 | Completed |
 | 1.6 | Suppressed items built and suppressed | sonnet | Gate F for its test | 1.1 to 1.5 | Blocked |
 | 1.7 | The other Minipolis designs | haiku, then sonnet | the user's exports | 1.1 to 1.6 | Blocked |
 | 1.8 | Minipolis integration run and docs | sonnet | 1.1 to 1.7 | none | Not Started |
