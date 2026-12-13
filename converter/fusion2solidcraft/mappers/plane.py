@@ -1,7 +1,8 @@
-"""Construction Plane to construct.plane.offset.
+"""Construction Plane to a construct.plane.* command.
 
-The add-in writes no definition for a plane: no properties and no picks. The plane is an offset plane when its model
-parameters have the roles AlongDistance and ExtraOffset. Its base plane and its position come from the sketches that
+A bundle that records the definition of the plane goes through mappers/construction.py. This module keeps the path for a
+bundle from an add-in that did not (no `definition` in the properties, no picks). There the plane is an offset plane
+when its model parameters have the roles AlongDistance and ExtraOffset. Its base plane and its position come from the sketches that
 sit on it. Each such sketch records the plane by name, and its transform gives the position of the plane in world cm.
 The plane maps only when the sketch plane is parallel to XY, XZ or YZ, and its distance from that plane is the
 AlongDistance value, with the sign of the plane or the opposite sign. With no sketch on the plane, the feature falls
@@ -13,6 +14,7 @@ from __future__ import annotations
 from typing import List, Optional, Tuple
 
 from ..context import FeatureContext, NotMapped
+from . import construction
 
 SUGGESTION = "construct.plane.offset"
 BASES = ("YZ", "XZ", "XY")  # the plane whose normal is the X, Y or Z axis
@@ -49,6 +51,14 @@ def _sketch_planes(ctx: FeatureContext, name: str) -> List[Tuple[int, float]]:
 
 
 def map_plane(ctx: FeatureContext) -> List[dict]:
+    definition = construction.recorded(ctx)
+    if definition is not None:
+        return construction.map_construction(ctx, "plane", definition)
+    return map_guessed_plane(ctx)
+
+
+def map_guessed_plane(ctx: FeatureContext) -> List[dict]:
+    """A bundle from an add-in that recorded no definition: the plane is guessed from its parameters and sketches."""
     name = ctx.feature["name"]
     along = _role_value(ctx, "AlongDistance")
     if along is None:
@@ -75,3 +85,5 @@ def map_plane(ctx: FeatureContext) -> List[dict]:
 
 def register(mappers: dict) -> None:
     mappers["ConstructionPlane"] = map_plane
+    mappers["ConstructionAxis"] = construction.map_axis
+    mappers["ConstructionPoint"] = construction.map_point
