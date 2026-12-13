@@ -106,18 +106,20 @@ edge counts are notes only.
 
 ### A parameter change rebuilds without an error: partial
 
-I opened a copy of the `.sc` file of the `rerun4` conversion in SolidCraft and changed both parameters in one batch with
-`coalesce_parameters: true`. This test has not been repeated on the 0.60.1 output.
+Run on a copy of the `.sc` file of `rerun21-final`, as dry runs (the design is rolled back after each change). The
+SolidCraft session was headless and older than the one that saved the file (it reads format 86, the file has 88), so it
+rebuilt the chassis with 4 more edges than saved.
 
-- `body_wall_thickness` 1.2 to 1.6 and `detail_depth` 0.5 to 0.7: SolidCraft refused the change. The message is:
-  sketch `Sketch2`: the new values would flip the sketch over (k16 would change orientation). Nothing was changed.
-- `body_wall_thickness` 1.2 to 1.3 and `detail_depth` 0.5 to 0.7: the rebuild succeeded with no error (157 features
-  recomputed, 48 bodies before and after). I set both values back with the same kind of batch. The parameter list shows
-  1.2 mm and 0.5 mm again.
-- Neither change moved a body. `detail_depth` is used by nothing. `body_wall_thickness` drives only the sketch dimension
-  `d1`. The values in the features that look like a detail depth (`d56`, `d57`, `d58`) are plain numbers.
+- `detail_depth` 0.5 to 0.7: the rebuild succeeded with no error (75 features recomputed, 44 bodies before and after).
+  Three model parameters use it (`d122`, `d130`, `d143`).
+- `body_wall_thickness` 1.2 to 1.3, and also 1.2 to 1.25: SolidCraft rolled the change back. `Extrude5` fails (no profile of
+  `Sketch5` is bounded by the recorded curves) and `Fillet1` loses its edge reference.
+- Both changes in one batch (1.3 and 0.7, `coalesce_parameters`): the same two errors.
 
-So the rebuild has no error, but the two parameters do not drive the geometry, and a larger wall thickness is refused.
+`body_wall_thickness` drives two model parameters, `d1` and `d10` (the formula `-(-body_wall_thickness - 0.2 mm)` of an
+offset dimension). The offset moves, but the curves that Fusion recorded as fixed do not, so `Sketch5` no longer closes
+its profile. So `detail_depth` follows its parameter, and `body_wall_thickness` does not rebuild without an error. The
+test stays `partial`.
 
 ### Efficiency: pass
 

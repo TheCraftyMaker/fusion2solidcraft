@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ast
 import math
+import operator
 import re
 from typing import Dict, List, Optional
 
@@ -76,3 +78,32 @@ def with_unit(text: str, unit: str) -> str:
     if unit in _UNITLESS:
         return text
     return f"{text} {unit}" if is_number(text) else f"({text}) {unit}"
+
+
+_OPERATORS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+_LENGTH_UNITS = (("mm", 0.1), ("cm", 1.0), ("in", 2.54))
+_ANGLE_UNITS = (("deg", math.pi / 180.0), ("rad", 1.0))
+
+
+def _evaluate(node: ast.AST) -> float:
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return float(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        v = _evaluate(node.operand)
+        return -v if isinstance(node.op, ast.USub) else v
+    if isinstance(node, ast.BinOp) and type(node.op) in _OPERATORS:
+        return _OPERATORS[type(node.op)](_evaluate(node.left), _evaluate(node.right))
+    raise ValueError("not a plain arithmetic expression")
+
+
+def formula_unit(text: str, value: float, angular: bool) -> Optional[str]:
+    """The unit that makes the numbers-only formula `text` equal `value` (cm or rad), or None when no unit does.
+    Fusion reads a unitless formula in the unit of the design, which the bundle does not record."""
+    try:
+        result = _evaluate(ast.parse(text.strip(), mode="eval").body)
+    except (SyntaxError, ValueError, ZeroDivisionError):
+        return None
+    for unit, factor in _ANGLE_UNITS if angular else _LENGTH_UNITS:
+        if result != 0 and math.isclose(result * factor, value, rel_tol=1e-6, abs_tol=1e-9):
+            return unit
+    return None

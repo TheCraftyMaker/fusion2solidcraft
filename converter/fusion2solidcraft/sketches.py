@@ -10,7 +10,8 @@ from typing import Collection, Dict, List, Optional, Set, Tuple
 
 from .params import ParamMap
 from .report import FEATURE_NOT_SUPPORTED, Loss
-from .sketch_constraints import ConstraintMapper, dimension_value
+from .sketch_constraints import ConstraintMapper
+from .sketch_values import dimension_value
 from .sketch_curves import NAMED_KINDS, BodyName, curve_kind, draw_step, fixed_id, point_step, project_ref
 from .curve_match import same_curve
 from .sketch_geometry import sketch_plane
@@ -19,7 +20,8 @@ from .sketch_state import SketchIds, SketchSteps, Step
 
 
 class _Builder:
-    def __init__(self, index: int, sketch: dict, params: ParamMap, body_name: Optional[BodyName], offset_steps: OffsetSteps):
+    def __init__(self, index: int, sketch: dict, params: ParamMap, body_name: Optional[BodyName], offset_steps: OffsetSteps,
+):
         self.sketch, self.params, self.body_name, self.offset_steps = sketch, params, body_name, offset_steps
         self.out = SketchSteps(index)
         self.curves = {c["id"]: c for c in sketch["curves"]}
@@ -40,7 +42,7 @@ class _Builder:
             sid = fixed_id(point["id"])
             self.out.add(point_step(point, sid))
             self.ids.register_point(point["id"], sid)
-        ConstraintMapper(self.out, self.ids, self.offsets, self.params).map_sketch(sketch)
+        ConstraintMapper(self.out, self.ids, self.offsets, self.params, self.offset_steps.formulas).map_sketch(sketch)
         self.out.add({"command": "sketch.finish", "params": {}})
 
     def _curve(self, curve: dict) -> None:
@@ -112,7 +114,7 @@ class _Builder:
         kinds = [curve_kind(self.curves[c]) for c in off.children if c in self.curves]
         if len(kinds) != len(off.children) or None in kinds:
             return "an offset curve has no SolidCraft sketch command"
-        distance = dimension_value(off.distance, self.params)
+        distance = dimension_value(off.distance, self.params, recorded=True)
         if distance is None:
             return "the distance has no value"
         if off.trimmed(self.curves):
@@ -146,7 +148,8 @@ def sketch_build(
     it) and every projected curve, whose numbering is not checked. The sketch always maps. `body_name` gives the SolidCraft
     name of a Fusion body token, or None for a body that SolidCraft does not have. `offsets` holds the offset steps that are
     not made (their curves are drawn as they are, with the reason in the loss when it maps the key to one) and receives the
-    number of curves that Fusion recorded for each offset step that is made."""
+    number of curves that Fusion recorded for each offset step that is made. Its `formulas` hold the dimension steps whose
+    value is a formula: the refused ones get the recorded value."""
     builder = _Builder(index, sketch, params, body_name, offsets or OffsetSteps())
     builder.build()
     return builder.out.steps, builder.out.losses, builder.ids.curve_map()

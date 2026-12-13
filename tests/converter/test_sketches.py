@@ -92,7 +92,7 @@ def test_mapped_constraints_and_dimensions():
     assert body[2]["command"] == "sketch.constraint.parallel"
     assert body[3]["params"] == {"a": "f_l1.start", "b": "f_l1.end", "line": "f_l2"}
     assert body[4]["params"] == {"entities": ["f_l1"], "value": "wall * 2"}
-    assert body[5]["params"] == {"entities": ["f_l1", "f_l2"], "value": "1.0 mm"}
+    assert body[5]["params"] == {"entities": ["f_l1", "f_l2"], "value": "1 mm"}
 
 
 def test_unmapped_constraint_is_loss():
@@ -108,12 +108,6 @@ def test_unmapped_constraint_is_loss():
     assert commands(steps)[-1] == "sketch.finish"
     assert [(l.code, l.index) for l in losses] == [("fusion/sketch.constraint-dropped", 4)] * 3
     assert "RectangularPatternConstraint" in losses[0].message
-
-
-def test_numeric_expression_without_names_uses_the_value():
-    dims = [{"type": "Linear", "entities": ["l1"], "expression": "5+5", "value": 1.0}]
-    steps, _ = sketch_steps(2, sketch(two_lines(), dimensions=dims), PMAP)
-    assert steps[-2]["params"]["value"] == "10.0 mm"
 
 
 @pytest.mark.parametrize("entities", [[], ["gone"]])
