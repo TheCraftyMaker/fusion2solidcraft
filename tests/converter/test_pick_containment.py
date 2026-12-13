@@ -1,9 +1,11 @@
 """Face picks on bodies where several faces share a surface or an edge (police items 23, 113, 126, 187, 221 and others)."""
 
+import math
+
 import pytest
 
 from fusion2solidcraft.context import BodyMap
-from fusion2solidcraft.face_region import INSIDE, UNKNOWN, locate
+from fusion2solidcraft.face_region import INSIDE, OUTSIDE, UNKNOWN, locate
 from fusion2solidcraft.picks import Unresolved, resolve_face
 from scfakes import FakeSession
 from test_resolve_picks import ctx_with, face
@@ -157,3 +159,24 @@ def test_edges_named_with_a_use_suffix_belong_to_their_face():
     ctx = context(rectangle("A", (0, 10)), extra_faces=[plane], extra_edges=edges)
     assert locate(ctx.topology("Body"), plane, [22, 5, 0]) == INSIDE
     assert resolve_face(ctx, face([5, 5, 0], area_mm2=100.0)) == pytest.approx([5, 5, 0])
+
+
+def test_edge_ends_a_few_microns_apart_still_close_the_loop():
+    ctx = context(rectangle("A", (0, 10)), rectangle("B", (20, 25)))
+    for e in ctx.topology("Body")["edges"]:
+        if e["name"] == "B|B-n1":
+            e["start"] = [e["start"][0] + 0.0041, e["start"][1] - 0.0037, 0.0]
+            e["length"] = math.dist(e["start"], e["end"])
+    plane = [f for f in ctx.topology("Body")["faces"] if f["name"] == "B"][0]
+    assert locate(ctx.topology("Body"), plane, [5, 5, 0]) == OUTSIDE
+    assert resolve_face(ctx, face([5, 5, 0], area_mm2=100.0)) == pytest.approx([5, 5, 0])
+
+
+def test_edges_far_apart_do_not_close_the_loop():
+    ctx = context(rectangle("A", (0, 10)), rectangle("B", (20, 25)))
+    for e in ctx.topology("Body")["edges"]:
+        if e["name"] == "B|B-n1":
+            e["start"] = [e["start"][0] + 0.05, e["start"][1], 0.0]
+            e["length"] = math.dist(e["start"], e["end"])
+    plane = [f for f in ctx.topology("Body")["faces"] if f["name"] == "B"][0]
+    assert locate(ctx.topology("Body"), plane, [5, 5, 0]) == UNKNOWN

@@ -348,7 +348,9 @@ Police item 187 (Extrude42) is linked and converts.
 A face pick is a world point that SolidCraft snaps to the nearest face. The converter sends the point only when it is on no
 other face. A planar face with straight edges that lacks the point does not count. A Fusion NURBS face matches the one
 analytic face at the point when the areas differ by less than 1 %. A point on the edge between two faces is replaced by the
-centroid of the face that matches. An edge pick and a pick on a cylinder or other curved face stay strict.
+centroid of the face that matches. With SolidCraft 0.63 or later, `inspect.face_kernel_info` also confirms the edges of a planar
+face with circular edges, so such a face is judged too. A face with an ellipse or spline edge, a pick on a cylinder or other
+curved face, and an edge pick stay strict.
 
 A suppressed feature gets the loss "the item is suppressed in Fusion" and counts as a fallback. The converter builds
 nothing for it, so a user cannot turn it on later in SolidCraft. The better result is the feature, built and then suppressed

@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 from typing import List, Optional, Sequence
 
-from .face_region import INSIDE, OUTSIDE, clearance, locate
+from .face_region import INSIDE, OUTSIDE, UNKNOWN, clearance, locate
 from .topology import POINT_TOL_MM, edge_distance, face_distance, is_seam, is_straight, surface_kind
 from .units import cm_to_mm, point_mm
 from .vectors import dot, norm, sub
@@ -52,15 +52,27 @@ def _point(pick: dict) -> List[float]:
     return point_mm(point)
 
 
-def _faces_at(topo: dict, p: Sequence[float]):
+def _locate(ctx, body: str, f: dict, p: Sequence[float]) -> str:
+    """Where p lies on the planar face f. A face whose edges are not all straight is judged with the kernel's own
+    description of it (inspect.face_kernel_info), when this SolidCraft has the command."""
+    topo = ctx.topology(body)
+    where = locate(topo, f, p)
+    if where == UNKNOWN and f.get("plane_normal"):
+        info = ctx.face_info(body, f.get("index"))
+        if info is not None:
+            where = locate(topo, f, p, info)
+    return where
+
+
+def _faces_at(ctx, body: str, p: Sequence[float]):
     """The faces within POINT_TOL_MM of p that can still be the face SolidCraft snaps to, and the number of faces whose
-    surface body_topology does not describe. A planar face with straight edges that lacks the point is dropped."""
+    surface body_topology does not describe. A planar face with an exact boundary that lacks the point is dropped."""
     hits, undescribed = [], 0
-    for f in topo.get("faces", []):
+    for f in ctx.topology(body).get("faces", []):
         d = face_distance(f, p)
         if d is None:
             undescribed += 1
-        elif d <= POINT_TOL_MM and locate(topo, f, p) != OUTSIDE:
+        elif d <= POINT_TOL_MM and _locate(ctx, body, f, p) != OUTSIDE:
             hits.append(f)
     return hits, undescribed
 
@@ -69,18 +81,24 @@ def _matches(f: dict, want_kind: str, want_area: float) -> bool:
     return surface_kind(f.get("surface_type")) == want_kind and _close(f["area"], want_area)
 
 
-def _only_face_at(topo: dict, f: dict, p: Sequence[float]) -> bool:
-    hits, _ = _faces_at(topo, p)
+def _only_face_at(ctx, body: str, f: dict, p: Sequence[float]) -> bool:
+    hits, _ = _faces_at(ctx, body, p)
     return [h.get("name") for h in hits] == [f.get("name")]
 
 
-def _clear_point_in(topo: dict, f: dict) -> Optional[List[float]]:
+def _clear_point_in(ctx, body: str, f: dict) -> Optional[List[float]]:
     """The centroid of a planar face, when it lies inside the face with room to spare and on no other face."""
     point = f.get("centroid")
-    room = clearance(topo, f, point) if point and f.get("plane_normal") else None
-    if room is None or room <= 2 * POINT_TOL_MM or locate(topo, f, point) != INSIDE or not _only_face_at(topo, f, point):
+    if not point or not f.get("plane_normal"):
         return None
-    return list(point)
+    topo = ctx.topology(body)
+    room = clearance(topo, f, point)
+    if room is None:
+        info = ctx.face_info(body, f.get("index"))
+        room = clearance(topo, f, point, info) if info is not None else None
+    if room is None or room <= 2 * POINT_TOL_MM or _locate(ctx, body, f, point) != INSIDE:
+        return None
+    return list(point) if _only_face_at(ctx, body, f, point) else None
 
 
 def _nurbs_pick_matches(pick: dict, hits: List[dict], undescribed: int, want_area: float) -> bool:
@@ -100,8 +118,7 @@ def resolve_face(ctx, pick: dict) -> List[float]:
     p = _point(pick)
     want_kind = surface_kind(pick.get("surface"))
     want_area = pick.get("area_cm2", 0.0) * 100.0
-    topo = ctx.topology(body)
-    hits, undescribed = _faces_at(topo, p)
+    hits, undescribed = _faces_at(ctx, body, p)
     if not hits:
         raise Unresolved(f"no face of {body} lies at {p}")
     if _nurbs_pick_matches(pick, hits, undescribed, want_area):
@@ -110,7 +127,7 @@ def resolve_face(ctx, pick: dict) -> List[float]:
     if failed is None:
         return p
     matching = [f for f in hits if _matches(f, want_kind, want_area)]
-    inside = _clear_point_in(topo, matching[0]) if len(matching) == 1 and not undescribed else None
+    inside = _clear_point_in(ctx, body, matching[0]) if len(matching) == 1 and not undescribed else None
     if inside is not None:
         return inside
     kind = surface_kind(failed.get("surface_type"))

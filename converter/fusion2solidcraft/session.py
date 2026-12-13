@@ -9,6 +9,7 @@ from .mcp_client import McpError, McpServerExited, McpTimeout
 # SolidCraft command ids, found with find_commands.
 CMD_CHECKPOINT = "edit.checkpoint"
 CMD_RESTORE = "edit.restore_checkpoint"
+CMD_FACE_KERNEL_INFO = "inspect.face_kernel_info"
 CMD_IMPORT_STEP = "file.insert_step"
 CMD_REMOVE_BODY = "solid.remove"
 CMD_RENAME = "body.rename"
@@ -88,6 +89,10 @@ class SolidCraftSession:
 
     def topology(self, body):
         return self._client.call("body_topology", {"body": body}, self._timeout_s)
+
+    def face_kernel_info(self, body, face):
+        """inspect.face_kernel_info (SolidCraft 0.63): the kernel's kind, edge counts and curve types of a face."""
+        return self._command(CMD_FACE_KERNEL_INFO, {"body": body, "face": face})
 
     def sketch_profiles(self, sketch):
         """The regions of a sketch: index, area_mm2 and centroid_sketch (mm, sketch space) of each."""
