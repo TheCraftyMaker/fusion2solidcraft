@@ -3,7 +3,9 @@
 These drafts collect the SolidCraft gaps and refusals that the converter meets. Nobody sent any of them.
 The user decides what goes to the SolidCraft maintainers, and when. Each draft needs the item in "Needs" before it is sent.
 
-All drafts are for SolidCraft 0.61.0. Drafts U1 to U7 come from the fewer-fallbacks plan (`tasks/todo-v2.md`).
+Drafts U1 to U7 and U19 come from runs on SolidCraft 0.61.0. A police run on 0.63.0 gives the same fallbacks, and some
+messages have new wording. Before a draft is sent, repeat its message on the installed SolidCraft.
+Drafts U1 to U7 come from the fewer-fallbacks plan (`tasks/todo-v2.md`).
 Drafts U8 to U18 come from the coverage study (`docs/coverage.md`).
 
 ## Refusals and defects seen on the police design
@@ -34,6 +36,7 @@ Drafts U8 to U18 come from the coverage study (`docs/coverage.md`).
 
 ## Missing commands and options (from the coverage study)
 
+The command list of SolidCraft 0.63.0 still lacks each command and option in this table, except U17.
 Before a draft is sent, read the full parameter notes (`find_commands` with `detail: true`) of its command.
 The study read only the short form for some commands. "Seen" says which form was read.
 
@@ -48,13 +51,13 @@ The study read only the short form for some commands. "Seen" says which form was
 | U14 | Full round fillet and rule fillet | `solid.fillet` has no full round type and no rule selection | `detail: true` |
 | U15 | Spiral coil | `solid.coil` takes revolutions, height and pitch only | short form |
 | U16 | Configuration columns: theme, thread, insert, plastic and sheet rules, property, joint snap | Not in `config.column` | short |
-| U17 | Contact sets | Only a `contact_sets` flag on `joint.sweep`; no command that makes one | search |
+| U17 | Contact sets | Withdrawn: `contact.create` and `contact.edit` make contact sets | command list |
 | U18 | Surface extend, perpendicular mode | `surface.extend` modes are natural, tangent, curvature, law | short form |
 
 The text of each draft, when it is sent, follows this form:
 
 ```text
-SolidCraft version: 0.61.0
+SolidCraft version: <the installed version>
 Function: <the Fusion function and its option>
 What I want to do: rebuild a Fusion feature of this kind with its parameters, so it stays editable.
 What happens: <no command | the command has no option for X>
