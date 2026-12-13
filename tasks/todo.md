@@ -69,6 +69,7 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 2.16 | Sheet metal | opus, then sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.17 | Sketch entities, constraints and dimensions | sonnet | 2.1, Gate F | other 2.x | Not Started |
 | 2.18 | Chassis fallbacks: cone picks and SMLib-invalid bodies | sonnet | 1.1, 1.8 | other 2.x | Not Started |
+| 2.19 | Add-in hang on Box item 83 (sketch) | sonnet | 1.2 | other 2.x | Not Started |
 | 3.1 | Parameters: comments, text, names | sonnet | 1.5, 2.1 | 3.2, 3.6, 3.7 | Not Started |
 | 3.2 | Timeline groups and the marker | sonnet | 1.6, 2.1 | 3.1, 3.3 | Not Started |
 | 3.3 | Nested components and new-component operations | sonnet | 2.1 | 3.1, 3.2, 3.6 | Not Started |
@@ -197,7 +198,7 @@ Part 2 (sonnet): add each new feature type or option that a design uses to docs/
 
 Status: done, with three designs not exported. The gas station "Body" (v58) converts to 100 converted, 56 fallback and 37 sketches.
 Chassis (v26) converts to 26 converted, 37 fallback and 10 sketches. Both final compares pass. The new gaps are in task 2.18.
-Not exported: Box (v27), because Fusion stops responding twice after the export call, and the two scenes, because the add-in
+Not exported: Box (v27), because Fusion stops responding at timeline item 83 (task 2.19), and the two scenes, because the add-in
 refuses a design with a broken timeline item. Details are in the section "Minipolis designs" of `docs/coverage.md`.
 
 ### 1.8 Minipolis integration run and docs [sonnet, last in Phase 1]
@@ -291,6 +292,10 @@ The own lines of each task:
   (10, 22, 51, 52, 61) fail because the body Chassis already fails SMLib's check before the feature: this is Group A of
   `tasks/todo-v2.md`. Find the item that first makes the body invalid and try a native build of it. Prove each fix with the
   Chassis bundle (`minipolis-chassis\chassis.fusion-bundle`) and an item-by-item compare.
+- **2.19** The add-in stops Fusion at item 83 of Box (v27), a sketch, and no bundle is written. Find what the sketch holds
+  (curve count, spline type, text, projected geometry) with read-only scripts, and find the call in `export_sketches.py`
+  or `sketch_curves.py` that does not return. Fix it in the add-in, add a fixture that holds the same entity, and export
+  Box. Until then the bundle for Box does not exist.
 
 ## Phase 3: parameters and project structure
 

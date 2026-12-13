@@ -386,7 +386,8 @@ tables above. Their results on SolidCraft 0.63.0:
 
 Three designs have no count:
 
-- **Box (v27).** Fusion stops responding after the export call, in two tries, and no bundle exists. Fusion needs a restart.
+- **Box (v27).** Fusion stops responding after the export call, in two tries through the Fusion MCP, and no bundle exists.
+  The user's export with the add-in stops at timeline item 83, a sketch (task 2.19). Fusion needs a restart.
 - **Scene "Gas Station" (v167).** The add-in refuses it: Extrude15, Extrude21 and Extrude22 have the warning "Profile 1
   missing". A design with a broken item is not fixed in this task.
 - **Scene "Police Station" (v58).** The add-in refuses it: Group1 reports health state 5 (Unknown).
