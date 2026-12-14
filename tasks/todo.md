@@ -298,8 +298,10 @@ The own lines of each task:
   or `sketch_curves.py` that does not return. Fix it in the add-in, add a fixture that holds the same entity, and export
   Box. Until then the bundle for Box does not exist. A read-only look at Sketch26 found 2405 sketch lines, 2394 of them
   projected geometry, 2412 points, 769 profiles, 23 constraints, no dimensions and no text. Counting the curve types alone
-  takes 7 s. So the likely cause is a very slow read of thousands of projected lines, not an endless loop. Time
-  `read_sketch` on this sketch first.
+  takes 7 s. A read-only script that took the entity token, the end points and `curve_record` of the first 100, 400 and
+  1000 curves kept Fusion busy for more than 40 minutes (CPU time still rising, no answer). So the cost grows much
+  faster than the curve count, and the likely cause is a very slow read of thousands of projected lines, not an endless
+  loop. Time one step at a time on 50 curves first: `curves.item(i)`, `entityToken`, `end_points`, `curve_record`.
 
 ## Phase 3: parameters and project structure
 
