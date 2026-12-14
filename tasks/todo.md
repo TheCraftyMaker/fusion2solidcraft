@@ -292,7 +292,8 @@ The own lines of each task:
   (10, 22, 51, 52, 61) fail because the body Chassis already fails SMLib's check before the feature: this is Group A of
   `tasks/todo-v2.md`. Find the item that first makes the body invalid and try a native build of it. Prove each fix with the
   Chassis bundle (`minipolis-chassis\chassis.fusion-bundle`) and an item-by-item compare.
-- **2.19** The add-in stops Fusion at Sketch26 of Box (v27), timeline index 82 (the progress dialog shows 83 of 93), and no bundle is written. Find what the sketch holds
+- **2.19** The add-in stops Fusion at Sketch26 of Box (v27), timeline index 82 (the progress dialog shows 83 of 93),
+  and no bundle is written. Find what the sketch holds
   (curve count, spline type, text, projected geometry) with read-only scripts, and find the call in `export_sketches.py`
   or `sketch_curves.py` that does not return. Fix it in the add-in, add a fixture that holds the same entity, and export
   Box. Until then the bundle for Box does not exist. A read-only look at Sketch26 found 2405 sketch lines, 2394 of them
