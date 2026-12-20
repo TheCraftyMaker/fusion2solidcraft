@@ -197,10 +197,21 @@ Fusion has six hem types. The short form of `sheet.hem` shows one length and one
 
 | Item | Police | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Construction plane: offset from an origin plane | 1 / 0 | part | part | `construct.plane.offset` | `partial` |
-| Construction plane: the 14 other methods | - | no | no | `construct.plane.*` | `no-export` |
-| Construction axis: 9 methods | - | no | no | `construct.axis.*` | `no-export` |
-| Construction point: 8 methods | - | no | no | `construct.point.*` | `no-export` |
+| Construction plane: offset from an origin plane | - | yes | yes | `construct.plane.offset` | `partial` |
+| Construction plane: offset from a face or a construction plane (the side of the offset is not known) | - | yes | no | `construct.plane.offset` | `no-mapper` |
+| Construction plane: offset through a point | - | yes | yes | `construct.plane.offset` (`through`) | `partial` |
+| Construction plane: at an angle, midplane, two edges, three points | 1 / 0 | yes | yes | `construct.plane.*` | `partial` |
+| Construction plane: tangent, distance on a path | - | yes | yes | `construct.plane.tangent`, `.along_path` | `partial` |
+| Construction plane: tangent at point, angle on a curved face, perpendicular | - | yes | no | `construct.plane.*` | `no-mapper` |
+| Construction plane: by plane, path (the Plane and Path objects are not recorded) | - | no | no | `construct.plane.*` | `no-export` |
+| Construction axis: edge, circular face, two points, two planes, normal to a face | - | yes | yes | `construct.axis.*` | `partial` |
+| Construction axis: by line (the line object is not recorded) | - | no | no | `construct.axis.*` | `no-export` |
+| Construction point: two edges, three planes, edge and plane, center, point, on a path | - | yes | yes | `construct.point.*` | `partial` |
+| Construction point: path (the Path object is not recorded) | - | no | no | `construct.point.*` | `no-export` |
+
+`partial` here means that unit tests cover the method and the live test waits for the export of
+`tests/fixtures/scripts/make_construction.py` (Gate F). Police item 211 is a midplane between two faces. It falls back because the resolver rejects its first face pick
+(the point lies on a smaller face too, task 1.1).
 
 The API has these methods:
 
@@ -210,9 +221,14 @@ The API has these methods:
   NormalToFaceAtPoint, NormalToFaceAtSnapPoint, TwoSnapPoints.
 - `ConstructionPointInput.setBy*`: TwoEdges, ThreePlanes, EdgePlane, Center, Point, DistanceOnPath, Path, SnapPoint.
 
-The add-in writes no properties for a construction plane (police item 211 has `{}`). The mapper finds an offset plane from
-its model parameters and from the sketches that lie on it. Item 211 falls back: it has no `AlongDistance` parameter, so the
-mapper cannot tell that it is an offset plane.
+The add-in reads the definition object of each item (`ConstructionPlaneOffsetDefinition` and the others). It records the
+method (the class name without `Construction<Kind>` and `Definition`), the expressions, the other values and each entity
+as a pick with the definition property as its role. An entity is a face, edge, vertex, point, origin or construction plane, axis
+or construction point. An offset from a face or a construction plane falls back: Fusion measures it along the normal
+of the base, and SolidCraft's normal for that base is not known. An axis through a curved edge falls back too.
+A path, a sketch point and a sketch curve have no mapping yet, so a method that uses one falls back.
+`mappers/construction.py` maps a recorded definition. A bundle from an add-in that recorded no definition goes through the
+old path in `mappers/plane.py`: an offset plane is found from its model parameters and from the sketches that lie on it.
 
 ## 5. Sketch entities
 

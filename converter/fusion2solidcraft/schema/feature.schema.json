@@ -55,7 +55,12 @@
               "face",
               "edge",
               "sketch_curve",
-              "profile"
+              "profile",
+              "vertex",
+              "plane",
+              "axis",
+              "construct_point",
+              "point"
             ]
           },
           "role": {
@@ -98,6 +103,24 @@
             "type": "string"
           },
           "point": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "origin_cm": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "normal": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "direction": {
             "type": "array",
             "items": {
               "type": "number"
@@ -930,9 +953,60 @@
       "type": "object"
     },
     "construction_plane_properties": {
-      "$comment": "A Construction Plane item writes no properties and no picks. Its distances are model",
-      "$comment2": "parameters with the roles AlongDistance and ExtraOffset.",
-      "type": "object"
+      "$comment": "The definition is absent in a bundle from an add-in that did not read it.",
+      "type": "object",
+      "properties": {
+        "definition": {
+          "$ref": "#/definitions/construction_definition"
+        }
+      }
+    },
+    "construction_definition": {
+      "$comment": "The definition object of a construction plane, axis or point. method is the class name without",
+      "$comment2": "the Construction<Kind> prefix and the Definition suffix. The entities of the method are in the",
+      "$comment3": "picks of the item, with the property name of the definition as role.",
+      "type": "object",
+      "required": [
+        "type",
+        "method",
+        "expressions",
+        "values"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "expressions": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/expression"
+          }
+        },
+        "values": {
+          "type": "object"
+        }
+      }
+    },
+    "construction_axis_properties": {
+      "$comment": "The definition is absent in a bundle from an add-in that did not read it.",
+      "type": "object",
+      "properties": {
+        "definition": {
+          "$ref": "#/definitions/construction_definition"
+        }
+      }
+    },
+    "construction_point_properties": {
+      "$comment": "The definition is absent in a bundle from an add-in that did not read it.",
+      "type": "object",
+      "properties": {
+        "definition": {
+          "$ref": "#/definitions/construction_definition"
+        }
+      }
     }
   },
   "anyOf": [
@@ -954,7 +1028,9 @@
               "Emboss",
               "Derive",
               "Occurrence",
-              "ConstructionPlane"
+              "ConstructionPlane",
+              "ConstructionAxis",
+              "ConstructionPoint"
             ]
           }
         }
@@ -1125,6 +1201,30 @@
         },
         "properties": {
           "$ref": "#/definitions/construction_plane_properties"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "ConstructionAxis"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/construction_axis_properties"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "ConstructionPoint"
+          ]
+        },
+        "properties": {
+          "$ref": "#/definitions/construction_point_properties"
         }
       }
     }
