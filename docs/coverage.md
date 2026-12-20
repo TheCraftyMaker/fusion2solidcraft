@@ -282,11 +282,15 @@ read with the generic attribute list, and the mapper does not know the type name
 | Concentric circle, tangent distance, linear diameter | - | yes | no | not checked | `no-mapper` |
 | Distance from a point or a line to a surface | - | part | no | not checked | `no-mapper` |
 | Driven (reference) dimension | - | no | no | `sketch.dimension` driven | `no-export` |
-| A dimension whose expression is a formula | - | yes | part | expression field | `partial` |
+| A dimension whose expression is a formula | - | yes | yes | expression field | `done` |
 
-A formula expression (an expression with operators) becomes its value with a unit (`dimension_value` in
-`sketch_constraints.py`), so the link to its parameters is lost. The add-in does not read `isDriving`, so a driven
-dimension is sent as a driving one.
+A dimension expression that names parameters or units goes to SolidCraft as an expression, so it stays linked. A formula of
+numbers only (`5+5`) takes the unit that makes it equal the recorded value (`mm`, `cm`, `in`, `deg`, `rad`) and also goes
+as an expression. When no unit fits, the dimension gets the recorded value. When SolidCraft refuses the expression, it gets the recorded value
+and a loss (`dimension_value` and `FormulaSteps` in `sketch_values.py`). An offset distance always uses the recorded value
+of a numbers-only formula. The add-in does not read `isDriving`, so a
+driven dimension is sent as a driving one. The police bundle has no formula of numbers only: its 97 dimensions are linked
+as before.
 
 ## 8. Parameters
 

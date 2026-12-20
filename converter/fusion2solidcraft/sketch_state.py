@@ -86,3 +86,15 @@ class SketchIds:
     def curve_map(self) -> Dict[str, str]:
         """The SolidCraft id of each curve whose id is known, by Fusion id, without the projected curves."""
         return {k: v for k, v in self._ids.items() if k in self.curves and k not in self._projected}
+
+
+def free_sketch_name(state, base: str) -> str:
+    """The sketch name itself when no sketch has it yet, else `base (2)`, `base (3)` and so on. The numbered names skip the
+    names of every sketch in the bundle, so a sketch that comes later still gets its own name."""
+    if base not in state.sketch_names:
+        return base
+    name, n = f"{base} (2)", 2
+    while name in state.sketch_names or name in state.bundle_sketch_names:
+        n += 1
+        name = f"{base} ({n})"
+    return name

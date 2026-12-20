@@ -106,18 +106,27 @@ edge counts are notes only.
 
 ### A parameter change rebuilds without an error: partial
 
-I opened a copy of the `.sc` file of the `rerun4` conversion in SolidCraft and changed both parameters in one batch with
-`coalesce_parameters: true`. This test has not been repeated on the 0.60.1 output.
+The test runs on a fresh copy of the `.sc` file of `rerun21-final` with `solidcraft-cli` 0.63.0
+(`solidcraft-cli run --in copy.sc --param NAME=EXPR --quiet`). The copy records `app` 0.61.0. The run writes nothing when a
+timeline feature fails, and the original file is not touched. An unchanged run succeeds: 44 bodies, volume 6306.50 mm3.
 
-- `body_wall_thickness` 1.2 to 1.6 and `detail_depth` 0.5 to 0.7: SolidCraft refused the change. The message is:
-  sketch `Sketch2`: the new values would flip the sketch over (k16 would change orientation). Nothing was changed.
-- `body_wall_thickness` 1.2 to 1.3 and `detail_depth` 0.5 to 0.7: the rebuild succeeded with no error (157 features
-  recomputed, 48 bodies before and after). I set both values back with the same kind of batch. The parameter list shows
-  1.2 mm and 0.5 mm again.
-- Neither change moved a body. `detail_depth` is used by nothing. `body_wall_thickness` drives only the sketch dimension
-  `d1`. The values in the features that look like a detail depth (`d56`, `d57`, `d58`) are plain numbers.
+| Change | Result |
+| --- | --- |
+| `detail_depth` 0.5 to 0.7 mm | The rebuild succeeds with no error. 44 bodies. Volume and area are unchanged. |
+| `body_wall_thickness` 1.2 to 1.3 mm | The rebuild fails: `Extrude5` and `Fillet1`. |
+| `body_wall_thickness` 1.2 to 1.25 mm | The same two errors. |
+| both: 1.3 mm and 0.7 mm | The same two errors. |
 
-So the rebuild has no error, but the two parameters do not drive the geometry, and a larger wall thickness is refused.
+- `Extrude5` reports that no profile of `Sketch5` is bounded by the recorded curves. `Fillet1` then loses its edge
+  reference (`F11:side:f_c8|F25:side:l1`).
+- `detail_depth` drives three model parameters (`d122`, `d130`, `d143`), but no body moves: the rebuild gives the same shape.
+- `body_wall_thickness` drives `d1` and `d10`. `d10` is the offset dimension of `Sketch5`,
+  `-(-body_wall_thickness - 0.2 mm)`.
+- The cause is the fixed curves that Fusion recorded. 13 of the 17 curves of `Sketch5` are projected from model edges and
+  are drawn fixed, so only the offset curves move with the dimension. They no longer meet the fixed curves, and the profile
+  does not close.
+
+So `detail_depth` follows its parameter, and `body_wall_thickness` does not rebuild without an error.
 
 ### Efficiency: pass
 

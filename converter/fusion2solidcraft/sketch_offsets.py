@@ -8,6 +8,7 @@ from typing import Collection, Dict, List, Mapping, Optional, Tuple
 
 from .curve_match import SAME_TOL, closed_loop, free_ends, on_a_curve
 from .sketch_geometry import TOL, norm_type, same_extent, side_point, spacing
+from .sketch_values import FormulaSteps
 
 OFFSET_DIMENSIONS = ("offset", "offsetcurves")
 OffsetKey = Tuple[Tuple[str, ...], object, Tuple[float, ...]]
@@ -106,11 +107,14 @@ def _spacing_matches(off: Offset, curves: Dict[str, dict]) -> bool:
 class OffsetSteps:
     """The sketch.offset steps of one sketch build, by offset_key. `refused` holds the steps that are drawn as Fusion
     recorded them instead, and maps each one to its reason when it is a mapping. `counts` receives the number of curves
-    that Fusion recorded for each step that the build makes."""
+    that Fusion recorded for each step that the build makes. `formulas` does the same for the dimension steps whose value is a
+    formula."""
 
-    def __init__(self, refused: Collection[OffsetKey] = (), counts: Optional[Dict[OffsetKey, int]] = None):
+    def __init__(self, refused: Collection[OffsetKey] = (), counts: Optional[Dict[OffsetKey, int]] = None,
+                 formulas: Optional[FormulaSteps] = None):
         self.refused = refused
         self.counts = counts if counts is not None else {}
+        self.formulas = formulas or FormulaSteps()
 
     def refuses(self, key: OffsetKey) -> bool:
         return key in self.refused
