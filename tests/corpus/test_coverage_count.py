@@ -136,8 +136,9 @@ def test_main_prints_the_count_and_fails_on_a_problem(tmp_path, capsys):
 
 def test_script_runs_from_the_command_line():
     done = subprocess.run([sys.executable, str(CORPUS / "coverage_count.py")], capture_output=True, text=True, check=False)
-    assert done.returncode in (0, 1), done.stderr
+    assert done.stderr == ""
     assert "total" in done.stdout
+    assert done.returncode == (1 if "PROBLEM" in done.stdout else 0)
 
 
 def test_real_coverage_ids_are_complete_and_the_summary_matches():

@@ -1,6 +1,6 @@
 # Test corpus
 
-The police station "Body" design uses 51 of the 170 rows of `docs/coverage.md`. The corpus below covers the other rows.
+The police station "Body" design uses 51 of the 178 rows of `docs/coverage.md`. The corpus below covers the other rows.
 It also keeps the Minipolis designs as the main acceptance test.
 
 ## Rules
@@ -11,7 +11,7 @@ It also keeps the Minipolis designs as the main acceptance test.
   script closes the document without saving it. `tests/fixtures/export_all.py` runs all scripts.
 - The user runs the scripts in Fusion. The scripts never open, change or save an existing design.
 - A script uses user parameters for its main sizes, so the corpus also tests the parameter links.
-- Each bundle stays under 100 KB, so it can go into the repository. Today's 15 fixture bundles are 9 KB to 33 KB.
+- Each bundle stays under 100 KB, so it can go into the repository. Today's 16 fixture bundles are 9 KB to 33 KB.
 - A third-party design goes into the corpus only when its licence allows it. Its bundle stays outside the repository
   unless the licence allows redistribution.
 

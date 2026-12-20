@@ -1,9 +1,9 @@
-"""Counts the rows of docs/coverage.md per status and checks that each `done` row has a proof in expected.json.
+"""Counts the rows of docs/coverage.md per status. Each `done` row needs a proof in expected.json.
 
     python tests/corpus/coverage_count.py [--coverage docs/coverage.md] [--expected tests/corpus/expected.json]
 
 A row has an id in its first column. A bundle of expected.json proves a row with `"proves": {"<id>": [<item index>, ...]}`.
-Each named item must have converted, be a sketch or be suppressed in the way Fusion has it. The entry "final" names a whole design: its final check must pass.
+Each named item must have converted, be a sketch or be suppressed as in Fusion. The entry "final" names a whole design: its final check must pass.
 A bundle that the converter refuses is listed under `refused` with its code and its own `proves` list of row ids.
 Exit code 1 when a problem is found, 0 otherwise."""
 import argparse
@@ -27,8 +27,8 @@ def parse_rows(text):
         elif cells[0] == "Id":
             in_table = True
         elif in_table and set(cells[0]) != {"-"}:
-            if not cells[0]:
-                raise ValueError("a row of the coverage table has no id: " + line)
+            if not cells[0] or len(cells) != 7:
+                raise ValueError("a row of the coverage table has no id or has a wrong number of cells: " + line)
             rows.append({"id": cells[0], "item": cells[1], "status": cells[-1].strip("`")})
     return rows
 
