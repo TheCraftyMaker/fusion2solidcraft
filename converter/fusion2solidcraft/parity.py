@@ -9,11 +9,11 @@ checkpoints, so the design is back as it was after the compare.
 from __future__ import annotations
 
 import logging
-import re
 from collections import Counter
 from typing import Dict, List
 
 from .check import count_differences, differences, geometry_partners, sc_body
+from .mappers.derive import step_body_names
 from .mcp_client import McpError, McpServerExited, McpTimeout
 from .shape import TOLERANCE_MM, Undecided, deviation
 
@@ -125,17 +125,10 @@ def compare_in_checkpoint(bundle, session, hidden) -> dict:
     return outcome
 
 
-_STEP_BODY = re.compile(rb"(?:MANIFOLD_SOLID_BREP|BREP_WITH_VOIDS)\s*\(\s*'((?:[^']|'')*)'")
-
-
-def _step_body_names(data: bytes) -> List[str]:
-    return [m.group(1).replace(b"''", b"'").decode("latin-1") for m in _STEP_BODY.finditer(data)]
-
-
 def _count_reason(current: List[dict], data: bytes, imported: int) -> str:
     """The body count difference, with the names that only one side has when export.step names its bodies."""
     reason = f"body count {len(current)} in SolidCraft, {imported} in export.step"
-    step_names = _step_body_names(data)
+    step_names = step_body_names(data)
     if len(step_names) != imported:
         return reason
     ours = Counter(b["name"] for b in current)

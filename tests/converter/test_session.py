@@ -259,3 +259,15 @@ def test_import_step_keeps_the_import_when_the_rename_is_refused(fake_session):
 def test_import_step_with_an_empty_feature_name_does_not_rename(fake_session):
     fake_session.import_step(b"x", ["Wall", "Roof"], feature_name="")
     assert rename_calls(fake_session) == []
+
+
+def test_import_step_passes_body_index_to_the_insert(fake_session):
+    fake_session.import_step(b"x", ["Wall", "Roof"], body_index=2)
+    insert = next(c for c in fake_log(fake_session) if c[0] == sc.CMD_IMPORT_STEP)
+    assert insert[1]["body_index"] == 2
+
+
+def test_import_step_without_body_index_sends_none(fake_session):
+    fake_session.import_step(b"x", ["Wall", "Roof"])
+    insert = next(c for c in fake_log(fake_session) if c[0] == sc.CMD_IMPORT_STEP)
+    assert "body_index" not in insert[1]

@@ -107,7 +107,7 @@ The counts come from the tables below. The police design uses 51 of the 170 rows
 | Split Body: tool not extended | - | yes | part | `solid.split_body` `tool_sheet: faces` | `partial` |
 | Split Face | - | no | no | `solid.split_face` | `no-export` |
 | Silhouette Split | - | no | no | none found | `no-sc` |
-| Move: bodies | 2 / 1 | yes | yes | `solid.move` | `done` |
+| Move: bodies | 2 / 2 | yes | yes | `solid.move` | `done` |
 | Move: faces, sketches or components | - | part | no | `solid.transform_face`, `occurrence.move` | `no-mapper` |
 | Copy and Paste body | 1 / 1 | yes | yes | `solid.move` `copy` | `done` |
 | Remove | 24 / 24 | yes | yes | `solid.remove` | `done` |
@@ -121,7 +121,7 @@ The counts come from the tables below. The police design uses 51 of the 170 rows
 | Pattern compute option (optimized, identical, adjust) | - | no | no | none found | `no-sc` |
 | Thicken | - | no | no | `surface.thicken` | `no-export` |
 | Boundary Fill | - | no | no | `solid.boundary_fill` | `no-export` |
-| Derive | 1 / 0 | yes | part | `file.insert_step` (no history) | `partial` |
+| Derive | 1 / 1 | yes | part | `file.insert_step` (no history) | `partial` |
 | Plastic Boss | - | no | no | `plastic.boss` | `no-export` |
 | Snapshot (a captured position) | - | no | no | `occurrence.move` | `no-export` |
 | Base Feature (direct edits in a parametric design) | - | no | no | `file.insert_step` | `out` |
@@ -147,8 +147,10 @@ Notes:
   far beyond the faces that Fusion removes (items 137 and 139).
 - **Offset Faces.** The mapper takes the faces of one body. A mapping for several bodies (item 73) was tried. The offset of
   -0.05 mm removed ten times less volume than Fusion, so it was not merged.
-- **Derive.** The bodies come in as a STEP import with the loss `derive.base-body`. Item 0 falls back because its STEP holds
-  5 bodies and the record gives one name.
+- **Derive.** The bodies come in as a STEP import with the loss `derive.base-body`. When the STEP holds more bodies than the
+  record lists (item 0: 5 bodies, one derived), the mapper finds the derived body by its name in the STEP and imports only that
+  one with `body_index`. A name that is missing or repeated in the STEP, or several derived bodies in a larger STEP, still fall
+  back. Test: `tests/converter/test_derive_step_bodies.py`.
 - **Out of scope.** A Base Feature holds direct edits, which have no history in Fusion either: a STEP import is the right
   result. A Custom Feature runs code of another add-in. Form and mesh bodies use other geometry models. SolidCraft's Form
   is a T-spline-like tool, but the Fusion API gives no T-spline cage that SolidCraft can read. Volumetric models and
