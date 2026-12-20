@@ -118,11 +118,16 @@ def _fail(report: Report, report_path: str, tmp: str, err: Exception) -> None:
     raise _Stop(1) from err
 
 
+def _suppressed_note(counts: dict) -> str:
+    return f"{counts['suppressed']} suppressed, " if counts["suppressed"] else ""
+
+
 def _print_summary(report: Report, out: str, report_path: str) -> None:
     counts = report.counts()
     final = "not run" if report.final_check is None else "agrees" if report.final_check["ok"] else "differs"
     print(f"Wrote {out}: {counts['converted']} converted, {counts['fallback']} by fallback, {counts['sketch']} sketches, "
-          f"efficiency {report.efficiency():.1%}, final compare with export.step: {final}. Report: {report_path}")
+          f"{_suppressed_note(counts)}efficiency {report.efficiency():.1%}, final compare with export.step: {final}. "
+          f"Report: {report_path}")
     if final == "differs":
         print("The final design differs from export.step: " + "; ".join(report.final_check["reasons"]),
               file=sys.stderr)

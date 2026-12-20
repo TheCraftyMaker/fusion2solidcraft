@@ -116,6 +116,7 @@ class FeatureContext:
     sketch_refs: Dict[int, Tuple[int, Dict[str, str]]] = field(default_factory=dict)
     losses: List[Loss] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    suppressed: bool = False
     _topology: Dict[str, dict] = field(default_factory=dict, repr=False)
     _face_info: Dict[Tuple[str, int], Optional[dict]] = field(default_factory=dict, repr=False)
 
@@ -168,7 +169,10 @@ class FeatureContext:
         return [p for p in self.feature.get("picks", []) if p.get("kind") == "body" and p.get("role") == role]
 
     def result_bodies(self) -> List[dict]:
-        """The bodies of results/<index>.json, or an empty list when the feature has no result."""
+        """The bodies of results/<index>.json, or an empty list when the feature has no result. A suppressed feature has
+        none: a mapper that needs them refuses the feature."""
+        if self.suppressed:
+            raise NotMapped("the feature is suppressed in Fusion, which gives no result bodies, so the body names are unknown")
         result = self.bundle.result(self.index) if self.bundle is not None else None
         return list(result["bodies"]) if result else []
 
