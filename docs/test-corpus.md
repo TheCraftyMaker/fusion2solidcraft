@@ -1,6 +1,6 @@
 # Test corpus
 
-The police station "Body" design uses 51 of the 170 rows of `docs/coverage.md`. The corpus below covers the other rows.
+The police station "Body" design uses 51 of the 178 rows of `docs/coverage.md`. The corpus below covers the other rows.
 It also keeps the Minipolis designs as the main acceptance test.
 
 ## Rules
@@ -11,7 +11,7 @@ It also keeps the Minipolis designs as the main acceptance test.
   script closes the document without saving it. `tests/fixtures/export_all.py` runs all scripts.
 - The user runs the scripts in Fusion. The scripts never open, change or save an existing design.
 - A script uses user parameters for its main sizes, so the corpus also tests the parameter links.
-- Each bundle stays under 100 KB, so it can go into the repository. Today's 15 fixture bundles are 9 KB to 33 KB.
+- Each bundle stays under 100 KB, so it can go into the repository. Today's 16 fixture bundles are 9 KB to 33 KB.
 - A third-party design goes into the corpus only when its licence allows it. Its bundle stays outside the repository
   unless the licence allows redistribution.
 
@@ -68,11 +68,19 @@ user's approval. The self-made scripts above come first, because they have no li
    make some scripts. The output goes to `tests/fixtures/bundles/`. This is the only step that needs Fusion.
 2. **Unit layer (no Fusion, no SolidCraft).** The tests in `tests/addin` run each new reader against fake Fusion objects.
    The tests in `tests/converter` run each mapper with the fake MCP server and check the steps it sends.
-3. **Live layer (needs `solidcraft-cli`).** A new test, `tests/corpus/test_corpus_live.py`, converts each bundle. It
+3. **Live layer (needs `solidcraft-cli`).** The test `tests/corpus/test_corpus_live.py` converts each bundle. It
    compares the report with `tests/corpus/expected.json`: the status of each timeline item and `final_check.ok`.
    The final compare already proves each body within 0.01 mm of `export.step`. The test is marked `solidcraft`.
-4. **Coverage count.** A script, `tests/corpus/coverage_count.py`, reads `expected.json` and the status cells of
-   `docs/coverage.md`. It prints the count per status and fails when a row says `done` and no corpus item proves it.
+   To add a bundle, run `python tests/corpus/corpus_run.py <name>`. It prints the entry for `expected.json`.
+   Check each status by hand before you keep it.
+4. **Coverage count.** The script `python tests/corpus/coverage_count.py` reads `expected.json` and the status cells of
+   `docs/coverage.md`. It prints the count per status. It fails when a row says `done` and no corpus item proves it,
+   or when the summary table of `docs/coverage.md` does not match its rows.
+   Each row of `docs/coverage.md` has an id in its first column. Each bundle of `expected.json` has a `proves` object.
+   It maps a row id to the timeline items that exercise the row. An item proves a row only when its status is `converted`,
+   `sketch` or `suppressed`. The value `"final"` names the whole design: its final check must pass.
+   A proof shows that the family of the row converts. It does not show each option that the row lists.
+   A bundle that the converter refuses is listed under `refused`, with its code and the rows it proves.
 5. **Minipolis acceptance.** The police bundle and the other Minipolis bundles run as today, outside the repository, with
    an item-by-item compare to the last accepted report. An item must not go from converted to fallback.
 

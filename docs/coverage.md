@@ -7,6 +7,7 @@ It is the base of the plan in `tasks/todo.md`.
 
 Each row is one Fusion item or one option group of an item. The columns are:
 
+- **Id:** a short name for the row. `tests/corpus/expected.json` uses it to name the rows that a corpus item proves.
 - **Minipolis:** how many times the Minipolis designs use the item (`-` for none), as one count for each design, added
   with `+`: first the police station "Body", then the gas station "Body" (version 58), then "Chassis" (version 26).
   `n/c` means not counted.
@@ -80,77 +81,77 @@ Each of them already has a row. Together the three designs add counts and no new
 
 ## 1. Solid features
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| Extrude: distance, one side, two sides, symmetric | 77 / 57 + 59 / 51 + 14 / 3 | yes | yes | `solid.extrude` | `done` |
-| Extrude: through all | - | yes | yes | `solid.extrude` `through_all` | `done` |
-| Extrude: start offset | - | yes | yes | `solid.extrude` `start_offset` | `done` |
-| Extrude: profile is a planar body face | 18 picks + 16 picks + 15 picks | yes | yes | `solid.extrude` `faces` | `done` |
-| Extrude: join of several profiles that touch nothing | 2 + n/c + n/c | yes | yes | `solid.extrude` (joins and new bodies) | `done` |
-| Extrude: to object (`ToEntity`, `OneSideTo`, `TwoSidesTo`) | - | part | no | `solid.extrude` `to`, `to2`, `to_next` | `no-export` |
-| Extrude: start from object (`FromEntityStartDefinition`) | - | part | no | `solid.extrude` `from` | `no-export` |
-| Extrude: taper angle | - | yes | no | `solid.extrude` `taper`, `taper2` | `no-mapper` |
-| Extrude: thin | - | part | no | `solid.extrude` `thin`, `thickness`, `side` | `no-export` |
-| Extrude: surface (`isSolid` false) | - | yes | no | `surface.extrude` | `no-mapper` |
-| Extrude: operation New Component | - | yes | no | `solid.extrude` `new_component` | `no-mapper` |
-| Extrude: profiles of more than one sketch | - | yes | no | one `solid.extrude` for each sketch | `no-mapper` |
-| Extrude: a sketch text as the profile | 2 / 1 + 0 + n/c | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
-| Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 0 | no | no | `solid.revolve` | `no-export` |
-| Sweep: path, guide rail, orientation, twist, taper | - | no | no | `solid.sweep` | `no-export` |
-| Sweep: guide surface | - | no | no | none found | `no-sc` |
-| Loft: sections, rails, centerline, end conditions | - | no | no | `solid.loft` | `no-export` |
-| Rib | - | no | no | `solid.rib` | `no-export` |
-| Web | - | no | no | `solid.web` | `no-export` |
-| Hole: simple, counterbore, countersink, tapped, tip, extents | - | no | no | `solid.hole` | `no-export` |
-| Thread: cosmetic or modeled | - | no | no | `solid.thread` | `no-export` |
-| Box, Cylinder, Sphere, Torus | - | no | no | `solid.box`, `solid.cylinder`, `solid.sphere`, `solid.torus` | `no-export` |
-| Coil: revolutions and height, revolutions and pitch, height and pitch | - | no | no | `solid.coil` | `no-export` |
-| Coil: spiral | - | no | no | none found | `no-sc` |
-| Pipe | - | no | no | `solid.pipe` | `no-export` |
-| Emboss | 10 / 0 + 10 / 0 + 0 | part | part | `solid.emboss` | `partial` |
-| Fillet: constant radius, one or more edge sets | 11 / 4 + 8 / 4 + 3 / 1 | yes | yes | `solid.fillet` `edge_radii` | `done` |
-| Fillet: variable radius, chord length | - | no | no | `solid.fillet` `type: variable`, `chord` | `no-export` |
-| Fillet: setback corner | - | no | no | `solid.fillet` `setbacks` | `no-export` |
-| Fillet: G2 | - | yes | no | `solid.fillet` `type: curvature` | `no-mapper` |
-| Fillet: full round | - | part | no | none found | `no-sc` |
-| Rule Fillet (`RuleFilletFeature`) | - | no | no | none found | `no-sc` |
-| Chamfer: equal distance, two distances, distance and angle | 0 + 0 + 2 / 0 | no | no | `solid.chamfer` | `no-export` |
-| Chamfer: corner type miter or blend | - | no | no | none found | `no-sc` |
-| Shell: sharp, inside or outside thickness | 2 / 0 + 2 / 0 + 0 | yes | yes | `solid.shell` | `done` |
-| Shell: inside and outside thickness together | - | yes | no | `solid.shell` `direction: both` | `no-mapper` |
-| Shell: rounded | 0 + 0 + 1 / 0 | yes | no | none found | `no-sc` |
-| Draft: fixed plane, one side | - | no | no | `solid.draft` | `no-export` |
-| Draft: parting line, two sides, symmetric | - | no | no | `solid.parting_draft` (all walls, `exclude`) | `no-export` |
-| Scale: uniform and non-uniform | - | no | no | `solid.scale` | `no-export` |
-| Combine: join, cut, intersect, keep tools | 7 / 4 + 2 / 2 + 2 / 1 | yes | yes | `solid.combine` | `done` |
-| Combine: into a new component | - | yes | no | not checked | `no-mapper` |
-| Split Body: face, body, sketch curve, tool extended | 20 / 17 + 17 / 15 + 10 / 3 | yes | yes | `solid.split_body` | `done` |
-| Split Body: tool not extended | 0 + 0 + 1 / 0 | yes | part | `solid.split_body` `tool_sheet: faces` | `partial` |
-| Split Face | - | no | no | `solid.split_face` | `no-export` |
-| Silhouette Split | - | no | no | none found | `no-sc` |
-| Move: bodies | 2 / 2 + 1 / 1 + 0 | yes | yes | `solid.move` | `done` |
-| Move: faces, sketches or components | - | part | no | `solid.transform_face`, `occurrence.move` | `no-mapper` |
-| Copy and Paste body | 1 / 1 + 0 + 0 | yes | yes | `solid.move` `copy` | `done` |
-| Remove | 24 / 24 + 24 / 24 + 18 / 18 | yes | yes | `solid.remove` | `done` |
-| Delete Face | 13 / 1 + 13 / 1 + 1 / 0 | yes | part | `face.delete` | `partial` |
-| Replace Face | - | no | no | `solid.replace_face` (planar targets) | `no-export` |
-| Offset Faces (Press Pull) | 17 / 7 + 17 / 7 + 6 / 3 | yes | part | `solid.offset_face` | `partial` |
-| Mirror: bodies, features, faces, components | 0 + 0 + 1 / 0 | no | no | `solid.mirror`, `component.mirror` | `no-export` |
-| Rectangular Pattern | - | no | no | `solid.pattern.rectangular` | `no-export` |
-| Circular Pattern | - | no | no | `solid.pattern.circular` | `no-export` |
-| Pattern on Path | - | no | no | `solid.pattern.path` | `no-export` |
-| Pattern compute option (optimized, identical, adjust) | - | no | no | none found | `no-sc` |
-| Thicken | - | no | no | `surface.thicken` | `no-export` |
-| Boundary Fill | - | no | no | `solid.boundary_fill` | `no-export` |
-| Derive | 1 / 1 + 1 / 1 + 0 | yes | part | `file.insert_step` (no history) | `partial` |
-| Plastic Boss | - | no | no | `plastic.boss` | `no-export` |
-| Snapshot (a captured position) | - | no | no | `occurrence.move` | `no-export` |
-| Base Feature (direct edits in a parametric design) | - | no | no | `file.insert_step` | `out` |
-| Custom Feature | - | no | no | none | `out` |
-| Form (T-spline body) | - | no | no | `form.*` (a different model) | `out` |
-| Mesh features (15 classes, for example `MeshRepairFeature`) | - | no | no | `mesh.convert`, `mesh.reduce` | `out` |
-| Volumetric model features | - | no | no | none | `out` |
-| Arrange (2D nesting) | - | no | no | none | `out` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| sol-extrude-distance | Extrude: distance, one side, two sides, symmetric | 77 / 57 + 59 / 51 + 14 / 3 | yes | yes | `solid.extrude` | `done` |
+| sol-extrude-through-all | Extrude: through all | - | yes | yes | `solid.extrude` `through_all` | `done` |
+| sol-extrude-start-offset | Extrude: start offset | - | yes | yes | `solid.extrude` `start_offset` | `done` |
+| sol-extrude-face-profile | Extrude: profile is a planar body face | 18 picks + 16 picks + 15 picks | yes | yes | `solid.extrude` `faces` | `done` |
+| sol-extrude-join-profiles | Extrude: join of several profiles that touch nothing | 2 + n/c + n/c | yes | yes | `solid.extrude` (joins and new bodies) | `done` |
+| sol-extrude-to-object | Extrude: to object (`ToEntity`, `OneSideTo`, `TwoSidesTo`) | - | part | no | `solid.extrude` `to`, `to2`, `to_next` | `no-export` |
+| sol-extrude-from-object | Extrude: start from object (`FromEntityStartDefinition`) | - | part | no | `solid.extrude` `from` | `no-export` |
+| sol-extrude-taper-angle | Extrude: taper angle | - | yes | no | `solid.extrude` `taper`, `taper2` | `no-mapper` |
+| sol-extrude-thin | Extrude: thin | - | part | no | `solid.extrude` `thin`, `thickness`, `side` | `no-export` |
+| sol-extrude-surface | Extrude: surface (`isSolid` false) | - | yes | no | `surface.extrude` | `no-mapper` |
+| sol-extrude-new-component | Extrude: operation New Component | - | yes | no | `solid.extrude` `new_component` | `no-mapper` |
+| sol-extrude-multi-sketch | Extrude: profiles of more than one sketch | - | yes | no | one `solid.extrude` for each sketch | `no-mapper` |
+| sol-extrude-text | Extrude: a sketch text as the profile | 2 / 1 + 0 + n/c | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
+| sol-revolve | Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 0 | no | no | `solid.revolve` | `no-export` |
+| sol-sweep | Sweep: path, guide rail, orientation, twist, taper | - | no | no | `solid.sweep` | `no-export` |
+| sol-sweep-guide-surface | Sweep: guide surface | - | no | no | none found | `no-sc` |
+| sol-loft | Loft: sections, rails, centerline, end conditions | - | no | no | `solid.loft` | `no-export` |
+| sol-rib | Rib | - | no | no | `solid.rib` | `no-export` |
+| sol-web | Web | - | no | no | `solid.web` | `no-export` |
+| sol-hole | Hole: simple, counterbore, countersink, tapped, tip, extents | - | no | no | `solid.hole` | `no-export` |
+| sol-thread | Thread: cosmetic or modeled | - | no | no | `solid.thread` | `no-export` |
+| sol-primitives | Box, Cylinder, Sphere, Torus | - | no | no | `solid.box`, `solid.cylinder`, `solid.sphere`, `solid.torus` | `no-export` |
+| sol-coil | Coil: revolutions and height, revolutions and pitch, height and pitch | - | no | no | `solid.coil` | `no-export` |
+| sol-coil-spiral | Coil: spiral | - | no | no | none found | `no-sc` |
+| sol-pipe | Pipe | - | no | no | `solid.pipe` | `no-export` |
+| sol-emboss | Emboss | 10 / 0 + 10 / 0 + 0 | part | part | `solid.emboss` | `partial` |
+| sol-fillet-constant | Fillet: constant radius, one or more edge sets | 11 / 4 + 8 / 4 + 3 / 1 | yes | yes | `solid.fillet` `edge_radii` | `done` |
+| sol-fillet-variable | Fillet: variable radius, chord length | - | no | no | `solid.fillet` `type: variable`, `chord` | `no-export` |
+| sol-fillet-setback | Fillet: setback corner | - | no | no | `solid.fillet` `setbacks` | `no-export` |
+| sol-fillet-g2 | Fillet: G2 | - | yes | no | `solid.fillet` `type: curvature` | `no-mapper` |
+| sol-fillet-full-round | Fillet: full round | - | part | no | none found | `no-sc` |
+| sol-rule-fillet | Rule Fillet (`RuleFilletFeature`) | - | no | no | none found | `no-sc` |
+| sol-chamfer | Chamfer: equal distance, two distances, distance and angle | 0 + 0 + 2 / 0 | no | no | `solid.chamfer` | `no-export` |
+| sol-chamfer-corner-type | Chamfer: corner type miter or blend | - | no | no | none found | `no-sc` |
+| sol-shell | Shell: sharp, inside or outside thickness | 2 / 0 + 2 / 0 + 0 | yes | yes | `solid.shell` | `done` |
+| sol-shell-both | Shell: inside and outside thickness together | - | yes | no | `solid.shell` `direction: both` | `no-mapper` |
+| sol-shell-rounded | Shell: rounded | 0 + 0 + 1 / 0 | yes | no | none found | `no-sc` |
+| sol-draft-fixed-plane | Draft: fixed plane, one side | - | no | no | `solid.draft` | `no-export` |
+| sol-draft-parting-line | Draft: parting line, two sides, symmetric | - | no | no | `solid.parting_draft` (all walls, `exclude`) | `no-export` |
+| sol-scale | Scale: uniform and non-uniform | - | no | no | `solid.scale` | `no-export` |
+| sol-combine | Combine: join, cut, intersect, keep tools | 7 / 4 + 2 / 2 + 2 / 1 | yes | yes | `solid.combine` | `done` |
+| sol-combine-new-component | Combine: into a new component | - | yes | no | not checked | `no-mapper` |
+| sol-split-body | Split Body: face, body, sketch curve, tool extended | 20 / 17 + 17 / 15 + 10 / 3 | yes | yes | `solid.split_body` | `done` |
+| sol-split-body-open | Split Body: tool not extended | 0 + 0 + 1 / 0 | yes | part | `solid.split_body` `tool_sheet: faces` | `partial` |
+| sol-split-face | Split Face | - | no | no | `solid.split_face` | `no-export` |
+| sol-silhouette | Silhouette Split | - | no | no | none found | `no-sc` |
+| sol-move-bodies | Move: bodies | 2 / 2 + 1 / 1 + 0 | yes | yes | `solid.move` | `done` |
+| sol-move-other | Move: faces, sketches or components | - | part | no | `solid.transform_face`, `occurrence.move` | `no-mapper` |
+| sol-copy-paste | Copy and Paste body | 1 / 1 + 0 + 0 | yes | yes | `solid.move` `copy` | `done` |
+| sol-remove | Remove | 24 / 24 + 24 / 24 + 18 / 18 | yes | yes | `solid.remove` | `done` |
+| sol-delete-face | Delete Face | 13 / 1 + 13 / 1 + 1 / 0 | yes | part | `face.delete` | `partial` |
+| sol-replace-face | Replace Face | - | no | no | `solid.replace_face` (planar targets) | `no-export` |
+| sol-offset-faces | Offset Faces (Press Pull) | 17 / 7 + 17 / 7 + 6 / 3 | yes | part | `solid.offset_face` | `partial` |
+| sol-mirror | Mirror: bodies, features, faces, components | 0 + 0 + 1 / 0 | no | no | `solid.mirror`, `component.mirror` | `no-export` |
+| sol-pattern-rect | Rectangular Pattern | - | no | no | `solid.pattern.rectangular` | `no-export` |
+| sol-pattern-circ | Circular Pattern | - | no | no | `solid.pattern.circular` | `no-export` |
+| sol-pattern-on-path | Pattern on Path | - | no | no | `solid.pattern.path` | `no-export` |
+| sol-pattern-compute | Pattern compute option (optimized, identical, adjust) | - | no | no | none found | `no-sc` |
+| sol-thicken | Thicken | - | no | no | `surface.thicken` | `no-export` |
+| sol-boundary-fill | Boundary Fill | - | no | no | `solid.boundary_fill` | `no-export` |
+| sol-derive | Derive | 1 / 1 + 1 / 1 + 0 | yes | part | `file.insert_step` (no history) | `partial` |
+| sol-plastic-boss | Plastic Boss | - | no | no | `plastic.boss` | `no-export` |
+| sol-snapshot | Snapshot (a captured position) | - | no | no | `occurrence.move` | `no-export` |
+| sol-base-feature | Base Feature (direct edits in a parametric design) | - | no | no | `file.insert_step` | `out` |
+| sol-custom-feature | Custom Feature | - | no | no | none | `out` |
+| sol-form | Form (T-spline body) | - | no | no | `form.*` (a different model) | `out` |
+| sol-mesh | Mesh features (15 classes, for example `MeshRepairFeature`) | - | no | no | `mesh.convert`, `mesh.reduce` | `out` |
+| sol-volumetric | Volumetric model features | - | no | no | none | `out` |
+| sol-arrange | Arrange (2D nesting) | - | no | no | none | `out` |
 
 Notes:
 
@@ -186,56 +187,56 @@ Notes:
 
 ## 2. Surface features
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| Surface revolve, sweep and loft | - | no | no | `surface.revolve`, `surface.sweep`, `surface.loft` | `no-export` |
-| Patch | - | no | no | `surface.patch` | `no-export` |
-| Stitch | - | no | no | `surface.stitch` | `no-export` |
-| Unstitch | - | no | no | `surface.unstitch` | `no-export` |
-| Trim | - | no | no | `surface.trim` | `no-export` |
-| Untrim | - | no | no | `surface.untrim` | `no-export` |
-| Extend: natural, tangent, perpendicular | - | no | no | `surface.extend` | `no-export` |
-| Ruled surface | - | no | no | `surface.ruled` | `no-export` |
-| Offset (surface) | - | no | no | `surface.offset` | `no-export` |
-| Reverse Normal | - | no | no | `surface.reverse_normal` | `no-export` |
-| Surface Delete Face | - | no | no | `face.delete` `heal: false` | `no-export` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| srf-revolve-sweep-loft | Surface revolve, sweep and loft | - | no | no | `surface.revolve`, `surface.sweep`, `surface.loft` | `no-export` |
+| srf-patch | Patch | - | no | no | `surface.patch` | `no-export` |
+| srf-stitch | Stitch | - | no | no | `surface.stitch` | `no-export` |
+| srf-unstitch | Unstitch | - | no | no | `surface.unstitch` | `no-export` |
+| srf-trim | Trim | - | no | no | `surface.trim` | `no-export` |
+| srf-untrim | Untrim | - | no | no | `surface.untrim` | `no-export` |
+| srf-extend | Extend: natural, tangent, perpendicular | - | no | no | `surface.extend` | `no-export` |
+| srf-ruled | Ruled surface | - | no | no | `surface.ruled` | `no-export` |
+| srf-offset | Offset (surface) | - | no | no | `surface.offset` | `no-export` |
+| srf-reverse-normal | Reverse Normal | - | no | no | `surface.reverse_normal` | `no-export` |
+| srf-delete-face | Surface Delete Face | - | no | no | `face.delete` `heal: false` | `no-export` |
 
 SolidCraft's `surface.extend` has the modes natural, tangent, curvature and law. Fusion's "perpendicular" extend has no
 match in that list. Task 2.15 checks it before it maps the option.
 
 ## 3. Sheet metal
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| Sheet metal rules (thickness, K-factor, bend radius, reliefs) | - | no | no | `sheet.manage_rules` | `no-export` |
-| Flange: base, edge, contour | - | no | no | `sheet.flange` | `no-export` |
-| Hem: flat, open, rolled, teardrop, rope, double | - | no | no | `sheet.hem` (one form) | `no-export` |
-| Unfold and Refold | - | no | no | `sheet.unfold`, `sheet.refold` | `no-export` |
-| Flat pattern | - | no | no | `sheet.flat_pattern` | `no-export` |
-| Lofted Flange | - | no | no | not checked | `no-export` |
-| Rip, Corner Closure, Join by Bend, Fold, Cosmetic Bend | - | no | no | not checked | `no-export` |
-| Sheet metal fillet and chamfer | - | no | no | not checked | `no-export` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| shm-rules | Sheet metal rules (thickness, K-factor, bend radius, reliefs) | - | no | no | `sheet.manage_rules` | `no-export` |
+| shm-flange | Flange: base, edge, contour | - | no | no | `sheet.flange` | `no-export` |
+| shm-hem | Hem: flat, open, rolled, teardrop, rope, double | - | no | no | `sheet.hem` (one form) | `no-export` |
+| shm-unfold | Unfold and Refold | - | no | no | `sheet.unfold`, `sheet.refold` | `no-export` |
+| shm-flat-pattern | Flat pattern | - | no | no | `sheet.flat_pattern` | `no-export` |
+| shm-lofted-flange | Lofted Flange | - | no | no | not checked | `no-export` |
+| shm-other | Rip, Corner Closure, Join by Bend, Fold, Cosmetic Bend | - | no | no | not checked | `no-export` |
+| shm-fillet-chamfer | Sheet metal fillet and chamfer | - | no | no | not checked | `no-export` |
 
 Fusion has six hem types. The short form of `sheet.hem` shows one length and one gap. Task 2.16 reads the full form.
 
 ## 4. Construction geometry
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| Construction plane: offset from an origin plane | - | yes | yes | `construct.plane.offset` | `partial` |
-| Construction plane: offset from a face or construction plane (side unknown) | - | yes | no | `construct.plane.offset` | `no-mapper` |
-| Construction plane: offset through a point | - | yes | yes | `construct.plane.offset` (`through`) | `partial` |
-| Construction plane: at an angle, midplane, two edges, three points | 1 / 1 + 0 + 0 | yes | yes | `construct.plane.*` | `partial` |
-| Construction plane: tangent, distance on a path | - | yes | yes | `construct.plane.tangent`, `.along_path` | `partial` |
-| Construction plane: tangent at point, angle on a curved face, perpendicular | - | yes | no | `construct.plane.*` | `no-mapper` |
-| Construction plane: by plane, path (the Plane and Path objects are not recorded) | - | no | no | `construct.plane.*` | `no-export` |
-| Construction axis: edge, circular face, two points, two planes, normal to a face | - | yes | yes | `construct.axis.*` | `partial` |
-| Construction axis: by line (the line object is not recorded) | - | no | no | `construct.axis.*` | `no-export` |
-| Construction point: two edges, three planes, edge and plane, center, point, on a path | - | yes | yes | `construct.point.*` | `partial` |
-| Construction point: path (the Path object is not recorded) | - | no | no | `construct.point.*` | `no-export` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| con-plane-offset-origin | Construction plane: offset from an origin plane | - | yes | yes | `construct.plane.offset` | `partial` |
+| con-plane-offset-face | Construction plane: offset from a face or construction plane (side unknown) | - | yes | no | `construct.plane.offset` | `no-mapper` |
+| con-plane-offset-point | Construction plane: offset through a point | - | yes | yes | `construct.plane.offset` (`through`) | `partial` |
+| con-plane-angle-mid-edges-points | Construction plane: at an angle, midplane, two edges, three points | 1 / 1 + 0 + 0 | yes | yes | `construct.plane.*` | `partial` |
+| con-plane-tangent-path | Construction plane: tangent, distance on a path | - | yes | yes | `construct.plane.tangent`, `.along_path` | `partial` |
+| con-plane-tangent-point | Construction plane: tangent at point, angle on a curved face, perpendicular | - | yes | no | `construct.plane.*` | `no-mapper` |
+| con-plane-by-plane-path | Construction plane: by plane, path (the Plane and Path objects are not recorded) | - | no | no | `construct.plane.*` | `no-export` |
+| con-axis-edge-face-points-planes | Construction axis: edge, circular face, two points, two planes, normal to a face | - | yes | yes | `construct.axis.*` | `partial` |
+| con-axis-line | Construction axis: by line (the line object is not recorded) | - | no | no | `construct.axis.*` | `no-export` |
+| con-point-edges-planes | Construction point: two edges, three planes, edge and plane, center, point, on a path | - | yes | yes | `construct.point.*` | `partial` |
+| con-point-path | Construction point: path (the Path object is not recorded) | - | no | no | `construct.point.*` | `no-export` |
 
-`partial` here means that unit tests cover the method and the live test waits for the export of
-`tests/fixtures/scripts/make_construction.py` (Gate F). Police item 211 is a midplane between two faces. It converts,
+`partial` here means that unit tests cover the method and the live test uses the export of
+`tests/fixtures/scripts/make_construction.py` (bundle `construction`, in `tests/corpus/expected.json`). Police item 211 is a midplane between two faces. It converts,
 because the pick resolver finds the larger face that holds the pick point.
 
 The API has these methods:
@@ -259,24 +260,24 @@ old path in `mappers/plane.py`: an offset plane is found from its model paramete
 
 ## 5. Sketch entities
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| Line | 2262 + 1890 + 674 | yes | yes | `sketch.line` | `done` |
-| Arc | 122 + 106 + 58 | yes | yes | `sketch.arc.*` | `done` |
-| Circle | 17 + 13 + 10 | yes | yes | `sketch.circle.*` | `done` |
-| Ellipse | - | yes | yes | sketch ellipse | `done` |
-| Elliptical arc | 38 + 38 + 2 | yes | yes | drawn as an exact spline | `done` |
-| Fixed spline | 241 + 34 + 34 | yes | yes | `sketch.spline.control_knots` | `done` |
-| Control point spline | 2 + 2 + 8 | yes | yes | `sketch.spline.control_knots` | `done` |
-| Fitted spline (fit points and handles) | 0 + 0 + 4 | part | part | `sketch.spline.fit_point` | `partial` |
-| Periodic (closed) spline | - | yes | no | `sketch.spline.control_point` `periodic` | `no-mapper` |
-| Conic curve | - | part | part | `sketch.spline.control_knots` with weights | `partial` |
-| Sketch point | yes + 14 + 18 | yes | yes | `sketch.point` | `done` |
-| Sketch text | 1 + 0 + 1 | part | part | `sketch.text` | `partial` |
-| Projected and included geometry (edge, face, vertex) | 1864 + n/c + n/c | yes | yes | sketch projection | `done` |
-| Construction flag | yes | yes | yes | `construction: true` | `done` |
-| Sketch on a body face or a construction plane | 48 + 37 + 10 | yes | yes | sketch on the recorded plane | `done` |
-| 3D sketch curves (not in the sketch plane) | - | part | no | `sketch.line3d`, `sketch.spline3d.*` | `no-mapper` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| ske-line | Line | 2262 + 1890 + 674 | yes | yes | `sketch.line` | `done` |
+| ske-arc | Arc | 122 + 106 + 58 | yes | yes | `sketch.arc.*` | `done` |
+| ske-circle | Circle | 17 + 13 + 10 | yes | yes | `sketch.circle.*` | `done` |
+| ske-ellipse | Ellipse | - | yes | yes | sketch ellipse | `done` |
+| ske-elliptical-arc | Elliptical arc | 38 + 38 + 2 | yes | yes | drawn as an exact spline | `done` |
+| ske-fixed-spline | Fixed spline | 241 + 34 + 34 | yes | yes | `sketch.spline.control_knots` | `done` |
+| ske-control-point-spline | Control point spline | 2 + 2 + 8 | yes | yes | `sketch.spline.control_knots` | `done` |
+| ske-fitted-spline | Fitted spline (fit points and handles) | 0 + 0 + 4 | part | part | `sketch.spline.fit_point` | `partial` |
+| ske-periodic-spline | Periodic (closed) spline | - | yes | no | `sketch.spline.control_point` `periodic` | `no-mapper` |
+| ske-conic | Conic curve | - | part | part | `sketch.spline.control_knots` with weights | `partial` |
+| ske-point | Sketch point | yes + 14 + 18 | yes | yes | `sketch.point` | `done` |
+| ske-text | Sketch text | 1 + 0 + 1 | part | part | `sketch.text` | `partial` |
+| ske-projected | Projected and included geometry (edge, face, vertex) | 1864 + n/c + n/c | yes | yes | sketch projection | `done` |
+| ske-construction-flag | Construction flag | yes | yes | yes | `construction: true` | `done` |
+| ske-on-face | Sketch on a body face or a construction plane | 48 + 37 + 10 | yes | yes | sketch on the recorded plane | `done` |
+| ske-3d-curves | 3D sketch curves (not in the sketch plane) | - | part | no | `sketch.line3d`, `sketch.spline3d.*` | `no-mapper` |
 
 Notes:
 
@@ -298,27 +299,27 @@ Notes:
 
 ## 6. Sketch constraints
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| Coincident | 183 + 132 + 84 | yes | yes | `sketch.constraint.coincident` | `done` |
-| Symmetry | 209 + 184 + 86 | yes | yes | `sketch.constraint.symmetry` | `done` |
-| Perpendicular | 102 + 94 + 34 | yes | yes | `sketch.constraint.perpendicular` | `done` |
-| Offset (and `Offset2`, `TwoSidesOffset`) | 49 + 49 + 7 | yes | yes | `sketch.offset` | `done` |
-| Horizontal, Vertical (line) | 59 + 51 + 10 | yes | yes | `sketch.constraint.horizontal`, `.vertical` | `done` |
-| Horizontal Points, Vertical Points | - | part | no | `sketch.constraint.horizontal` `points` | `no-mapper` |
-| MidPoint | 24 + 17 + 28 | yes | yes | `sketch.constraint.midpoint` | `done` |
-| Collinear | 23 + 23 + 6 | yes | yes | `sketch.constraint.collinear` | `done` |
-| Parallel | 22 + 22 + 11 | yes | yes | `sketch.constraint.parallel` | `done` |
-| Tangent | 19 + 19 + 16 | yes | yes | `sketch.constraint.tangent` | `done` |
-| Concentric | 8 + 8 + 0 | yes | yes | `sketch.constraint.concentric` | `done` |
-| Equal | - | yes | yes | `sketch.constraint.equal` | `done` |
-| Fix | - | yes | yes | `sketch.constraint.fix` | `done` |
-| Smooth (G2) | - | yes | part | mapped as tangent (G1) | `partial` |
-| Rectangular Pattern | 1 + 1 + 1 | part | no | `sketch.pattern.rectangular` | `no-export` |
-| Circular Pattern | - | part | no | `sketch.pattern.circular` | `no-export` |
-| Polygon | - | yes | no | not checked | `no-mapper` |
-| Coincident To Surface, Perpendicular To Surface | - | part | no | not checked | `no-export` |
-| Line On Planar Surface, Line Parallel To Planar Surface | - | part | no | `sketch.constraint.on_plane` (3D sketch) | `no-export` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| cst-coincident | Coincident | 183 + 132 + 84 | yes | yes | `sketch.constraint.coincident` | `done` |
+| cst-symmetry | Symmetry | 209 + 184 + 86 | yes | yes | `sketch.constraint.symmetry` | `done` |
+| cst-perpendicular | Perpendicular | 102 + 94 + 34 | yes | yes | `sketch.constraint.perpendicular` | `done` |
+| cst-offset | Offset (and `Offset2`, `TwoSidesOffset`) | 49 + 49 + 7 | yes | yes | `sketch.offset` | `done` |
+| cst-horizontal-vertical | Horizontal, Vertical (line) | 59 + 51 + 10 | yes | yes | `sketch.constraint.horizontal`, `.vertical` | `done` |
+| cst-points | Horizontal Points, Vertical Points | - | part | no | `sketch.constraint.horizontal` `points` | `no-mapper` |
+| cst-midpoint | MidPoint | 24 + 17 + 28 | yes | yes | `sketch.constraint.midpoint` | `done` |
+| cst-collinear | Collinear | 23 + 23 + 6 | yes | yes | `sketch.constraint.collinear` | `done` |
+| cst-parallel | Parallel | 22 + 22 + 11 | yes | yes | `sketch.constraint.parallel` | `done` |
+| cst-tangent | Tangent | 19 + 19 + 16 | yes | yes | `sketch.constraint.tangent` | `done` |
+| cst-concentric | Concentric | 8 + 8 + 0 | yes | yes | `sketch.constraint.concentric` | `done` |
+| cst-equal | Equal | - | yes | yes | `sketch.constraint.equal` | `done` |
+| cst-fix | Fix | - | yes | yes | `sketch.constraint.fix` | `done` |
+| cst-smooth | Smooth (G2) | - | yes | part | mapped as tangent (G1) | `partial` |
+| cst-pattern-rect | Rectangular Pattern | 1 + 1 + 1 | part | no | `sketch.pattern.rectangular` | `no-export` |
+| cst-pattern-circ | Circular Pattern | - | part | no | `sketch.pattern.circular` | `no-export` |
+| cst-polygon | Polygon | - | yes | no | not checked | `no-mapper` |
+| cst-to-surface | Coincident To Surface, Perpendicular To Surface | - | part | no | not checked | `no-export` |
+| cst-planar-surface | Line On Planar Surface, Line Parallel To Planar Surface | - | part | no | `sketch.constraint.on_plane` (3D sketch) | `no-export` |
 
 The police run drops 72 constraints (`fusion/sketch.constraint-dropped`). 25 of them are "45 degrees of freedom left" on
 Sketch2. A dropped constraint does not change the geometry, because each curve is drawn where Fusion recorded it.
@@ -327,18 +328,18 @@ read with the generic attribute list, and the mapper does not know the type name
 
 ## 7. Sketch dimensions
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| Linear (horizontal, vertical, aligned) | 6 + 4 + 8 | yes | yes | `sketch.dimension` | `done` |
-| Offset | 41 + 41 + 31 | yes | yes | `sketch.dimension` | `done` |
-| Offset curves | 48 + 48 + 7 | yes | yes | `sketch.offset` distance | `done` |
-| Diameter, Radial | 2 + 2 + 1 | yes | yes | `sketch.dimension` `diameter`, `radius` | `done` |
-| Angular | 0 + 0 + 2 | yes | yes | `sketch.dimension` `angle` | `done` |
-| Ellipse major and minor radius | - | yes | no | not checked | `no-mapper` |
-| Concentric circle, tangent distance, linear diameter | - | yes | no | not checked | `no-mapper` |
-| Distance from a point or a line to a surface | - | part | no | not checked | `no-mapper` |
-| Driven (reference) dimension | - | no | no | `sketch.dimension` driven | `no-export` |
-| A dimension whose expression is a formula | - | yes | yes | expression field | `done` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| dim-linear | Linear (horizontal, vertical, aligned) | 6 + 4 + 8 | yes | yes | `sketch.dimension` | `done` |
+| dim-offset | Offset | 41 + 41 + 31 | yes | yes | `sketch.dimension` | `done` |
+| dim-offset-curves | Offset curves | 48 + 48 + 7 | yes | yes | `sketch.offset` distance | `done` |
+| dim-diameter-radial | Diameter, Radial | 2 + 2 + 1 | yes | yes | `sketch.dimension` `diameter`, `radius` | `done` |
+| dim-angular | Angular | 0 + 0 + 2 | yes | yes | `sketch.dimension` `angle` | `done` |
+| dim-ellipse | Ellipse major and minor radius | - | yes | no | not checked | `no-mapper` |
+| dim-concentric-tangent | Concentric circle, tangent distance, linear diameter | - | yes | no | not checked | `no-mapper` |
+| dim-to-surface | Distance from a point or a line to a surface | - | part | no | not checked | `no-mapper` |
+| dim-driven | Driven (reference) dimension | - | no | no | `sketch.dimension` driven | `no-export` |
+| dim-formula | A dimension whose expression is a formula | - | yes | yes | expression field | `done` |
 
 A dimension expression that names parameters or units goes to SolidCraft as an expression, so it stays linked. A formula of
 numbers only (`5+5`) takes the unit that makes it equal the recorded value (`mm`, `cm`, `in`, `deg`, `rad`) and also goes
@@ -349,13 +350,13 @@ one. The police bundle has no formula of numbers only: its 97 dimensions are lin
 
 ## 8. Parameters
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| User parameter, numeric, with expression and unit | 2 + 2 + 9 | yes | yes | `parameters.add` | `done` |
-| User parameter comment and favorite flag | - | no | no | `parameters.add` `comment`, `favorite` | `no-export` |
-| Text parameter | - | no | no | `parameters.add` (text) | `no-export` |
-| Model parameter as a feature field expression | 441 + 374 + 138 | yes | part | expression fields | `partial` |
-| Model parameter name kept as a SolidCraft parameter | 441 + 374 + 138 | yes | no | `parameters.list` names feature fields | `no-mapper` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| par-user | User parameter, numeric, with expression and unit | 2 + 2 + 9 | yes | yes | `parameters.add` | `done` |
+| par-user-comment | User parameter comment and favorite flag | - | no | no | `parameters.add` `comment`, `favorite` | `no-export` |
+| par-text | Text parameter | - | no | no | `parameters.add` (text) | `no-export` |
+| par-model-field | Model parameter as a feature field expression | 441 + 374 + 138 | yes | part | expression fields | `partial` |
+| par-model-name | Model parameter name kept as a SolidCraft parameter | 441 + 374 + 138 | yes | no | `parameters.list` names feature fields | `no-mapper` |
 
 The mapper links a model parameter to a field by its role (`AlongDistance`, `AgainstDistance`, `Radius` for a one-set
 fillet, `innerThickness`, `Depth`, `distance`). A field with no known role gets the recorded expression.
@@ -366,48 +367,48 @@ dialog shows them. No row needs them.
 
 ## 9. Components, occurrences and joints
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| Component, occurrence, transform | 2 / 2 + 2 / 2 + n/c | yes | yes | `component.create`, `occurrence.copy`, `.move` | `done` |
-| Bodies kept in their Fusion component | 43 | yes | yes | `component.move_features` (fallback) | `done` |
-| Nested occurrences | - | yes | no | `component.create` `parent` | `no-mapper` |
-| Grounded flag | - | no | no | `component.create` `grounded` | `no-export` |
-| External (linked) component, not a derive | - | no | no | not checked | `no-export` |
-| Joint: rigid, revolute, slider, cylindrical, pin-slot, planar, ball | - | no | no | `joint.create` | `no-export` |
-| Joint limits and values | - | no | no | `joint.create` `limits`, `values` | `no-export` |
-| As-built joint | - | no | no | `joint.as_built` | `no-export` |
-| Joint origin | - | no | no | `joint.origin` | `no-export` |
-| Rigid group | - | no | no | `joint.rigid_group` | `no-export` |
-| Motion link | - | no | no | `joint.motion_link` | `no-export` |
-| Contact set | - | no | no | `contact.create`, `contact.edit` | `no-export` |
-| Drive joints and motion studies | - | no | no | none | `out` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| cmp-occurrence | Component, occurrence, transform | 2 / 2 + 2 / 2 + n/c | yes | yes | `component.create`, `occurrence.copy`, `.move` | `done` |
+| cmp-fallback-bodies | Bodies kept in their Fusion component | 43 | yes | yes | `component.move_features` (fallback) | `done` |
+| cmp-nested-occurrences | Nested occurrences | - | yes | no | `component.create` `parent` | `no-mapper` |
+| cmp-grounded-flag | Grounded flag | - | no | no | `component.create` `grounded` | `no-export` |
+| cmp-external | External (linked) component, not a derive | - | no | no | not checked | `no-export` |
+| cmp-joint | Joint: rigid, revolute, slider, cylindrical, pin-slot, planar, ball | - | no | no | `joint.create` | `no-export` |
+| cmp-joint-limits | Joint limits and values | - | no | no | `joint.create` `limits`, `values` | `no-export` |
+| cmp-as-built-joint | As-built joint | - | no | no | `joint.as_built` | `no-export` |
+| cmp-joint-origin | Joint origin | - | no | no | `joint.origin` | `no-export` |
+| cmp-rigid-group | Rigid group | - | no | no | `joint.rigid_group` | `no-export` |
+| cmp-motion-link | Motion link | - | no | no | `joint.motion_link` | `no-export` |
+| cmp-contact-set | Contact set | - | no | no | `contact.create`, `contact.edit` | `no-export` |
+| cmp-motion-study | Drive joints and motion studies | - | no | no | none | `out` |
 
 Motion studies are animations, not geometry. They are out of scope.
 
 ## 10. Appearances and materials
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| Physical material of a body or component | - | no | no | `material.assign`, `material.create` | `no-export` |
-| Appearance of a body | - | no | no | `appearance.assign` `bodies` | `no-export` |
-| Appearance of a face | - | no | no | `appearance.assign` `faces` | `no-export` |
-| Appearance of a component or occurrence | - | no | no | `appearance.assign` `components` | `no-export` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| app-material | Physical material of a body or component | - | no | no | `material.assign`, `material.create` | `no-export` |
+| app-body | Appearance of a body | - | no | no | `appearance.assign` `bodies` | `no-export` |
+| app-face | Appearance of a face | - | no | no | `appearance.assign` `faces` | `no-export` |
+| app-component | Appearance of a component or occurrence | - | no | no | `appearance.assign` `components` | `no-export` |
 
 Fusion's library names and SolidCraft's library names differ. A mapping table is part of task 3.6.
 
 ## 11. Timeline and design structure
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| Timeline order, item names, body names | 236 + 193 + 73 | yes | yes | feature `name` | `done` |
-| Health gate (refuse a broken design) | 236 + 193 + 73 | yes | yes | not needed | `done` |
-| Linked features | 1 / 1 | yes | part | as the source feature | `partial` |
-| Suppressed feature | - | yes | part | `timeline.suppress` | `partial` |
-| Suppressed sketch | - | yes | yes | `timeline.suppress` | `partial` |
-| Timeline groups | - | yes | no | `timeline.group` | `no-mapper` |
-| Rollback marker position | - | no | no | `timeline.rollback` | `no-export` |
-| Body visibility (hidden bodies) | 1 + 13 + 0 | yes | yes | hidden in the `.sc` file | `done` |
-| Direct design (no timeline) | - | no | no | `file.insert_step` | `no-export` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| tl-order-names | Timeline order, item names, body names | 236 + 193 + 73 | yes | yes | feature `name` | `done` |
+| tl-health-gate | Health gate (refuse a broken design) | 236 + 193 + 73 | yes | yes | not needed | `done` |
+| tl-linked | Linked features | 1 / 1 | yes | part | as the source feature | `partial` |
+| tl-suppressed-feature | Suppressed feature | - | yes | part | `timeline.suppress` | `partial` |
+| tl-suppressed-sketch | Suppressed sketch | - | yes | yes | `timeline.suppress` | `partial` |
+| tl-groups | Timeline groups | - | yes | no | `timeline.group` | `no-mapper` |
+| tl-marker | Rollback marker position | - | no | no | `timeline.rollback` | `no-export` |
+| tl-body-visibility | Body visibility (hidden bodies) | 1 + 13 + 0 | yes | yes | hidden in the `.sc` file | `done` |
+| tl-direct-design | Direct design (no timeline) | - | no | no | `file.insert_step` | `no-export` |
 
 A linked feature is read through the feature it comes from. The mapper refuses an item with more than one source.
 Police item 187 (Extrude42) is linked and converts.
@@ -434,11 +435,11 @@ passes, and turning them on gives the volume of the Fusion design. The police de
 
 ## 12. Configurations
 
-| Item | Minipolis | Export | Mapper | SolidCraft | Status |
-| --- | --- | --- | --- | --- | --- |
-| Configuration rows with parameter and suppress columns | - | no | no | `config.row`, `config.column` | `no-export` |
-| Columns for appearance, material, visibility | - | no | no | `config.column` `appearance`, `material` | `no-export` |
-| Columns for theme, thread, insert, plastic rule, sheet metal rule, property, joint snap | - | no | no | none found | `no-sc` |
+| Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| cfg-rows | Configuration rows with parameter and suppress columns | - | no | no | `config.row`, `config.column` | `no-export` |
+| cfg-columns-look | Columns for appearance, material, visibility | - | no | no | `config.column` `appearance`, `material` | `no-export` |
+| cfg-columns-other | Columns for theme, thread, insert, plastic rule, sheet metal rule, property, joint snap | - | no | no | none found | `no-sc` |
 
 The API has configurations (`ConfigurationTopTable`, `ConfigurationRow`, `ConfigurationParameterColumn`,
 `ConfigurationSuppressColumn` and others). SolidCraft's `config.column` takes a parameter, a feature, a joint, a material,
