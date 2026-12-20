@@ -5,9 +5,9 @@ and is ready to publish or contribute. The Minipolis designs stay the main accep
 
 **Baseline:** main at a0ff0c9. Police "Body" run 21 (`rerun21-final`): 111 converted, 77 fallback, 48 sketches. Final
 compare 43 of 43. Suite: 808 passed, 3 skipped. Run 21 used SolidCraft 0.61.0.
-The installed SolidCraft is 0.63.0. A police run of main on 0.63.0 gives the same status for all 236 items.
+The installed SolidCraft is 0.68.0. A police run of main on 0.63.0 gives the same status for all 236 items.
 
-**Inputs:** `docs/coverage.md` (what converts today, 170 rows), `docs/test-corpus.md` (the test designs),
+**Inputs:** `docs/coverage.md` (what converts today, 178 rows), `docs/test-corpus.md` (the test designs),
 `tasks/upstream-drafts.md` (SolidCraft gaps, not sent). Earlier plans: `tasks/todo-v1.md`, `tasks/todo-v2.md`.
 
 **Status of this plan:** approved by the user on 2026-12-13. Phase 1 is in progress. Each task branch waits for the
@@ -43,13 +43,13 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | # | Task | Model | Depends on | Runs with | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1.1 | Pick resolver study (group E, 30 items) | haiku, then sonnet | none | 1.2 to 1.6 | Completed |
-| 1.2 | Construction geometry in the add-in and the mapper | sonnet | Gate F for its test | 1.1, 1.3 to 1.6 | Blocked |
+| 1.2 | Construction geometry in the add-in and the mapper | sonnet | Gate F for its test | 1.1, 1.3 to 1.6 | Completed |
 | 1.3 | Derive with several bodies; Move of a hidden body | sonnet | none | 1.1, 1.2, 1.4 to 1.6 | Completed |
 | 1.4 | Text extrudes (items 209 and 210) | sonnet | none | 1.1 to 1.3, 1.5, 1.6 | Completed |
 | 1.5 | Parameter links (formula dimensions, rerun of the change test) | sonnet | none | 1.1 to 1.4, 1.6 | Completed |
-| 1.6 | Suppressed items built and suppressed | sonnet | Gate F for its test | 1.1 to 1.5 | Blocked |
-| 1.7 | The other Minipolis designs | haiku, then sonnet | the user's exports | 1.1 to 1.6 | Blocked |
-| 1.8 | Minipolis integration run and docs | sonnet | 1.1 to 1.7 | none | Not Started |
+| 1.6 | Suppressed items built and suppressed | sonnet | Gate F for its test | 1.1 to 1.5 | Completed |
+| 1.7 | The other Minipolis designs | haiku, then sonnet | the user's exports | 1.1 to 1.6 | Completed for 2 of 5 designs |
+| 1.8 | Minipolis integration run and docs | sonnet | 1.1 to 1.7 | none | Completed |
 | 2.0 | One module for each feature type (add-in, schema) | sonnet | none | 2.1 | Not Started |
 | 2.1 | Corpus harness and coverage count | sonnet | none | 2.0 | Not Started |
 | 2.2 | Revolve | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
@@ -196,8 +196,8 @@ Part 2 (sonnet): add each new feature type or option that a design uses to docs/
 "Minipolis"), and add a task to this plan for each new gap. Do not fix anything in this task.
 ```
 
-Status: done, with three designs not exported. The gas station "Body" (v58) converts to 100 converted, 56 fallback and 37 sketches.
-Chassis (v26) converts to 26 converted, 37 fallback and 10 sketches. Both final compares pass. The new gaps are in task 2.18.
+Status: done, with three designs not exported. The gas station "Body" (v58) converts to 108 converted, 48 fallback and 37 sketches.
+Chassis (v26) converts to 29 converted, 34 fallback and 10 sketches. Both final compares pass. The new gaps are in task 2.18.
 Not exported: Box (v27), because Fusion stops responding at timeline item 83 (task 2.19), and the two scenes, because the add-in
 refuses a design with a broken timeline item. Details are in the section "Minipolis designs" of `docs/coverage.md`.
 
@@ -287,9 +287,9 @@ The own lines of each task:
   rule maps to `sheet.manage_rules`. Then sonnet does the work in steps.
 - **2.17** Sketch: periodic splines, fit points of fitted splines, conics, sketch text, 3D sketch curves. Pattern,
   polygon and points constraints. Ellipse, concentric and tangent dimensions. Driven dimensions (`isDriving`).
-- **2.18** Two Chassis (v26) fallback groups that no other task covers. First, 8 picks resolve to a plane where Fusion has a
-  cone: find out whether task 1.1 fixes them, and if not, make the resolver tell a cone from a plane. Second, five items
-  (10, 22, 51, 52, 61) fail because the body Chassis already fails SMLib's check before the feature: this is Group A of
+- **2.18** Two Chassis (v26) fallback groups that no other task covers. First, 4 picks (items 14, 15, 19, 20) resolve to a plane
+  where Fusion has a cone: make the resolver tell a cone from a plane. Second, six items
+  (10, 22, 51, 52, 57, 61) fail because the body Chassis already fails SMLib's check before the feature: this is Group A of
   `tasks/todo-v2.md`. Find the item that first makes the body invalid and try a native build of it. Prove each fix with the
   Chassis bundle (`minipolis-chassis\chassis.fusion-bundle`) and an item-by-item compare.
 - **2.19** The add-in stops Fusion at Sketch26 of Box (v27), timeline index 82 (the progress dialog shows 83 of 93),
@@ -435,4 +435,9 @@ Use a fresh reviewer subagent with this plan and docs/coverage.md. List what blo
 
 ## Review
 
-Not started.
+### Phase 1 (task 1.8)
+
+The Phase 1 branches are merged in `cov/phase1`. The suite gives 1004 passed, 3 skipped. On SolidCraft 0.68.0 the police
+design gives 121 converted, 67 fallback and 48 sketches (baseline 111, 77, 48). The gas station "Body" gives 108, 48 and 37,
+and Chassis gives 29, 34 and 10. Every final compare agrees, no item got worse, and the component trees match.
+`docs/acceptance-v1.md` lists each item that changed and its cause. Box and the two scenes are still open (tasks 2.18, 2.19).

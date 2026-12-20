@@ -10,14 +10,15 @@ Each row is one Fusion item or one option group of an item. The columns are:
 - **Minipolis:** how many times the Minipolis designs use the item (`-` for none), as one count for each design, added
   with `+`: first the police station "Body", then the gas station "Body" (version 58), then "Chassis" (version 26).
   `n/c` means not counted.
-  The police bundle is `fusion2solidcraft-acceptance\rerun2\police-body.fusion-bundle`, and the run is `rerun21-final`.
+  The police bundle is `fusion2solidcraft-acceptance\rerun23-1-2-construct\police-body.fusion-bundle`.
   The gas station and Chassis bundles are `minipolis-gas-body\gas-body.fusion-bundle` and
-  `minipolis-chassis\chassis.fusion-bundle`, run on SolidCraft 0.63.0.
+  `minipolis-chassis\chassis.fusion-bundle`. The counts come from the runs `phase1-police`, `phase1-gas-body` and
+  `phase1-chassis` on SolidCraft 0.68.0 (see `docs/acceptance-v1.md`).
   For a feature type, each count gives "used / converted natively".
   Box and the two scenes have no count: see "Minipolis designs".
 - **Export:** does the add-in record what a native build needs? `yes`, `part` or `no`.
 - **Mapper:** does a converter mapper build it? `yes`, `part` or `no`.
-- **SolidCraft:** the SolidCraft 0.63.0 command that can carry it, from `find_commands`. `none found` means that a search
+- **SolidCraft:** the SolidCraft command that can carry it, from `find_commands` on 0.63.0. `none found` means that a search
   found no command.
 - **Status:** the first missing link, in the order export, mapper, SolidCraft.
 
@@ -52,15 +53,15 @@ not "wrong geometry".
 
 | Status | Rows |
 | --- | --- |
-| `done` | 46 |
-| `partial` | 13 |
+| `done` | 47 |
+| `partial` | 20 |
 | `no-export` | 74 |
 | `no-mapper` | 20 |
 | `no-sc` | 10 |
 | `out` | 7 |
-| Total | 171 |
+| Total | 178 |
 
-The counts come from the tables below. The police design uses 51 of the 171 rows. The other 120 rows are not tested by it.
+The counts come from the tables below. The police design uses 51 of the 178 rows. The other 127 rows are not tested by it.
 The gas station "Body" uses no row that the police design does not use. Chassis uses 7 rows that the police design does not:
 Revolve, Chamfer, Mirror, rounded Shell, a split tool that is not extended, fitted splines and angular dimensions.
 Each of them already has a row. Together the three designs add counts and no new row.
@@ -69,11 +70,11 @@ Each of them already has a row. Together the three designs add counts and no new
 
 | Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Extrude: distance, one side, two sides, symmetric | 77 / 53 + 59 / 48 + 14 / 3 | yes | yes | `solid.extrude` | `done` |
+| Extrude: distance, one side, two sides, symmetric | 77 / 57 + 59 / 51 + 14 / 3 | yes | yes | `solid.extrude` | `done` |
 | Extrude: through all | - | yes | yes | `solid.extrude` `through_all` | `done` |
 | Extrude: start offset | - | yes | yes | `solid.extrude` `start_offset` | `done` |
 | Extrude: profile is a planar body face | 18 picks + 16 picks + 15 picks | yes | yes | `solid.extrude` `faces` | `done` |
-| Extrude: join of several profiles that touch nothing | 2 + n/c + n/c | yes | yes | `solid.extrude` (split into joins and new bodies) | `done` |
+| Extrude: join of several profiles that touch nothing | 2 + n/c + n/c | yes | yes | `solid.extrude` (joins and new bodies) | `done` |
 | Extrude: to object (`ToEntity`, `OneSideTo`, `TwoSidesTo`) | - | part | no | `solid.extrude` `to`, `to2`, `to_next` | `no-export` |
 | Extrude: start from object (`FromEntityStartDefinition`) | - | part | no | `solid.extrude` `from` | `no-export` |
 | Extrude: taper angle | - | yes | no | `solid.extrude` `taper`, `taper2` | `no-mapper` |
@@ -81,7 +82,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | Extrude: surface (`isSolid` false) | - | yes | no | `surface.extrude` | `no-mapper` |
 | Extrude: operation New Component | - | yes | no | `solid.extrude` `new_component` | `no-mapper` |
 | Extrude: profiles of more than one sketch | - | yes | no | one `solid.extrude` for each sketch | `no-mapper` |
-| Extrude: a sketch text as the profile | 2 + 0 + n/c | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
+| Extrude: a sketch text as the profile | 2 / 1 + 0 + n/c | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
 | Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 0 | no | no | `solid.revolve` | `no-export` |
 | Sweep: path, guide rail, orientation, twist, taper | - | no | no | `solid.sweep` | `no-export` |
 | Sweep: guide surface | - | no | no | none found | `no-sc` |
@@ -111,17 +112,17 @@ Each of them already has a row. Together the three designs add counts and no new
 | Scale: uniform and non-uniform | - | no | no | `solid.scale` | `no-export` |
 | Combine: join, cut, intersect, keep tools | 7 / 4 + 2 / 2 + 2 / 1 | yes | yes | `solid.combine` | `done` |
 | Combine: into a new component | - | yes | no | not checked | `no-mapper` |
-| Split Body: face, body, sketch curve, tool extended | 20 / 17 + 17 / 15 + 10 / 0 | yes | yes | `solid.split_body` | `done` |
+| Split Body: face, body, sketch curve, tool extended | 20 / 17 + 17 / 15 + 10 / 3 | yes | yes | `solid.split_body` | `done` |
 | Split Body: tool not extended | 0 + 0 + 1 / 0 | yes | part | `solid.split_body` `tool_sheet: faces` | `partial` |
 | Split Face | - | no | no | `solid.split_face` | `no-export` |
 | Silhouette Split | - | no | no | none found | `no-sc` |
-| Move: bodies | 2 / 2 + 1 / 0 + 0 | yes | yes | `solid.move` | `done` |
+| Move: bodies | 2 / 2 + 1 / 1 + 0 | yes | yes | `solid.move` | `done` |
 | Move: faces, sketches or components | - | part | no | `solid.transform_face`, `occurrence.move` | `no-mapper` |
 | Copy and Paste body | 1 / 1 + 0 + 0 | yes | yes | `solid.move` `copy` | `done` |
 | Remove | 24 / 24 + 24 / 24 + 18 / 18 | yes | yes | `solid.remove` | `done` |
 | Delete Face | 13 / 1 + 13 / 1 + 1 / 0 | yes | part | `face.delete` | `partial` |
 | Replace Face | - | no | no | `solid.replace_face` (planar targets) | `no-export` |
-| Offset Faces (Press Pull) | 17 / 4 + 17 / 4 + 6 / 3 | yes | part | `solid.offset_face` | `partial` |
+| Offset Faces (Press Pull) | 17 / 7 + 17 / 7 + 6 / 3 | yes | part | `solid.offset_face` | `partial` |
 | Mirror: bodies, features, faces, components | 0 + 0 + 1 / 0 | no | no | `solid.mirror`, `component.mirror` | `no-export` |
 | Rectangular Pattern | - | no | no | `solid.pattern.rectangular` | `no-export` |
 | Circular Pattern | - | no | no | `solid.pattern.circular` | `no-export` |
@@ -129,7 +130,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | Pattern compute option (optimized, identical, adjust) | - | no | no | none found | `no-sc` |
 | Thicken | - | no | no | `surface.thicken` | `no-export` |
 | Boundary Fill | - | no | no | `solid.boundary_fill` | `no-export` |
-| Derive | 1 / 1 + 1 / 0 + 0 | yes | part | `file.insert_step` (no history) | `partial` |
+| Derive | 1 / 1 + 1 / 1 + 0 | yes | part | `file.insert_step` (no history) | `partial` |
 | Plastic Boss | - | no | no | `plastic.boss` | `no-export` |
 | Snapshot (a captured position) | - | no | no | `occurrence.move` | `no-export` |
 | Base Feature (direct edits in a parametric design) | - | no | no | `file.insert_step` | `out` |
@@ -205,10 +206,10 @@ Fusion has six hem types. The short form of `sheet.hem` shows one length and one
 
 | Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Construction plane: offset from an origin plane | 1 / 0 + 0 + 0 | yes | yes | `construct.plane.offset` | `partial` |
-| Construction plane: offset from a face or a construction plane (the side of the offset is not known) | - | yes | no | `construct.plane.offset` | `no-mapper` |
+| Construction plane: offset from an origin plane | - | yes | yes | `construct.plane.offset` | `partial` |
+| Construction plane: offset from a face or construction plane (side unknown) | - | yes | no | `construct.plane.offset` | `no-mapper` |
 | Construction plane: offset through a point | - | yes | yes | `construct.plane.offset` (`through`) | `partial` |
-| Construction plane: at an angle, midplane, two edges, three points | 1 / 0 | yes | yes | `construct.plane.*` | `partial` |
+| Construction plane: at an angle, midplane, two edges, three points | 1 / 1 + 0 + 0 | yes | yes | `construct.plane.*` | `partial` |
 | Construction plane: tangent, distance on a path | - | yes | yes | `construct.plane.tangent`, `.along_path` | `partial` |
 | Construction plane: tangent at point, angle on a curved face, perpendicular | - | yes | no | `construct.plane.*` | `no-mapper` |
 | Construction plane: by plane, path (the Plane and Path objects are not recorded) | - | no | no | `construct.plane.*` | `no-export` |
@@ -218,8 +219,8 @@ Fusion has six hem types. The short form of `sheet.hem` shows one length and one
 | Construction point: path (the Path object is not recorded) | - | no | no | `construct.point.*` | `no-export` |
 
 `partial` here means that unit tests cover the method and the live test waits for the export of
-`tests/fixtures/scripts/make_construction.py` (Gate F). Police item 211 is a midplane between two faces. It falls back because the resolver rejects its first face pick
-(the point lies on a smaller face too, task 1.1).
+`tests/fixtures/scripts/make_construction.py` (Gate F). Police item 211 is a midplane between two faces. It converts,
+because the pick resolver finds the larger face that holds the pick point.
 
 The API has these methods:
 
@@ -323,11 +324,10 @@ read with the generic attribute list, and the mapper does not know the type name
 
 A dimension expression that names parameters or units goes to SolidCraft as an expression, so it stays linked. A formula of
 numbers only (`5+5`) takes the unit that makes it equal the recorded value (`mm`, `cm`, `in`, `deg`, `rad`) and also goes
-as an expression. When no unit fits, the dimension gets the recorded value. When SolidCraft refuses the expression, it gets the recorded value
-and a loss (`dimension_value` and `FormulaSteps` in `sketch_values.py`). An offset distance always uses the recorded value
-of a numbers-only formula. The add-in does not read `isDriving`, so a
-driven dimension is sent as a driving one. The police bundle has no formula of numbers only: its 97 dimensions are linked
-as before.
+as an expression. When no unit fits, the dimension gets the recorded value. When SolidCraft refuses the expression, it gets
+the recorded value and a loss (`dimension_value` and `FormulaSteps` in `sketch_values.py`). An offset distance always uses
+the recorded value of a numbers-only formula. The add-in does not read `isDriving`, so a driven dimension is sent as a driving
+one. The police bundle has no formula of numbers only: its 97 dimensions are linked as before.
 
 ## 8. Parameters
 
@@ -347,7 +347,7 @@ The acceptance test shows that `body_wall_thickness` drives only the sketch dime
 
 | Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Component and top-level occurrence with transform | 2 / 2 + 2 / 2 + n/c | yes | yes | `component.create`, `occurrence.copy`, `.move` | `done` |
+| Component, occurrence, transform | 2 / 2 + 2 / 2 + n/c | yes | yes | `component.create`, `occurrence.copy`, `.move` | `done` |
 | Bodies kept in their Fusion component | 43 | yes | yes | `component.move_features` (fallback) | `done` |
 | Nested occurrences | - | yes | no | `component.create` `parent` | `no-mapper` |
 | Grounded flag | - | no | no | `component.create` `grounded` | `no-export` |
@@ -380,7 +380,7 @@ Fusion's library names and SolidCraft's library names differ. A mapping table is
 | --- | --- | --- | --- | --- | --- |
 | Timeline order, item names, body names | 236 + 193 + 73 | yes | yes | feature `name` | `done` |
 | Health gate (refuse a broken design) | 236 + 193 + 73 | yes | yes | not needed | `done` |
-| Linked features | 1 / 0 | yes | part | as the source feature | `partial` |
+| Linked features | 1 / 1 | yes | part | as the source feature | `partial` |
 | Suppressed feature | - | yes | part | `timeline.suppress` | `partial` |
 | Suppressed sketch | - | yes | yes | `timeline.suppress` | `partial` |
 | Timeline groups | - | yes | no | `timeline.group` | `no-mapper` |
@@ -425,16 +425,15 @@ an appearance or a folder.
 
 ## Minipolis designs
 
-Task 1.7 exports each Minipolis design through the Fusion MCP with the add-in of task 1.2. Two designs have a count in the
-tables above. Their results on SolidCraft 0.63.0:
+Three designs have a count in the tables above. Their results on SolidCraft 0.68.0 (the runs are in `docs/acceptance-v1.md`):
 
-- **Gas station "Body" (v58).** 193 timeline items: 100 converted, 56 fallback, 37 sketches. The final compare passes.
-  Its Derive (item 0) takes the design "Chassis" (v26), whose STEP holds 5 bodies, so the derive falls back and imports
-  nothing. Its Move (item 1) moves the hidden Chassis body, which SolidCraft does not have. 13 bodies are hidden in Fusion.
-- **Chassis (v26).** 73 timeline items: 26 converted, 37 fallback, 10 sketches. The final compare passes. Of the fallbacks,
-  13 are picks that do not resolve (8 of them find a plane where Fusion has a cone), 12 are SolidCraft refusals, 8 have no
-  mapper (Revolve 4, Chamfer 2, Mirror 1, rounded Shell 1) and 4 are sketches that do not build. Five items fail because the
-  body Chassis already fails SMLib's check before the feature (task 2.18).
+- **Police station "Body".** 236 timeline items: 121 converted, 67 fallback, 48 sketches. The final compare passes.
+- **Gas station "Body" (v58).** 193 timeline items: 108 converted, 48 fallback, 37 sketches. The final compare passes.
+  13 bodies are hidden in Fusion.
+- **Chassis (v26).** 73 timeline items: 29 converted, 34 fallback, 10 sketches. The final compare passes. Of the fallbacks,
+  10 are picks that do not resolve (4 find a plane where Fusion has a cone), 8 are SolidCraft refusals, 6 fail because the
+  body Chassis already fails SMLib's check before the feature (task 2.18), and 10 have no mapping (Revolve 4, Chamfer 2,
+  Mirror 1, rounded Shell 1, a text mixed with other profiles 1, a sketch curve that is not extended 1).
 
 Three designs have no count:
 

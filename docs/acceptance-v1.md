@@ -1,8 +1,9 @@
 # Acceptance of version 1
 
 This page gives the result of each acceptance line of the spec. The test design is the police station "Body" design with
-236 timeline items. The conversion ran on SolidCraft 0.61.0 (run 21, after the work on fewer fallbacks). The bundle, the `.sc`
-file and the report are kept outside the repository.
+236 timeline items. The final conversion ran on SolidCraft 0.68.0. `solidcraft-cli --version` gives 0.68.0, and the `app` field of
+each saved `.sc` file reads 0.68.0. The gas station "Body" and Chassis designs ran with it. The bundles, the `.sc` files and the
+reports are kept outside the repository.
 
 ## Result
 
@@ -14,7 +15,7 @@ file and the report are kept outside the repository.
 | `convert` refuses a test bundle with a broken item | Pass (unit tests) |
 | `convert` turns the bundle into an `.sc` file | Pass |
 | The report lists each of the 236 items and names each loss | Pass |
-| The final design agrees with `export.step` | Pass: 43 of 43 bodies proven equal |
+| The final design agrees with `export.step` | Pass: 43 of 43 bodies proven equal (police), 2 of 2 and 5 of 5 on the other designs |
 | A change to `body_wall_thickness` and `detail_depth` rebuilds without an error | Partial |
 | The report gives the efficiency next to Dutchman 0.5.1 | Pass |
 
@@ -56,7 +57,7 @@ below passed):
 
 - Command: `python -m fusion2solidcraft convert police-body.fusion-bundle police-body.sc --report police-body.report.json`,
   run from the repository with `PYTHONPATH=converter`.
-- Exit code 0. Time 344 s. The `.sc` file is 33,403,124 bytes.
+- Exit code 0. The police run took 2165 s. The `.sc` file is 33.6 MB.
 - The final compare paired 43 bodies of SolidCraft with `export.step`. The hidden body `Chassis` has no partner.
 - The peak memory of the converter and of SolidCraft was not measured.
 - The converter exits with 0 when the final compare is not ok. The report and the console give the result.
@@ -166,15 +167,15 @@ SolidCraft refuses each one for another reason (see below).
 
 ## Fallbacks by reason
 
-The 77 fallback items, by root cause:
+The 67 fallback items of the police run, by root cause:
 
 | Reason | Items |
 | --- | --- |
 | The Fusion `Body` after item 112 fails SMLib's check (SmFace test 34), so later features on it are refused | 17 |
-| A face or edge pick does not resolve (the area, length or surface type differs from the Fusion pick) | 30 |
-| SolidCraft refuses a kernel step (offset, shell, boolean, union, fillet, Delete Face chain) | 19 |
-| An emboss or a profile that SolidCraft cannot build (items 107, 108, 117, 199, 234) | 5 |
-| No mapping: derive, hidden body, offset on several bodies, text extrudes, plane without a distance | 6 |
+| A pick does not resolve: no face, edge or sketch region matches (code `selection.unresolved`) | 22 |
+| SolidCraft refuses a step (offset, shell, boolean, union, fillet, Delete Face chain, emboss) | 25 |
+| The result has no partner body in the Fusion result (items 24 and 25) | 2 |
+| No mapping: the picks lie on more than one body (item 73) | 1 |
 
 Item 112 (Extrude36) falls back because profile 6 of Sketch25 fails SMLib's check even as a new body on its own.
 Fusion's own body after item 112 fails the same test, so the flaw is in the design data. `body.repair` cannot clear it.
@@ -182,7 +183,8 @@ Items 119 to 207 on `Body` (14 items) and the copies `Body (2)` (items 214 and 2
 Items 107 and 108: Fusion moves the end of an offset curve of Sketch23 by 0.077 mm to meet a touching curve, and
 SolidCraft does not. The converter now draws that curve as Fusion recorded it, and the profiles resolve. SolidCraft's
 emboss then refuses them ("the text is not fitting the selected target face").
-Items 209 and 210 pick a sketch text (the letters "POLICE"), not a profile, and stay as they are.
+Items 209 and 210 pick a sketch text (the letters "POLICE"), not a profile. Item 210 converts. Item 209 falls back,
+because SMLib's check fails the body before the feature.
 
 After each feature, the check compares the face count, the edge count, the volume, the area and the bounding box.
 If the face counts, the edge counts, or a volume or area difference of 1e-2 or less is the only difference, the check also
@@ -191,9 +193,52 @@ differences of that feature in `warnings`.
 
 The report gives the full message and the timeline index of each item.
 
+## Minipolis integration run
+
+All Phase 1 branches are merged. The converter ran on three bundles with SolidCraft 0.68.0. Each `.sc` file records `app`
+0.68.0. Each run is compared item by item with an earlier run of the same design.
+
+| Design | Items | Converted | Fallback | Sketches | Final compare |
+| --- | --- | --- | --- | --- | --- |
+| Police "Body" | 236 | 121 | 67 | 48 | agrees, 43 of 43 pairs pass, largest deviation 0.0026 mm |
+| Gas station "Body" | 193 | 108 | 48 | 37 | agrees, 2 of 2 pairs pass, largest deviation 3e-8 mm |
+| Chassis | 73 | 29 | 34 | 10 | agrees, 5 of 5 pairs pass, largest deviation 0.0011 mm |
+
+The comparison bases are `rerun23-1-2-construct` (police, the same export, SolidCraft 0.63.0), `rerun21-final` (police,
+SolidCraft 0.61.0) and the earlier runs of the gas station and Chassis (SolidCraft 0.63.0). No item went from converted to
+fallback. The sketch counts did not change. Against `rerun21-final` the police run changes the same ten items, and
+the 111 converted items of that run stay converted.
+
+| Design | Item | Change | Cause |
+| --- | --- | --- | --- |
+| Police, gas station | 0 Derived from Chassis v26 | fallback to converted | Derive with several bodies (task 1.3) |
+| Police, gas station | 1 Move1 | fallback to converted | Move of a hidden body (task 1.3) |
+| Police, gas station | 187 Extrude42, 189 Extrude19, 190 Extrude20 | fallback to converted | Pick resolver (task 1.1) |
+| Police | 211 Plane1 | fallback to converted | Pick resolver (task 1.1) and construction mapper (task 1.2) |
+| Police | 210 Extrude54 | fallback to converted | Text extrude (task 1.4) |
+| Police, gas station | 85 OffsetFaces2, 172 OffsetFaces8, 173 OffsetFaces9 | fallback to converted | SolidCraft |
+| Chassis | 16 Split3, 18 Split5, 21 Split8 | fallback to converted | Pick resolver (task 1.1) |
+
+SolidCraft 0.63.0 refused the three Offset Faces items with "an edge tolerance over 1 mm in SMLib". No Phase 1 branch changes
+the Offset Faces mapper, so the cause is in SolidCraft. The release that made the change is not known, because no run was
+made between 0.63.0 and 0.68.0. The police run gives 121 converted items: the 111 of the earlier runs and the ten items in
+the table.
+
+The component trees equal those of the earlier runs:
+
+- Police: root 31 bodies, `Supports` 12, `Window` 1.
+- Gas station: root 2 bodies (`Body`, `Chassis`), `Supports` 12, `Window` 1.
+- Chassis: one component with 5 bodies.
+
+Of the 34 Chassis fallbacks, 10 are picks that do not resolve (4 of them find a plane where Fusion has a cone), 8 are
+SolidCraft refusals, 6 fail because SMLib rejects the body before the feature, and 10 have no mapping (Revolve 4, Chamfer 2,
+Mirror 1, rounded Shell 1, a text mixed with other profiles 1, a sketch curve that is not extended 1).
+
 ## Files
 
-The bundle is in `C:\source\personal\fusion2solidcraft-acceptance\rerun2\`. The `.sc` file, the report and the log
-are in `C:\source\personal\fusion2solidcraft-acceptance\rerun21-final\`.
+The police bundle is in `C:\source\personal\fusion2solidcraft-acceptance\rerun23-1-2-construct\`. The gas station bundle
+is in `minipolis-gas-body\` and the Chassis bundle is in `minipolis-chassis\`, both under the same folder. The `.sc` files, the
+reports and the logs are in `phase1-police\`, `phase1-gas-body\` and `phase1-chassis\` under it. The compare scripts are in
+`phase1-tools\`.
 The parameter-change test used the `.sc` file of the earlier conversion in
 `C:\source\personal\fusion2solidcraft-acceptance\rerun4\`.

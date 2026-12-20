@@ -37,7 +37,7 @@ python -m fusion2solidcraft convert <bundle> <out.sc> --report <report.json>
 
 Run the command from the `converter` folder, or add that folder to `PYTHONPATH`. The default report is `<out>.report.json`.
 The converter starts a headless `solidcraft-cli`. Use `--cli <program>` to name a different program.
-The converter needs SolidCraft 0.60.1 or later and refuses an older `solidcraft-cli`.
+The converter needs SolidCraft 0.60.1 or later and refuses an older `solidcraft-cli`. The acceptance runs use 0.68.0.
 
 To use the running SolidCraft app, set `SOLIDCRAFT_CONNECT` to the host and port of the app, then add `--connect`:
 
@@ -73,6 +73,39 @@ box that Fusion draws around the text and draws the text centred on the middle o
 ink is centred there. A sketch with a text is built turned over (its frame turns 180 degrees about its x axis), because that
 is the frame in which SolidCraft draws the letters that Fusion extrudes. An extrude that picks the text uses
 `profiles: {type: text_regions}`. A text with no text box is not drawn, and the features that use it fall back.
+
+### Face picks
+
+A face pick is a world point that SolidCraft snaps to the nearest face. The converter sends the point only when it is on no
+other face. It accepts a Fusion NURBS face that matches one analytic face at the point (areas within 1 %). It replaces a point
+on the edge between two faces with the centroid of the matching face. A pick that stays unclear makes the feature fall back.
+
+### Derive and hidden bodies
+
+A Derive imports its bodies from the STEP data. When that data holds more bodies than the record lists, the converter imports
+only the derived body, found by its name. A Move of a hidden body works on the imported body.
+
+### Construction geometry
+
+Construction planes, axes and points convert for the methods that the add-in records. The other methods fall back.
+`docs/coverage.md` lists each method.
+
+### Dimension formulas
+
+A dimension that names parameters or units goes to SolidCraft as an expression, so it stays linked to the parameter. A formula
+of numbers only takes the unit that makes it equal the recorded value. When no unit fits, or SolidCraft refuses the
+expression, the dimension gets the recorded value and a loss.
+
+### Suppressed items
+
+A suppressed feature or sketch is built at its place in the timeline and then suppressed with `timeline.suppress`, so that you
+can turn it on later. A design with components keeps the old result: the item falls back and changes nothing.
+
+### Results on the Minipolis designs
+
+On SolidCraft 0.68.0 the police station "Body" gives 121 converted items, 67 fallbacks and 48 sketches. The gas station "Body"
+gives 108, 48 and 37. Chassis gives 29, 34 and 10. Each final compare with `export.step` agrees.
+`docs/acceptance-v1.md` has the details, and `docs/coverage.md` lists what converts.
 
 ### The shape check
 
