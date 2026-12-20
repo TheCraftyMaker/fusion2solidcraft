@@ -26,7 +26,7 @@ def sketch_components(bundle) -> Dict[int, str]:
             continue
         component = _result_component(bundle, item.index)
         for pick in picks:
-            if component and pick.get("kind") == "profile" and pick.get("sketch_index") not in found:
+            if component and pick.get("kind") in ("profile", "sketch_curve") and pick.get("sketch_index") not in found:
                 found[pick["sketch_index"]] = component
     return found
 

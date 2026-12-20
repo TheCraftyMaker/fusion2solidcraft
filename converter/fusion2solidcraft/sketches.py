@@ -10,16 +10,22 @@ from typing import Collection, Dict, List, Optional, Set, Tuple
 
 from .params import ParamMap
 from .report import FEATURE_NOT_SUPPORTED, Loss
-from .sketch_constraints import ConstraintMapper, dimension_value
+from .sketch_constraints import ConstraintMapper
+from .sketch_values import dimension_value
 from .sketch_curves import NAMED_KINDS, BodyName, curve_kind, draw_step, fixed_id, point_step, project_ref
 from .curve_match import same_curve
 from .sketch_geometry import sketch_plane
 from .sketch_offsets import Offset, OffsetKey, OffsetSteps, find_offsets, offset_key
 from .sketch_state import SketchIds, SketchSteps, Step
+from .sketch_text import TEXT_MARK, is_text, text_step, turned_over
 
 
 class _Builder:
-    def __init__(self, index: int, sketch: dict, params: ParamMap, body_name: Optional[BodyName], offset_steps: OffsetSteps):
+    def __init__(self, index: int, sketch: dict, params: ParamMap, body_name: Optional[BodyName], offset_steps: OffsetSteps,
+):
+        turned = turned_over(sketch)
+        if any(is_text(c) and text_step(turned, c) is not None for c in turned["curves"]):
+            sketch = turned
         self.sketch, self.params, self.body_name, self.offset_steps = sketch, params, body_name, offset_steps
         self.out = SketchSteps(index)
         self.curves = {c["id"]: c for c in sketch["curves"]}
@@ -28,6 +34,7 @@ class _Builder:
         self.offsets = find_offsets(sketch, self.curves)
         self.offset_of = {child: off for off in self.offsets.values() for child in off.children}
         self.fixed_drawn: List[Tuple[dict, str]] = []
+        self.texts = 0
         records = sketch["constraints"] + sketch["dimensions"]
         self.named = {e.partition(".")[0] for rec in records for e in rec["entities"]}
 
@@ -40,11 +47,14 @@ class _Builder:
             sid = fixed_id(point["id"])
             self.out.add(point_step(point, sid))
             self.ids.register_point(point["id"], sid)
-        ConstraintMapper(self.out, self.ids, self.offsets, self.params).map_sketch(sketch)
+        ConstraintMapper(self.out, self.ids, self.offsets, self.params, self.offset_steps.formulas).map_sketch(sketch)
         self.out.add({"command": "sketch.finish", "params": {}})
 
     def _curve(self, curve: dict) -> None:
         if self._made_by_offset(curve):
+            return
+        if is_text(curve):
+            self._text(curve)
             return
         kind = curve_kind(curve)
         if kind is None:
@@ -80,6 +90,20 @@ class _Builder:
             self.out.add({"command": "sketch.constraint.fix", "params": {"entities": [sid], "fixed": True}})
             self.fixed_drawn.append((curve, sid))
 
+    def _text(self, curve: dict) -> None:
+        step = text_step(self.sketch, curve)
+        if step is None:
+            self.out.loss(
+                FEATURE_NOT_SUPPORTED,
+                f"sketch text {curve['id']} is not drawn: the record has no position, and the sketch has no text box "
+                "with a point on its left side",
+                "Check the features that use this sketch.",
+            )
+            return
+        self.ids.register(curve["id"], f"{TEXT_MARK}{self.texts}")
+        self.texts += 1
+        self.out.add(step)
+
     def _fixed_twin(self, curve: dict) -> Optional[str]:
         """The SolidCraft id of a fixed curve already drawn that is the same curve, when no constraint or dimension names
         this one."""
@@ -112,7 +136,7 @@ class _Builder:
         kinds = [curve_kind(self.curves[c]) for c in off.children if c in self.curves]
         if len(kinds) != len(off.children) or None in kinds:
             return "an offset curve has no SolidCraft sketch command"
-        distance = dimension_value(off.distance, self.params)
+        distance = dimension_value(off.distance, self.params, recorded=True)
         if distance is None:
             return "the distance has no value"
         if off.trimmed(self.curves):
@@ -146,7 +170,8 @@ def sketch_build(
     it) and every projected curve, whose numbering is not checked. The sketch always maps. `body_name` gives the SolidCraft
     name of a Fusion body token, or None for a body that SolidCraft does not have. `offsets` holds the offset steps that are
     not made (their curves are drawn as they are, with the reason in the loss when it maps the key to one) and receives the
-    number of curves that Fusion recorded for each offset step that is made."""
+    number of curves that Fusion recorded for each offset step that is made. Its `formulas` hold the dimension steps whose
+    value is a formula: the refused ones get the recorded value."""
     builder = _Builder(index, sketch, params, body_name, offsets or OffsetSteps())
     builder.build()
     return builder.out.steps, builder.out.losses, builder.ids.curve_map()

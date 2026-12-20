@@ -11,10 +11,12 @@ because a failed read of the participants must not become all_bodies_touched.
 
 from __future__ import annotations
 
-from typing import Dict, List
+import math
+from typing import Callable, Dict, List, Optional
 
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
 from ..picks import resolve_body, resolve_face, resolve_profile
+from ..sketch_text import is_text
 from .extrude_split import split_join
 
 SUGGESTION = "solid.extrude"
@@ -54,10 +56,36 @@ def _no_taper(props: dict, key: str) -> None:
         raise NotMapped("a taper angle has no mapping yet", "solid.extrude with taper")
 
 
+def _text_profiles(ctx: FeatureContext, picks: List[dict]) -> Dict[str, object]:
+    """The letters of the sketch texts that the picks name, as the text_regions of their links."""
+    if not all(p["kind"] == "sketch_curve" for p in picks):
+        raise NotMapped("the extrude mixes a sketch text with other profiles", SUGGESTION)
+    sketches = {p.get("sketch_index") for p in picks}
+    if len(sketches) != 1:
+        raise NotMapped("the extrude uses texts of more than one sketch", "one solid.extrude per sketch")
+    index = sketches.pop()
+    name = ctx.sketches.get(index)
+    if name is None:
+        raise NotMapped(f"its sketch (timeline index {index}) was not built in SolidCraft", SUGGESTION)
+    curves = {c["id"]: c for c in ctx.bundle.sketch(index)["curves"]}
+    links = []
+    for p in picks:
+        curve = curves.get(p.get("curve_id"))
+        if curve is None or not is_text(curve):
+            raise NotMapped(f"the extrude picks the sketch curve {p.get('curve_id')}, which is not a text", SUGGESTION)
+        ref = ctx.sketch_ref(index, p["curve_id"])
+        if ref is None:
+            raise NotMapped(f"SolidCraft did not draw the sketch text {p['curve_id']}", SUGGESTION)
+        links.append(ref[1])
+    return {"sketch": name, "profiles": {"type": "text_regions", "links": links}}
+
+
 def _profiles(ctx: FeatureContext) -> Dict[str, object]:
-    picks = [p for p in ctx.feature.get("picks", []) if p.get("kind") in ("profile", "face")]
+    picks = [p for p in ctx.feature.get("picks", []) if p.get("kind") in ("profile", "face", "sketch_curve")]
     if not picks:
         raise NotMapped("the extrude records no profile", SUGGESTION)
+    if any(p["kind"] == "sketch_curve" for p in picks):
+        return _text_profiles(ctx, picks)
     if any(p["kind"] == "face" for p in picks):
         if not all(p["kind"] == "face" for p in picks):
             raise NotMapped("the extrude mixes sketch profiles and body faces", SUGGESTION)
@@ -105,6 +133,25 @@ def _extents(ctx: FeatureContext, props: dict, extent_type: str, one: dict) -> D
     raise NotMapped(f"the extent type {extent_type} has no mapping", SUGGESTION)
 
 
+def _along_text(ctx: FeatureContext) -> Optional[Callable[[dict], float]]:
+    """For an extrude of sketch text: the place of a result body along the text, in world cm. SolidCraft makes the letters
+    in the order of the text and Fusion names them in another order, so the names follow this place."""
+    pick = next((p for p in ctx.feature.get("picks", []) if p.get("kind") == "sketch_curve"), None)
+    if pick is None:
+        return None
+    sketch = ctx.bundle.sketch(pick["sketch_index"])
+    curve = next((c for c in sketch["curves"] if c["id"] == pick["curve_id"] and is_text(c)), None)
+    if curve is None:
+        return None
+    angle, t = curve["geometry"]["angle"], sketch["transform"]
+    direction = [math.cos(angle) * t[r] + math.sin(angle) * t[r + 1] for r in (0, 4, 8)]
+
+    def place(body: dict) -> float:
+        box = body["bbox_cm"]
+        return sum(direction[a] * (box[a] + box[a + 3]) / 2 for a in range(3))
+    return place
+
+
 def _bodies(ctx: FeatureContext, op: str) -> Dict[str, object]:
     """The bodies that a join, cut or intersect changes, or the names of the bodies that a new-body extrude makes."""
     targets = [resolve_body(ctx, p) for p in ctx.feature.get("picks", [])
@@ -112,7 +159,7 @@ def _bodies(ctx: FeatureContext, op: str) -> Dict[str, object]:
     if op != "new":
         return {"targets": targets} if targets else {"all_bodies_touched": True}
     names = [ctx.bodies.bind(b["token"], b["name"], b.get("component"))
-             for b in ctx.result_bodies() if not ctx.bodies.has(b["token"])]
+             for b in sorted(ctx.result_bodies(), key=_along_text(ctx) or (lambda b: 0.0)) if not ctx.bodies.has(b["token"])]
     if len(names) == 1:
         return {"body_name": names[0]}
     return {"body_names": names} if names else {}

@@ -22,10 +22,12 @@ class ConversionState:
         self.sketches: Dict[int, Optional[str]] = {}
         self.sketch_refs: Dict[int, Tuple[int, Dict[str, str]]] = {}
         self.sketch_names: Set[str] = set()
+        self.suppressed_sketches: List[Tuple[str, int]] = []
         self.bundle_sketch_names = {i.name for i in bundle.timeline if type_key(i.type) == "Sketch"}
         self.has_components = bool(bundle.components()["occurrences"])
         self.sketch_components = sketch_components(bundle) if self.has_components else {}
 
-    def context(self, index: int, feature: dict) -> FeatureContext:
+    def context(self, index: int, feature: dict, suppressed: bool = False) -> FeatureContext:
         return FeatureContext(bundle=self.bundle, index=index, feature=feature, bodies=self.bodies, params=self.params,
-                              session=self.session, sketches=self.sketches, sketch_refs=self.sketch_refs, warnings=self.warnings)
+                              session=self.session, sketches=self.sketches, sketch_refs=self.sketch_refs, warnings=self.warnings,
+                              suppressed=suppressed)

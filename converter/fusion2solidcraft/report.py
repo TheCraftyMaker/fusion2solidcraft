@@ -29,13 +29,15 @@ class Loss:
 CONVERTED = "converted"
 FALLBACK = "fallback"
 SKETCH = "sketch"
-STATUSES = (CONVERTED, FALLBACK, SKETCH)
+SUPPRESSED = "suppressed"
+STATUSES = (CONVERTED, FALLBACK, SKETCH, SUPPRESSED)
 
 
 class Report:
     """One entry per timeline item: `converted` (rebuilt and its check passed), `fallback` (Fusion's bodies were
-    imported) or `sketch`. `final_check` holds the compare with export.step. `warnings` names conversion rules that the
-    bundle turned off."""
+    imported), `sketch`, or `suppressed` (the item is suppressed in Fusion: it is built in SolidCraft and suppressed there,
+    and nothing is checked, because Fusion gives no result for it). `final_check` holds the compare with
+    export.step. `warnings` names conversion rules that the bundle turned off."""
 
     def __init__(self) -> None:
         self.items: List[dict] = []
@@ -56,7 +58,7 @@ class Report:
         return self.counts()[CONVERTED] / len(self.items) if self.items else 0.0
 
     def solid_efficiency(self) -> float:
-        """The same, divided by the items that are not sketches, to compare with tools that count only those."""
+        """The same, divided by the items that are neither sketches nor suppressed, to compare with tools that count only those."""
         counts = self.counts()
         solid = counts[CONVERTED] + counts[FALLBACK]
         return counts[CONVERTED] / solid if solid else 0.0

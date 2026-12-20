@@ -34,9 +34,11 @@ def new_design(app):
 def assert_healthy(design):
     bad = []
     tl = design.timeline
+    states = adsk.fusion.FeatureHealthStates
+    fine = (states.HealthyFeatureHealthState, states.SuppressedFeatureHealthState)
     for i in range(tl.count):
         item = tl.item(i)
-        if item.healthState != adsk.fusion.FeatureHealthStates.HealthyFeatureHealthState:
+        if item.healthState not in fine:
             bad.append("%d %s state=%s %s" % (i, item.name, item.healthState, item.errorOrWarningMessage))
     if bad:
         raise RuntimeError("fixture design is not healthy: " + "; ".join(bad))

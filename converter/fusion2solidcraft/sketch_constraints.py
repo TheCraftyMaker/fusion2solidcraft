@@ -9,10 +9,8 @@ from .report import SKETCH_CONSTRAINT_DROPPED
 from .sketch_geometry import norm_type
 from .sketch_offsets import Offset
 from .sketch_state import SketchIds, SketchSteps, Step
-from .units import cm_to_mm, is_formula, rad_to_deg
-
-_LENGTH_DIMENSIONS = ("diameter", "radius", "radial", "linear", "offset", "offsetcurves", "horizontal", "vertical", "aligned",
-                      "distance")
+from .sketch_values import FormulaSteps, dimension_value
+from .units import is_formula
 
 _PAIR_CONSTRAINTS = {
     "coincident": "coincident",
@@ -87,28 +85,14 @@ def constraint_step(norm: str, refs: List[Tuple[str, bool]]) -> Optional[Step]:
     return None
 
 
-def dimension_value(dim: dict, params: ParamMap) -> Optional[object]:
-    """The value of a dimension for SolidCraft: its expression, or the recorded value with a unit when the expression is
-    a formula. None when neither works."""
-    expr = dim["expression"].strip()
-    norm = norm_type(dim["type"])
-    if is_formula(expr):
-        if "value" not in dim:
-            return None
-        if norm in ("angular", "angle"):
-            return f"{rad_to_deg(dim['value'])} deg"
-        if norm in _LENGTH_DIMENSIONS:
-            return f"{cm_to_mm(dim['value'])} mm"
-        return None
-    return params.convert(expr)
-
-
 class ConstraintMapper:
     """Adds the constraint and dimension steps of a sketch to `out`, after its curves and points are drawn. A constraint
     or dimension that does not map becomes a loss."""
 
-    def __init__(self, out: SketchSteps, ids: SketchIds, offsets: Dict[int, Offset], params: ParamMap):
+    def __init__(self, out: SketchSteps, ids: SketchIds, offsets: Dict[int, Offset], params: ParamMap,
+                 formulas: Optional[FormulaSteps] = None):
         self.out, self.ids, self.offsets, self.params = out, ids, offsets, params
+        self.formulas = formulas or FormulaSteps()
 
     def map_sketch(self, sketch: dict) -> None:
         for ci, con in enumerate(sketch["constraints"]):
@@ -168,7 +152,28 @@ class ConstraintMapper:
                 "Add the dimension in SolidCraft if the sketch must stay dimensioned.",
             )
             return
-        params: Dict[str, object] = {"entities": [r[0] for r in refs], "value": value}
+        entities = [r[0] for r in refs]
+        value = self._formula_value(dim, norm, entities, value)
+        params: Dict[str, object] = {"entities": entities, "value": value}
         if _DIMENSION_KINDS[norm] != "auto":
             params["type"] = _DIMENSION_KINDS[norm]
         self.out.add({"command": "sketch.dimension", "params": params})
+
+    def _formula_value(self, dim: dict, norm: str, entities: List[str], value: object) -> object:
+        """The value of the step. A formula that SolidCraft refused before gives the recorded value, with a loss."""
+        if not is_formula(dim["expression"].strip()):
+            return value
+        recorded = dimension_value(dim, self.params, recorded=True)
+        key = (tuple(entities), value)
+        if recorded == value:
+            return value
+        if key in self.formulas.refused:
+            self.out.loss(
+                SKETCH_CONSTRAINT_DROPPED,
+                f"SolidCraft refused the formula {value} of the sketch dimension {dim['type']} on {', '.join(dim['entities'])}: "
+                f"{self.formulas.refused[key]}; the recorded value {recorded} is used instead",
+                "Edit the dimension in SolidCraft if it must keep its formula.",
+            )
+            return recorded
+        self.formulas.recorded[key] = recorded
+        return value

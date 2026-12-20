@@ -60,3 +60,22 @@ def task8_bundle(make_bundle):
 
 PLATE_BOX = [20, 10, 5, [0, 0, 0]]
 BOSS_BOX = [5, 5, 3, [5, 2.5, 5]]
+
+
+def text_box_sketch(index=0, angle=0.0):
+    """A sketch with the text "AB" (height 0.4 cm) and its construction text box, a point on the middle of the box's left side."""
+    box = [(1.0, -1.0), (2.0, -1.0), (2.0, -1.5), (1.0, -1.5)]
+    lines = []
+    for n in range(4):
+        (x0, y0), (x1, y1) = box[n], box[(n + 1) % 4]
+        lines.append({"id": "c%d" % n, "type": "SketchLine", "construction": True, "reference": False,
+                      "geometry": {"start": [x0, y0, 0.0], "end": [x1, y1, 0.0]}, "projected_from": None})
+    text = {"id": "c4", "type": "SketchText", "construction": False, "reference": False, "projected_from": None,
+            "geometry": {"text": "AB", "height": 0.4, "angle": angle, "font": "Arial Black"}}
+    sketch = rect_sketch(index)
+    sketch.update(curves=lines + [text], points=[{"id": "p0", "geometry": [1.0, -1.25, 0.0]}])
+    return sketch
+
+
+def text_pick(curve="c4", sketch=0):
+    return {"kind": "sketch_curve", "sketch_index": sketch, "curve_id": curve, "point": [1.3, 0.0, 1.2], "role": "profile"}

@@ -10,8 +10,11 @@ from .mcp_client import McpError, McpServerExited, McpTimeout
 from .offset_check import batch_checked
 from .report import FEATURE_NOT_SUPPORTED, SKETCH_CONSTRAINT_DROPPED, Loss
 from .session import StepFailed
+from .sketch_values import FormulaSteps
+from .sketch_state import free_sketch_name
 from .sketch_offsets import OffsetKey, OffsetSteps, offset_key
 from .sketch_sources import source_resolves
+from .sketch_text import centre_texts, link_ids
 from .sketches import sketch_build
 
 log = logging.getLogger(__name__)
@@ -52,9 +55,10 @@ class _SketchRun:
         self.state, self.item = state, item
         self.sketch = _resolved_sketch(state, item)
         self.fusion_name = self.sketch["name"]
-        self.name = self.sketch["name"] = _free_sketch_name(state, self.fusion_name)
+        self.name = self.sketch["name"] = free_sketch_name(state, self.fusion_name)
         self.refused: Dict[OffsetKey, str] = {}  # each offset step that is drawn as recorded, and why
         self.counts: Dict[OffsetKey, int] = {}  # the number of curves that Fusion recorded for each offset step
+        self.formulas = FormulaSteps({}, {})  # the dimension formulas that SolidCraft refused, and those that the build sends
         self.dropped_steps: List[dict] = []
         self.curve_ids: Dict[str, str] = {}
         self.steps: List[dict] = []
@@ -71,8 +75,9 @@ class _SketchRun:
         """Map the sketch again with what SolidCraft refused so far. Nothing changes when the mapper raises."""
         self.sketch["name"] = self.name
         self.counts.clear()
+        self.formulas.recorded.clear()
         built, built_losses, ids = sketch_build(self.item.index, self.sketch, self.state.params, self._body,
-                                                OffsetSteps(self.refused, self.counts))
+                                                OffsetSteps(self.refused, self.counts, self.formulas))
         self.curve_ids.clear()
         self.curve_ids.update(ids)
         built = [s for s in built if s not in self.dropped_steps]
@@ -91,7 +96,7 @@ class _SketchRun:
             except StepFailed as err:
                 step = self.steps[err.step] if 0 <= err.step < len(self.steps) else None
                 command = step["command"] if step else "?"
-                if self._rename(command, err) or self._refuse_offset(command, step, err):
+                if self._rename(command, err) or self._refuse_offset(command, step, err) or self._refuse_formula(command, step, err):
                     return None
                 if self._drop_constraint(command, step, err):
                     continue  # the same steps without the refused one: no new build
@@ -113,7 +118,7 @@ class _SketchRun:
             return False
         self.state.sketch_names.add(self.name)
         self.renames += 1
-        self.name = _free_sketch_name(self.state, self.fusion_name)
+        self.name = free_sketch_name(self.state, self.fusion_name)
         return True
 
     def _refuse_offset(self, command: str, step: Optional[dict], err: StepFailed) -> bool:
@@ -122,6 +127,16 @@ class _SketchRun:
             return False
         self.refused[offset_key(step["params"])] = f"SolidCraft refused sketch.offset: {err.message}"
         return True
+
+    def _refuse_formula(self, command: str, step: Optional[dict], err: StepFailed) -> bool:
+        """SolidCraft cannot read the formula of this dimension: send the value that Fusion recorded."""
+        if command != "sketch.dimension" or step is None:
+            return False
+        key = (tuple(step["params"]["entities"]), step["params"]["value"])
+        fresh = key in self.formulas.recorded and key not in self.formulas.refused
+        if fresh:
+            self.formulas.refused[key] = err.message
+        return fresh
 
     def _drop_constraint(self, command: str, step: Optional[dict], err: StepFailed) -> bool:
         """Leave out the first constraint or dimension that SolidCraft refuses, and record the loss."""
@@ -141,9 +156,13 @@ class _SketchRun:
         losses = self.built + self.extra
         state.sketches[index] = name
         state.sketch_names.add(name)
+        problem = centre_texts(state.session, name, self.steps, results)
+        if problem:
+            state.warnings.append(f"timeline item {index} ({self.fusion_name}): the text stays where SolidCraft centred "
+                                  f"its advance width: {problem}")
         feature_id = results[0].get("sketch") if results and isinstance(results[0], dict) else None
         if isinstance(feature_id, int) and not isinstance(feature_id, bool):
-            state.sketch_refs[index] = (feature_id, dict(self.curve_ids))
+            state.sketch_refs[index] = (feature_id, link_ids(self.curve_ids, self.steps, results))
         if name != self.fusion_name:
             state.warnings.append(f"timeline item {index} ({self.fusion_name}): the sketch is called {name} in "
                                   "SolidCraft, because SolidCraft or an earlier sketch already uses its name")
@@ -167,18 +186,6 @@ def _resolved_sketch(state, item) -> dict:
             curve["projected_from"] = None
             curve["reference"] = True
     return sketch
-
-
-def _free_sketch_name(state, base: str) -> str:
-    """The sketch name itself when no sketch has it yet, else `base (2)`, `base (3)` and so on. The numbered names skip the
-    names of every sketch in the bundle, so a sketch that comes later still gets its own name."""
-    if base not in state.sketch_names:
-        return base
-    name, n = f"{base} (2)", 2
-    while name in state.sketch_names or name in state.bundle_sketch_names:
-        n += 1
-        name = f"{base} ({n})"
-    return name
 
 
 def _sketch_failed(state, item, losses: List[Loss], name: str, why: str) -> List[Loss]:

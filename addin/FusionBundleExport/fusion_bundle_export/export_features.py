@@ -3,6 +3,7 @@
 Each feature is read with the marker just before it, because Fusion gives the picks of 96 of the 236 items only there."""
 from .common import member
 from .export_derived import DerivedExporter
+from .export_construction import CONSTRUCTION_KINDS, read_construction
 from .export_picks import PICK_ERRORS, read_picks
 from .export_timeline import snapshot_timeline
 from .feature_properties import Reader, read_properties
@@ -30,6 +31,9 @@ def read_feature(index, name, kind, entity):
     reader = Reader()
     props = read_properties(reader, kind, entity)
     picks, unreadable = [], []
+    if kind in CONSTRUCTION_KINDS:
+        extra, picks, unreadable = read_construction(reader, entity)
+        props.update(extra)
     for field in PICK_FIELDS.get(kind, []):
         # Each field on its own, so a field that does not read keeps the picks of the others.
         try:

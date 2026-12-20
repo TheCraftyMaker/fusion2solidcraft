@@ -9,6 +9,7 @@ from .mcp_client import McpError, McpServerExited, McpTimeout
 # SolidCraft command ids, found with find_commands.
 CMD_CHECKPOINT = "edit.checkpoint"
 CMD_RESTORE = "edit.restore_checkpoint"
+CMD_FACE_KERNEL_INFO = "inspect.face_kernel_info"
 CMD_IMPORT_STEP = "file.insert_step"
 CMD_REMOVE_BODY = "solid.remove"
 CMD_RENAME = "body.rename"
@@ -89,9 +90,17 @@ class SolidCraftSession:
     def topology(self, body):
         return self._client.call("body_topology", {"body": body}, self._timeout_s)
 
+    def face_kernel_info(self, body, face):
+        """inspect.face_kernel_info (SolidCraft 0.63): the kernel's kind, edge counts and curve types of a face."""
+        return self._command(CMD_FACE_KERNEL_INFO, {"body": body, "face": face})
+
     def sketch_profiles(self, sketch):
         """The regions of a sketch: index, area_mm2 and centroid_sketch (mm, sketch space) of each."""
         return self._command(CMD_SKETCH_INSPECT, {"sketch": sketch}).get("profiles", [])
+
+    def sketch_inspect(self, sketch):
+        """The raw reply of sketch.inspect: the curves, points and profiles of a sketch, with the link of each text curve."""
+        return self._command(CMD_SKETCH_INSPECT, {"sketch": sketch})
 
     def component_names(self):
         """The names of the components of the design, without the root."""
@@ -102,14 +111,15 @@ class SolidCraftSession:
         """Make a component the active one, by name. 0 is the root. New bodies, sketches and imports go into it."""
         self._command(CMD_ACTIVATE, {"component": component})
 
-    def import_step(self, data, names, component=0, feature_name=None):
+    def import_step(self, data, names, component=0, feature_name=None, body_index=None):
         """Import STEP bytes as bodies into a component (the root by default) and rename them, in order, to `names`.
         Returns the final names. SolidCraft puts an import in a new component of the active component, named after the
         file, so the component is activated first. The import feature then moves into `component` itself, and the new
         component is deleted: the bodies belong to `component`, as they do in Fusion, with no `importN` component.
         The import feature takes `feature_name` (the Fusion timeline item), or `<name> (2)`, `<name> (3)` and so on when a
         feature, a sketch or a component has that name. SolidCraft allows repeated names, so the converter avoids them.
-        A refused rename keeps the name that SolidCraft gave.
+        A refused rename keeps the name that SolidCraft gave. With `body_index` only that STEP body (zero-based, in the
+        reader's order) is imported, and `names` holds one name.
 
         On any failure the design goes back to its state before the call.
         """
@@ -119,7 +129,7 @@ class SolidCraftSession:
         self._command(CMD_CHECKPOINT, {})
         guard = self._last_checkpoint_id
         try:
-            reply = self._insert(data, component)
+            reply = self._insert(data, component, body_index)
             created = reply.get("created_bodies", [])
             if len(created) != len(names):
                 raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")
@@ -181,7 +191,7 @@ class SolidCraftSession:
         in the import's own component."""
         return self._insert(data, component).get("created_bodies", [])
 
-    def _insert(self, data, component):
+    def _insert(self, data, component, body_index=None):
         """Run file.insert_step on STEP bytes in a component. The reply names the import's feature and component.
         The copy is independent (no source link), because the temporary file goes away with the session."""
         self._import_count += 1
@@ -189,7 +199,10 @@ class SolidCraftSession:
         with open(path, "wb") as handle:
             handle.write(data)
         self.activate(component)
-        return self._command(CMD_IMPORT_STEP, {"path": path, "flatten": True, "link": False})
+        params = {"path": path, "flatten": True, "link": False}
+        if body_index is not None:
+            params["body_index"] = body_index
+        return self._command(CMD_IMPORT_STEP, params)
 
     def _name_feature(self, feature, wanted):
         """Rename a feature to `wanted`, or to the first free `wanted (n)`. Done after the move, because the name of the

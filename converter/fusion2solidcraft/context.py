@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+from .mcp_client import McpError, McpServerExited, McpTimeout
 from .params import ParamMap
 from .report import Loss
 from .units import cm_to_mm, is_formula
@@ -115,7 +116,26 @@ class FeatureContext:
     sketch_refs: Dict[int, Tuple[int, Dict[str, str]]] = field(default_factory=dict)
     losses: List[Loss] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    suppressed: bool = False
     _topology: Dict[str, dict] = field(default_factory=dict, repr=False)
+    _face_info: Dict[Tuple[str, int], Optional[dict]] = field(default_factory=dict, repr=False)
+
+    def face_info(self, body: str, face: Optional[int]) -> Optional[dict]:
+        """inspect.face_kernel_info of a face (its index in body_topology), read once per item. None when this SolidCraft
+        has no such command: it is not asked again in the session. A timeout or a dead server is raised."""
+        key = (body, face)
+        ask = getattr(self.session, "face_kernel_info", None)
+        if face is None or ask is None or getattr(self.session, "no_face_kernel_info", False):
+            return None
+        if key not in self._face_info:
+            try:
+                self._face_info[key] = ask(body, face)
+            except (McpTimeout, McpServerExited):
+                raise
+            except McpError:
+                self.session.no_face_kernel_info = True
+                self._face_info[key] = None
+        return self._face_info[key]
 
     def topology(self, body: str) -> dict:
         """body_topology of a SolidCraft body, read once per item: the design does not change before the batch."""
@@ -149,7 +169,10 @@ class FeatureContext:
         return [p for p in self.feature.get("picks", []) if p.get("kind") == "body" and p.get("role") == role]
 
     def result_bodies(self) -> List[dict]:
-        """The bodies of results/<index>.json, or an empty list when the feature has no result."""
+        """The bodies of results/<index>.json, or an empty list when the feature has no result. A suppressed feature has
+        none: a mapper that needs them refuses the feature."""
+        if self.suppressed:
+            raise NotMapped("the feature is suppressed in Fusion, which gives no result bodies, so the body names are unknown")
         result = self.bundle.result(self.index) if self.bundle is not None else None
         return list(result["bodies"]) if result else []
 

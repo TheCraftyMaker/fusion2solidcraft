@@ -17,6 +17,7 @@ from .params import write_parameters
 from .report import CONVERTED, FALLBACK, FEATURE_GEOMETRY_DIFFERS, FEATURE_NOT_SUPPORTED, SKETCH, Loss, Report
 from .shape_check import check_shape
 from .sketch_run import replay_sketch
+from .suppressed import convert_suppressed, suppress_sketches
 from .topology import seam_count
 
 log = logging.getLogger(__name__)
@@ -58,6 +59,7 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
         report.item(item.index, item.name, status, losses)
         progress(item.index, total, f"{item.name}: {status}")
     try:
+        suppress_sketches(state)
         hidden = hidden_names(bundle, state.bodies, session)
         report.final_check = _final_compare(bundle, session, hidden)
         if hidden:
@@ -67,16 +69,12 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
 
 
 def _convert_item(state: ConversionState, item):
-    if state.has_components and not item.suppressed:
+    if item.suppressed:
+        return convert_suppressed(state, item)
+    if state.has_components:
         enter_component(state, item)
     if type_key(item.type) == "Sketch":
-        if item.suppressed:
-            state.sketches[item.index] = None
-            return SKETCH, [Loss(FEATURE_NOT_SUPPORTED, item.index, "the sketch is suppressed in Fusion", None)]
         return SKETCH, replay_sketch(state, item)
-    if item.suppressed:
-        loss = Loss(FEATURE_NOT_SUPPORTED, item.index, "the item is suppressed in Fusion, so it changes nothing", None)
-        return FALLBACK, [loss]
     return _feature(state, item)
 
 
