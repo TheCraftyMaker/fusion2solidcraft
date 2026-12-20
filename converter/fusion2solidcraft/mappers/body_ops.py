@@ -1,7 +1,7 @@
 """Body operations: Remove, Combine, Move and Copy/Paste Body. Split Body is in split_body.py.
 
 The records are the add-in's records, pinned by combine_properties, move_properties, remove_properties and
-copy_paste_body_properties in schema/feature.schema.json. Bodies are found by their native token (picks.resolve_body).
+copy_paste_body_properties in schema/features/copy_paste_body.schema.json. Bodies are found by their native token (picks.resolve_body).
 A record that the add-in could not read, or that has a picked entity with no record kind (`unreadable_picks`), makes
 the feature fall back: the selection is not complete.
 """

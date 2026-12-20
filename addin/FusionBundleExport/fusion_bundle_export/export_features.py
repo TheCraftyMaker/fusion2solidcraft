@@ -7,23 +7,9 @@ from .export_construction import CONSTRUCTION_KINDS, read_construction
 from .export_picks import PICK_ERRORS, read_picks
 from .export_timeline import snapshot_timeline
 from .feature_properties import Reader, read_properties
+from .features import PICK_FIELDS
 from .linked import describe, marker_index
 from .rollback import RollbackGuard
-
-# (attribute, role) pairs of the entities that a feature type picks.
-PICK_FIELDS = {
-    "Extrude": [("profile", "profile"), ("participantBodies", "participant")],
-    "SplitBody": [("splitBodies", "bodies"), ("splittingTool", "tool")],
-    "Remove": [("itemToRemove", "item")],
-    "Combine": [("targetBody", "target"), ("toolBodies", "tools")],
-    "Fillet": [("edgeSets", "edges")],
-    "Shell": [("inputEntities", "inputs")],
-    "DeleteFace": [("deletedFaces", "faces")],
-    "Move": [("inputEntities", "inputs")],
-    "OffsetFaces": [("inputFaces", "faces")],
-    "Emboss": [("inputFaces", "faces"), ("profiles", "profiles")],
-    "CopyPasteBody": [("sourceBody", "source")],
-}
 
 
 def read_feature(index, name, kind, entity):

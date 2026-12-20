@@ -1,0 +1,111 @@
+{
+  "$comment": "Feature type Fillet: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Fillet",
+  "properties": {
+    "$comment": "The properties of a Fillet feature, as features/fillet.py writes them. All five keys are",
+    "$comment2": "always written. A failed read gives null (see read_errors). fillet_feature_type is the name of",
+    "$comment3": "Fusion's FilletTypes value, or its number when the name is not in the add-in's table. Each",
+    "$comment4": "edge set has its class name and a radius, which is null for a set that has no constant radius.",
+    "type": "object",
+    "properties": {
+      "fillet_feature_type": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Rule",
+                  "Constant",
+                  "Chord",
+                  "Variable",
+                  "FullRound"
+                ]
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        ]
+      },
+      "is_g2": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "is_rolling_ball_corner": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "is_tangent_chain": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "edge_sets": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "type",
+            "radius"
+          ],
+          "properties": {
+            "type": {
+              "type": "string"
+            },
+            "radius": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/expression"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "fillet_feature_type",
+      "is_g2",
+      "is_rolling_ball_corner",
+      "is_tangent_chain",
+      "edge_sets"
+    ]
+  }
+}

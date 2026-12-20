@@ -1,7 +1,7 @@
 """Mappers for Offset Faces, Delete Face, Fillet and Shell.
 
 The records are the add-in's, pinned by `fillet_properties`, `shell_properties`, `offset_faces_properties` and
-`delete_face_properties` in schema/feature.schema.json. Faces and edges are picks with a world point. Each point goes
+`delete_face_properties` in schema/features/delete_face.schema.json. Faces and edges are picks with a world point. Each point goes
 through resolve_face or resolve_edge, which check the face or edge that SolidCraft snaps it to. All picks of one
 feature must lie on one body. A property that Fusion did not give (null) or an option with no SolidCraft command makes
 the feature fall back.

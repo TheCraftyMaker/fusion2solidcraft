@@ -1,0 +1,96 @@
+{
+  "$comment": "Feature type Derive: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Derive",
+  "properties": {
+    "$comment": "The properties of a Derive feature, as DerivedExporter.export in export_derived.py writes",
+    "$comment2": "them. bodies holds the bodies that appear in the design after the feature",
+    "$comment3": "(DeriveFeature.bodies is empty in the API). transform is null because the API gives none, and",
+    "$comment4": "null means the identity.",
+    "type": "object",
+    "properties": {
+      "source": {
+        "type": "object",
+        "required": [
+          "design_id",
+          "name",
+          "version",
+          "step"
+        ],
+        "properties": {
+          "design_id": {
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "step": {
+            "type": "string"
+          }
+        }
+      },
+      "bodies": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "token",
+            "name",
+            "component"
+          ],
+          "properties": {
+            "token": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "component": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "is_place_objects_at_origin": {
+        "type": "boolean"
+      },
+      "transform": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "minItems": 16,
+            "maxItems": 16,
+            "items": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "required": [
+      "source",
+      "bodies",
+      "is_place_objects_at_origin",
+      "transform"
+    ]
+  }
+}

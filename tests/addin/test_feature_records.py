@@ -1,5 +1,3 @@
-import json
-
 import pytest
 
 import fusion as fx
@@ -30,7 +28,7 @@ def test_a_full_extrude_record_validates_and_has_the_offset():
 def test_the_schema_pins_the_extrude_properties(field, value):
     rec = read_feature(3, "Extrude1", "Extrude", full_extrude())
     rec["properties"][field] = value
-    assert validate(rec, json.loads(SCHEMA.read_text(encoding="utf-8"))) != []
+    assert validate(rec, SCHEMA) != []
 
 
 def test_other_types_keep_open_properties():
@@ -49,5 +47,5 @@ def test_an_extrude_that_failed_to_read_still_validates():
 def test_an_extrude_record_missing_a_pinned_key_is_refused(key):
     rec = read_feature(3, "Extrude1", "Extrude", full_extrude())
     del rec["properties"][key]
-    errors = validate(rec, json.loads(SCHEMA.read_text(encoding="utf-8")))
+    errors = validate(rec, SCHEMA)
     assert errors and key in " ".join(errors)

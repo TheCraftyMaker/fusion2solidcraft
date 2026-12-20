@@ -3,9 +3,8 @@ import hashlib
 import json
 import zipfile
 from collections import namedtuple
-from importlib import resources
 
-from .json_schema import validate
+from .json_schema import load_schema, validate
 from .records import Bundle
 from .report import BUNDLE_INCOMPLETE, BUNDLE_UNHEALTHY
 
@@ -51,8 +50,7 @@ def _schema_for(member):
     return None
 
 
-def _load_schema(name):
-    return json.loads(resources.files(__package__).joinpath("schema", "%s.schema.json" % name).read_text(encoding="utf-8"))
+_load_schema = load_schema
 
 
 def _read_members(path):

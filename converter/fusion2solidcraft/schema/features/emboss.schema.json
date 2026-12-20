@@ -1,0 +1,81 @@
+{
+  "$comment": "Feature type Emboss: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Emboss",
+  "properties": {
+    "$comment": "The properties of an Emboss feature, as features/emboss.py writes them. Every key",
+    "$comment2": "is always written, null where the read failed (see read_errors). The record has no emboss or",
+    "$comment3": "deboss flag.",
+    "type": "object",
+    "properties": {
+      "depth": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "horizontal_distance": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "vertical_distance": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "rotation_angle": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "is_tangent_chain": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "depth",
+      "horizontal_distance",
+      "vertical_distance",
+      "rotation_angle",
+      "is_tangent_chain"
+    ]
+  }
+}

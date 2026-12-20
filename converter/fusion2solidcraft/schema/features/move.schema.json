@@ -1,0 +1,42 @@
+{
+  "$comment": "Feature type Move: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Move",
+  "properties": {
+    "$comment": "The properties of a Move feature, as features/move.py writes them. transform is always",
+    "$comment2": "written: the 16 numbers of the 4 x 4 matrix, row major, translation in elements 3, 7 and 11",
+    "$comment3": "(cm), or null when the read failed. The picks have the role inputs.",
+    "type": "object",
+    "properties": {
+      "transform": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 16,
+            "maxItems": 16
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "transform"
+    ]
+  }
+}

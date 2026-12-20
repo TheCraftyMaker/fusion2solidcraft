@@ -1,0 +1,72 @@
+{
+  "$comment": "Feature type Combine: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Combine",
+  "properties": {
+    "$comment": "The properties of a Combine feature, as features/combine.py writes them. All three are always",
+    "$comment2": "written (null when the read failed). The picks have the roles target (one body) and tools.",
+    "type": "object",
+    "properties": {
+      "operation": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Join",
+                  "Cut",
+                  "Intersect",
+                  "NewBody",
+                  "NewComponent"
+                ]
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        ]
+      },
+      "is_keep_tool_bodies": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "is_new_component": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "operation",
+      "is_keep_tool_bodies",
+      "is_new_component"
+    ]
+  }
+}

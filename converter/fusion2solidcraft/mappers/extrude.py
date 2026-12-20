@@ -1,6 +1,6 @@
 """Extrude to solid.extrude.
 
-The record is the add-in's Extrude record, pinned by `extrude_properties` in schema/feature.schema.json. The profiles
+The record is the add-in's Extrude record, pinned by `extrude_properties` in schema/features/extrude.schema.json. The profiles
 are the picks of kind `profile` (a sketch region) or `face` (a planar body face). The body picks with the role
 `participant` are the targets of a join, cut or intersect. With none, every body the extrude touches takes part, as
 in Fusion (all_bodies_touched). A property that is null, because Fusion did not give it, makes the feature fall

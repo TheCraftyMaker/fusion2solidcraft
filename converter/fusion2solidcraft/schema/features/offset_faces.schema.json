@@ -1,0 +1,36 @@
+{
+  "$comment": "Feature type OffsetFaces: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "OffsetFaces",
+  "properties": {
+    "$comment": "The properties of an OffsetFaces (Press Pull) feature, as features/offset_faces.py writes them.",
+    "$comment2": "distance is always written, in cm (null when the read failed).",
+    "type": "object",
+    "properties": {
+      "distance": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "distance"
+    ]
+  }
+}

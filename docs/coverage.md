@@ -39,9 +39,9 @@ not "wrong geometry".
 
 - The Fusion API: the Python stubs of the installed Fusion (`API/Python/packages/adsk/fusion.py` in the Fusion folder
   under `%LOCALAPPDATA%\Autodesk\webdeploy\production`). The class names and enum values below come from that file.
-- The add-in: `addin/FusionBundleExport/fusion_bundle_export/` (`feature_properties.py`, `export_features.py`,
+- The add-in: `addin/FusionBundleExport/fusion_bundle_export/` (`features/<type>.py`, `export_features.py`,
   `export_sketches.py`, `sketch_curves.py`, `export_params.py`, `export_components.py`).
-- The bundle schema: `converter/fusion2solidcraft/schema/`.
+- The bundle schema: `converter/fusion2solidcraft/schema/` (`features/<type>.schema.json` for each feature type).
 - The mappers: `converter/fusion2solidcraft/mappers/` and the sketch modules `sketch_*.py`.
 - SolidCraft 0.68.0: the command list from `solidcraft-cli commands --schemas` (1188 commands). It confirms each
   `none found` and each missing option in the rows below. Compared with 0.64.0 (1167 commands), it adds 21 commands, removes
@@ -468,7 +468,7 @@ Three designs have no count:
 
 These are findings of this study, not features. Each one has a task in the plan.
 
-1. **Fillet type names.** `_FILLET_TYPE` in `feature_properties.py` maps 0 to "Rule" and 1 to "Constant". The API enum
+1. **Fillet type names.** `_FILLET_TYPE` in `features/fillet.py` maps 0 to "Rule" and 1 to "Constant". The API enum
    `FilletFeatureTypes` lists `FilletFeatureType`, `RuleFilletFeatureType` and `FullRoundFilletFeatureType`, in that order.
    So a plain fillet is written as "Rule", and the mapper accepts "Rule" for that reason. The add-in can write a rule fillet
    as "Constant", and the mapper then maps it as a plain fillet. It can write a full round as "Chord". The order of the
