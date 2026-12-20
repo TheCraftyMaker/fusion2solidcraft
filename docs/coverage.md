@@ -73,7 +73,7 @@ The counts come from the tables below. The police design uses 51 of the 170 rows
 | Extrude: surface (`isSolid` false) | - | yes | no | `surface.extrude` | `no-mapper` |
 | Extrude: operation New Component | - | yes | no | `solid.extrude` `new_component` | `no-mapper` |
 | Extrude: profiles of more than one sketch | - | yes | no | one `solid.extrude` for each sketch | `no-mapper` |
-| Extrude: a sketch text as the profile | 2 | yes | no | `solid.extrude` profiles `text_regions` | `no-mapper` |
+| Extrude: a sketch text as the profile | 2 | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
 | Revolve: angle, two sides, symmetric, full, to object | - | no | no | `solid.revolve` | `no-export` |
 | Sweep: path, guide rail, orientation, twist, taper | - | no | no | `solid.sweep` | `no-export` |
 | Sweep: guide surface | - | no | no | none found | `no-sc` |
@@ -135,8 +135,11 @@ Notes:
 
 - **Extrude.** The add-in writes the class name of a to-object or from-object extent, but not the entity it goes to.
   A thin extrude has its wall thickness and no wall location (`ThinExtrudeWallLocation`: side 1, center, side 2).
-  The text extrudes (items 209 and 210) pick a sketch text. A mapping was tried, and it is not on any branch now.
-  Item 210 differed by 0.0107 mm (limit 0.01 mm). Item 209 needs a valid `Body` after item 112.
+  The text extrudes (items 209 and 210) pick a sketch text. The mapper sends `profiles: {type: text_regions, links}` with the
+  link that `sketch.text` gave. Item 210 converts and passes the shape check (a separate compare measured at most 0.0016 mm).
+  Item 209 cuts `Body`, and SolidCraft refuses it because `Body` already fails SMLib's check after item 112 (`docs/acceptance-v1.md`).
+  The mapper names the new bodies of a text extrude in the order of the letters along the text, because SolidCraft makes
+  the letters in that order and Fusion names them in another order.
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.
   All 10 police embosses fall back: SolidCraft refuses each one with "the text is not fitting the selected target face",
@@ -226,7 +229,7 @@ mapper cannot tell that it is an offset plane.
 | Periodic (closed) spline | - | yes | no | `sketch.spline.control_point` `periodic` | `no-mapper` |
 | Conic curve | - | part | part | `sketch.spline.control_knots` with weights | `partial` |
 | Sketch point | yes | yes | yes | `sketch.point` | `done` |
-| Sketch text | 1 | part | no | not checked | `no-mapper` |
+| Sketch text | 1 | part | part | `sketch.text` | `partial` |
 | Projected and included geometry (edge, face, vertex) | 1864 | yes | yes | sketch projection | `done` |
 | Construction flag | yes | yes | yes | `construction: true` | `done` |
 | Sketch on a body face or a construction plane | 48 | yes | yes | sketch on the recorded plane | `done` |
@@ -237,8 +240,18 @@ Notes:
 - A fitted spline is recorded as its NURBS curve, so it is drawn exactly. Its fit points and tangent handles are lost.
 - A conic is recorded as NURBS when `getData` reads. The mapper draws a rational curve only at degree 2. No test design has
   a conic, so this row is unproven.
-- A sketch text is recorded with text, height, angle, font and position. The record has no box, path or alignment. The sketch
-  builder skips it.
+- A sketch text is recorded with text, height, angle and font. The record has no position, box, path or alignment (the sketch's
+  `read_errors` list `c4 angle` and `c4 position`). The sketch builder takes the middle of the construction text box that
+  Fusion draws around the text (one text, four construction lines that form a rectangle along the text), draws the text
+  centred there, and moves it so that its ink, and not its advance width, is centred on that middle. The ink of "POLICE"
+  then starts at 7.1641 mm where Fusion's starts at 7.164 mm. A text without such a box is not drawn and is reported.
+- A sketch with a text is built turned over: its frame turns 180 degrees about the sketch x axis, so every curve keeps
+  its place in the world and the normal points the other way. Fusion's letters are the letters that SolidCraft draws in
+  that frame, and Fusion extrudes them along that normal. In the recorded frame the letters of item 210 are the mirror
+  image of Fusion's and deviate by up to 1.01 mm; in the turned frame the largest deviation is 0.0016 mm.
+  The shape check after the feature guards every text.
+- A text that has no matching box, a sketch with more than one text, and the other text options (alignment, path,
+  letter spacing, bold, italic, line spacing) are not read and stay open for task 2.17.
 
 ## 6. Sketch constraints
 

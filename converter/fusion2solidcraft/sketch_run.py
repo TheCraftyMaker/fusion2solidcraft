@@ -14,6 +14,7 @@ from .sketch_values import FormulaSteps
 from .sketch_state import free_sketch_name
 from .sketch_offsets import OffsetKey, OffsetSteps, offset_key
 from .sketch_sources import source_resolves
+from .sketch_text import centre_texts, link_ids
 from .sketches import sketch_build
 
 log = logging.getLogger(__name__)
@@ -155,9 +156,13 @@ class _SketchRun:
         losses = self.built + self.extra
         state.sketches[index] = name
         state.sketch_names.add(name)
+        problem = centre_texts(state.session, name, self.steps, results)
+        if problem:
+            state.warnings.append(f"timeline item {index} ({self.fusion_name}): the text stays where SolidCraft centred "
+                                  f"its advance width: {problem}")
         feature_id = results[0].get("sketch") if results and isinstance(results[0], dict) else None
         if isinstance(feature_id, int) and not isinstance(feature_id, bool):
-            state.sketch_refs[index] = (feature_id, dict(self.curve_ids))
+            state.sketch_refs[index] = (feature_id, link_ids(self.curve_ids, self.steps, results))
         if name != self.fusion_name:
             state.warnings.append(f"timeline item {index} ({self.fusion_name}): the sketch is called {name} in "
                                   "SolidCraft, because SolidCraft or an earlier sketch already uses its name")

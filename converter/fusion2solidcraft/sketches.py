@@ -17,11 +17,15 @@ from .curve_match import same_curve
 from .sketch_geometry import sketch_plane
 from .sketch_offsets import Offset, OffsetKey, OffsetSteps, find_offsets, offset_key
 from .sketch_state import SketchIds, SketchSteps, Step
+from .sketch_text import TEXT_MARK, is_text, text_step, turned_over
 
 
 class _Builder:
     def __init__(self, index: int, sketch: dict, params: ParamMap, body_name: Optional[BodyName], offset_steps: OffsetSteps,
 ):
+        turned = turned_over(sketch)
+        if any(is_text(c) and text_step(turned, c) is not None for c in turned["curves"]):
+            sketch = turned
         self.sketch, self.params, self.body_name, self.offset_steps = sketch, params, body_name, offset_steps
         self.out = SketchSteps(index)
         self.curves = {c["id"]: c for c in sketch["curves"]}
@@ -30,6 +34,7 @@ class _Builder:
         self.offsets = find_offsets(sketch, self.curves)
         self.offset_of = {child: off for off in self.offsets.values() for child in off.children}
         self.fixed_drawn: List[Tuple[dict, str]] = []
+        self.texts = 0
         records = sketch["constraints"] + sketch["dimensions"]
         self.named = {e.partition(".")[0] for rec in records for e in rec["entities"]}
 
@@ -47,6 +52,9 @@ class _Builder:
 
     def _curve(self, curve: dict) -> None:
         if self._made_by_offset(curve):
+            return
+        if is_text(curve):
+            self._text(curve)
             return
         kind = curve_kind(curve)
         if kind is None:
@@ -81,6 +89,20 @@ class _Builder:
         if sid is not None and fixed:
             self.out.add({"command": "sketch.constraint.fix", "params": {"entities": [sid], "fixed": True}})
             self.fixed_drawn.append((curve, sid))
+
+    def _text(self, curve: dict) -> None:
+        step = text_step(self.sketch, curve)
+        if step is None:
+            self.out.loss(
+                FEATURE_NOT_SUPPORTED,
+                f"sketch text {curve['id']} is not drawn: the record has no position, and the sketch has no text box "
+                "with a point on its left side",
+                "Check the features that use this sketch.",
+            )
+            return
+        self.ids.register(curve["id"], f"{TEXT_MARK}{self.texts}")
+        self.texts += 1
+        self.out.add(step)
 
     def _fixed_twin(self, curve: dict) -> Optional[str]:
         """The SolidCraft id of a fixed curve already drawn that is the same curve, when no constraint or dimension names
