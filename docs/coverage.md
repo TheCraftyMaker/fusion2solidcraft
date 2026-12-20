@@ -235,8 +235,8 @@ Fusion has six hem types. The short form of `sheet.hem` shows one length and one
 | con-point-edges-planes | Construction point: two edges, three planes, edge and plane, center, point, on a path | - | yes | yes | `construct.point.*` | `partial` |
 | con-point-path | Construction point: path (the Path object is not recorded) | - | no | no | `construct.point.*` | `no-export` |
 
-`partial` here means that unit tests cover the method and the live test waits for the export of
-`tests/fixtures/scripts/make_construction.py` (Gate F). Police item 211 is a midplane between two faces. It converts,
+`partial` here means that unit tests cover the method and the live test uses the export of
+`tests/fixtures/scripts/make_construction.py` (bundle `construction`, in `tests/corpus/expected.json`). Police item 211 is a midplane between two faces. It converts,
 because the pick resolver finds the larger face that holds the pick point.
 
 The API has these methods:

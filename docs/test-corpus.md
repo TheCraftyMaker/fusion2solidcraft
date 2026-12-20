@@ -79,6 +79,7 @@ user's approval. The self-made scripts above come first, because they have no li
    Each row of `docs/coverage.md` has an id in its first column. Each bundle of `expected.json` has a `proves` object.
    It maps a row id to the timeline items that exercise the row. An item proves a row only when its status is `converted`,
    `sketch` or `suppressed`. The value `"final"` names the whole design: its final check must pass.
+   A proof shows that the family of the row converts. It does not show each option that the row lists.
    A bundle that the converter refuses is listed under `refused`, with its code and the rows it proves.
 5. **Minipolis acceptance.** The police bundle and the other Minipolis bundles run as today, outside the repository, with
    an item-by-item compare to the last accepted report. An item must not go from converted to fallback.
