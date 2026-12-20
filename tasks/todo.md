@@ -50,8 +50,8 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 1.6 | Suppressed items built and suppressed | sonnet | Gate F for its test | 1.1 to 1.5 | Completed |
 | 1.7 | The other Minipolis designs | haiku, then sonnet | the user's exports | 1.1 to 1.6 | Completed for 2 of 5 designs |
 | 1.8 | Minipolis integration run and docs | sonnet | 1.1 to 1.7 | none | Completed |
-| 2.0 | One module for each feature type (add-in, schema) | sonnet | none | 2.1 | Not Started |
-| 2.1 | Corpus harness and coverage count | sonnet | none | 2.0 | Not Started |
+| 2.0 | One module for each feature type (add-in, schema) | sonnet | none | 2.1 | Completed |
+| 2.1 | Corpus harness and coverage count | sonnet | none | 2.0 | Completed |
 | 2.2 | Revolve | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.3 | Hole | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.4 | Thread | sonnet | 2.3 | other 2.x | Not Started |
@@ -77,7 +77,7 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 3.5 | Linked components and direct designs | sonnet | 3.3 | 3.6, 3.7 | Not Started |
 | 3.6 | Appearances and materials | sonnet | 2.1 | 3.1 to 3.5 | Not Started |
 | 3.7 | Configurations | opus, then sonnet | 3.1, 3.2 | 3.4 to 3.6 | Not Started |
-| 4.1 | Licence and terms check | sonnet | none | any task | Not Started |
+| 4.1 | Licence and terms check | sonnet | none | any task | Completed |
 | 4.2 | Packaging | sonnet | 4.1 | 4.3 to 4.6 | Not Started |
 | 4.3 | Add-in install package | sonnet | 4.1 | 4.2, 4.4 to 4.6 | Not Started |
 | 4.4 | CLI | sonnet | 2.1 | 4.2, 4.3, 4.5, 4.6 | Not Started |
