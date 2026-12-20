@@ -274,8 +274,8 @@ The own lines of each task:
   curvature ends to `continuity` and `leave`.
 - **2.10** Box, cylinder, sphere, torus, coil, pipe. A spiral coil falls back (U15).
 - **2.11** Rib, web, plastic boss.
-- **2.12** Draft from a fixed plane (a parting line falls back, U11), scale (uniform and non-uniform), split face,
-  replace face.
+- **2.12** Draft from a fixed plane, scale (uniform and non-uniform), split face, replace face. A parting-line draft
+  falls back (U11), unless `solid.parting_draft` can carry it (docs/coverage.md, "Draft").
 - **2.13** Combine into a new component. Split body with a tool that is not extended (sketch curve, body). Move of
   faces, sketches and components.
 - **2.14** Fillet: variable, chord, setback, G2. Record the radii of each set type. Shell with both thicknesses. Confirm
