@@ -68,11 +68,18 @@ user's approval. The self-made scripts above come first, because they have no li
    make some scripts. The output goes to `tests/fixtures/bundles/`. This is the only step that needs Fusion.
 2. **Unit layer (no Fusion, no SolidCraft).** The tests in `tests/addin` run each new reader against fake Fusion objects.
    The tests in `tests/converter` run each mapper with the fake MCP server and check the steps it sends.
-3. **Live layer (needs `solidcraft-cli`).** A new test, `tests/corpus/test_corpus_live.py`, converts each bundle. It
+3. **Live layer (needs `solidcraft-cli`).** The test `tests/corpus/test_corpus_live.py` converts each bundle. It
    compares the report with `tests/corpus/expected.json`: the status of each timeline item and `final_check.ok`.
    The final compare already proves each body within 0.01 mm of `export.step`. The test is marked `solidcraft`.
-4. **Coverage count.** A script, `tests/corpus/coverage_count.py`, reads `expected.json` and the status cells of
-   `docs/coverage.md`. It prints the count per status and fails when a row says `done` and no corpus item proves it.
+   To add a bundle, run `python tests/corpus/corpus_run.py <name>`. It prints the entry for `expected.json`.
+   Check each status by hand before you keep it.
+4. **Coverage count.** The script `python tests/corpus/coverage_count.py` reads `expected.json` and the status cells of
+   `docs/coverage.md`. It prints the count per status. It fails when a row says `done` and no corpus item proves it,
+   or when the summary table of `docs/coverage.md` does not match its rows.
+   Each row of `docs/coverage.md` has an id in its first column. Each bundle of `expected.json` has a `proves` object.
+   It maps a row id to the timeline items that exercise the row. An item proves a row only when its status is `converted`,
+   `sketch` or `suppressed`. The value `"final"` names the whole design: its final check must pass.
+   A bundle that the converter refuses is listed under `refused`, with its code and the rows it proves.
 5. **Minipolis acceptance.** The police bundle and the other Minipolis bundles run as today, outside the repository, with
    an item-by-item compare to the last accepted report. An item must not go from converted to fallback.
 
