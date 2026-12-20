@@ -7,9 +7,14 @@ It is the base of the plan in `tasks/todo.md`.
 
 Each row is one Fusion item or one option group of an item. The columns are:
 
-- **Police:** how many times the police station "Body" design uses the item (`-` for none). The bundle is
-  `fusion2solidcraft-acceptance\rerun2\police-body.fusion-bundle`, and the run is `rerun21-final`.
-  For a feature type, the cell gives "used / converted natively".
+- **Minipolis:** how many times the Minipolis designs use the item (`-` for none), as one count for each design, added
+  with `+`: first the police station "Body", then the gas station "Body" (version 58), then "Chassis" (version 26).
+  `n/c` means not counted.
+  The police bundle is `fusion2solidcraft-acceptance\rerun2\police-body.fusion-bundle`, and the run is `rerun21-final`.
+  The gas station and Chassis bundles are `minipolis-gas-body\gas-body.fusion-bundle` and
+  `minipolis-chassis\chassis.fusion-bundle`, run on SolidCraft 0.63.0.
+  For a feature type, each count gives "used / converted natively".
+  Box and the two scenes have no count: see "Minipolis designs".
 - **Export:** does the add-in record what a native build needs? `yes`, `part` or `no`.
 - **Mapper:** does a converter mapper build it? `yes`, `part` or `no`.
 - **SolidCraft:** the SolidCraft 0.63.0 command that can carry it, from `find_commands`. `none found` means that a search
@@ -56,16 +61,19 @@ not "wrong geometry".
 | Total | 171 |
 
 The counts come from the tables below. The police design uses 51 of the 171 rows. The other 120 rows are not tested by it.
+The gas station "Body" uses no row that the police design does not use. Chassis uses 7 rows that the police design does not:
+Revolve, Chamfer, Mirror, rounded Shell, a split tool that is not extended, fitted splines and angular dimensions.
+Each of them already has a row. Together the three designs add counts and no new row.
 
 ## 1. Solid features
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Extrude: distance, one side, two sides, symmetric | 77 / 53 | yes | yes | `solid.extrude` | `done` |
+| Extrude: distance, one side, two sides, symmetric | 77 / 53 + 59 / 48 + 14 / 3 | yes | yes | `solid.extrude` | `done` |
 | Extrude: through all | - | yes | yes | `solid.extrude` `through_all` | `done` |
 | Extrude: start offset | - | yes | yes | `solid.extrude` `start_offset` | `done` |
-| Extrude: profile is a planar body face | 18 picks | yes | yes | `solid.extrude` `faces` | `done` |
-| Extrude: join of several profiles that touch nothing | 2 | yes | yes | `solid.extrude` (split into joins and new bodies) | `done` |
+| Extrude: profile is a planar body face | 18 picks + 16 picks + 15 picks | yes | yes | `solid.extrude` `faces` | `done` |
+| Extrude: join of several profiles that touch nothing | 2 + n/c + n/c | yes | yes | `solid.extrude` (split into joins and new bodies) | `done` |
 | Extrude: to object (`ToEntity`, `OneSideTo`, `TwoSidesTo`) | - | part | no | `solid.extrude` `to`, `to2`, `to_next` | `no-export` |
 | Extrude: start from object (`FromEntityStartDefinition`) | - | part | no | `solid.extrude` `from` | `no-export` |
 | Extrude: taper angle | - | yes | no | `solid.extrude` `taper`, `taper2` | `no-mapper` |
@@ -73,8 +81,8 @@ The counts come from the tables below. The police design uses 51 of the 171 rows
 | Extrude: surface (`isSolid` false) | - | yes | no | `surface.extrude` | `no-mapper` |
 | Extrude: operation New Component | - | yes | no | `solid.extrude` `new_component` | `no-mapper` |
 | Extrude: profiles of more than one sketch | - | yes | no | one `solid.extrude` for each sketch | `no-mapper` |
-| Extrude: a sketch text as the profile | 2 | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
-| Revolve: angle, two sides, symmetric, full, to object | - | no | no | `solid.revolve` | `no-export` |
+| Extrude: a sketch text as the profile | 2 + 0 + n/c | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
+| Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 0 | no | no | `solid.revolve` | `no-export` |
 | Sweep: path, guide rail, orientation, twist, taper | - | no | no | `solid.sweep` | `no-export` |
 | Sweep: guide surface | - | no | no | none found | `no-sc` |
 | Loft: sections, rails, centerline, end conditions | - | no | no | `solid.loft` | `no-export` |
@@ -86,42 +94,42 @@ The counts come from the tables below. The police design uses 51 of the 171 rows
 | Coil: revolutions and height, revolutions and pitch, height and pitch | - | no | no | `solid.coil` | `no-export` |
 | Coil: spiral | - | no | no | none found | `no-sc` |
 | Pipe | - | no | no | `solid.pipe` | `no-export` |
-| Emboss | 10 / 0 | part | part | `solid.emboss` | `partial` |
-| Fillet: constant radius, one or more edge sets | 11 / 4 | yes | yes | `solid.fillet` `edge_radii` | `done` |
+| Emboss | 10 / 0 + 10 / 0 + 0 | part | part | `solid.emboss` | `partial` |
+| Fillet: constant radius, one or more edge sets | 11 / 4 + 8 / 4 + 3 / 1 | yes | yes | `solid.fillet` `edge_radii` | `done` |
 | Fillet: variable radius, chord length | - | no | no | `solid.fillet` `type: variable`, `chord` | `no-export` |
 | Fillet: setback corner | - | no | no | `solid.fillet` `setbacks` | `no-export` |
 | Fillet: G2 | - | yes | no | `solid.fillet` `type: curvature` | `no-mapper` |
 | Fillet: full round | - | part | no | none found | `no-sc` |
 | Rule Fillet (`RuleFilletFeature`) | - | no | no | none found | `no-sc` |
-| Chamfer: equal distance, two distances, distance and angle | - | no | no | `solid.chamfer` | `no-export` |
+| Chamfer: equal distance, two distances, distance and angle | 0 + 0 + 2 / 0 | no | no | `solid.chamfer` | `no-export` |
 | Chamfer: corner type miter or blend | - | no | no | none found | `no-sc` |
-| Shell: sharp, inside or outside thickness | 2 / 0 | yes | yes | `solid.shell` | `done` |
+| Shell: sharp, inside or outside thickness | 2 / 0 + 2 / 0 + 0 | yes | yes | `solid.shell` | `done` |
 | Shell: inside and outside thickness together | - | yes | no | `solid.shell` `direction: both` | `no-mapper` |
-| Shell: rounded | - | yes | no | none found | `no-sc` |
+| Shell: rounded | 0 + 0 + 1 / 0 | yes | no | none found | `no-sc` |
 | Draft: fixed plane, one side | - | no | no | `solid.draft` | `no-export` |
 | Draft: parting line, two sides, symmetric | - | no | no | none found | `no-sc` |
 | Scale: uniform and non-uniform | - | no | no | `solid.scale` | `no-export` |
-| Combine: join, cut, intersect, keep tools | 7 / 4 | yes | yes | `solid.combine` | `done` |
+| Combine: join, cut, intersect, keep tools | 7 / 4 + 2 / 2 + 2 / 1 | yes | yes | `solid.combine` | `done` |
 | Combine: into a new component | - | yes | no | not checked | `no-mapper` |
-| Split Body: face, body, sketch curve, tool extended | 20 / 17 | yes | yes | `solid.split_body` | `done` |
-| Split Body: tool not extended | - | yes | part | `solid.split_body` `tool_sheet: faces` | `partial` |
+| Split Body: face, body, sketch curve, tool extended | 20 / 17 + 17 / 15 + 10 / 0 | yes | yes | `solid.split_body` | `done` |
+| Split Body: tool not extended | 0 + 0 + 1 / 0 | yes | part | `solid.split_body` `tool_sheet: faces` | `partial` |
 | Split Face | - | no | no | `solid.split_face` | `no-export` |
 | Silhouette Split | - | no | no | none found | `no-sc` |
-| Move: bodies | 2 / 2 | yes | yes | `solid.move` | `done` |
+| Move: bodies | 2 / 2 + 1 / 0 + 0 | yes | yes | `solid.move` | `done` |
 | Move: faces, sketches or components | - | part | no | `solid.transform_face`, `occurrence.move` | `no-mapper` |
-| Copy and Paste body | 1 / 1 | yes | yes | `solid.move` `copy` | `done` |
-| Remove | 24 / 24 | yes | yes | `solid.remove` | `done` |
-| Delete Face | 13 / 1 | yes | part | `face.delete` | `partial` |
+| Copy and Paste body | 1 / 1 + 0 + 0 | yes | yes | `solid.move` `copy` | `done` |
+| Remove | 24 / 24 + 24 / 24 + 18 / 18 | yes | yes | `solid.remove` | `done` |
+| Delete Face | 13 / 1 + 13 / 1 + 1 / 0 | yes | part | `face.delete` | `partial` |
 | Replace Face | - | no | no | `solid.replace_face` (planar targets) | `no-export` |
-| Offset Faces (Press Pull) | 17 / 4 | yes | part | `solid.offset_face` | `partial` |
-| Mirror: bodies, features, faces, components | - | no | no | `solid.mirror`, `component.mirror` | `no-export` |
+| Offset Faces (Press Pull) | 17 / 4 + 17 / 4 + 6 / 3 | yes | part | `solid.offset_face` | `partial` |
+| Mirror: bodies, features, faces, components | 0 + 0 + 1 / 0 | no | no | `solid.mirror`, `component.mirror` | `no-export` |
 | Rectangular Pattern | - | no | no | `solid.pattern.rectangular` | `no-export` |
 | Circular Pattern | - | no | no | `solid.pattern.circular` | `no-export` |
 | Pattern on Path | - | no | no | `solid.pattern.path` | `no-export` |
 | Pattern compute option (optimized, identical, adjust) | - | no | no | none found | `no-sc` |
 | Thicken | - | no | no | `surface.thicken` | `no-export` |
 | Boundary Fill | - | no | no | `solid.boundary_fill` | `no-export` |
-| Derive | 1 / 1 | yes | part | `file.insert_step` (no history) | `partial` |
+| Derive | 1 / 1 + 1 / 0 + 0 | yes | part | `file.insert_step` (no history) | `partial` |
 | Plastic Boss | - | no | no | `plastic.boss` | `no-export` |
 | Snapshot (a captured position) | - | no | no | `occurrence.move` | `no-export` |
 | Base Feature (direct edits in a parametric design) | - | no | no | `file.insert_step` | `out` |
@@ -161,7 +169,7 @@ Notes:
 
 ## 2. Surface features
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
 | Surface revolve, sweep and loft | - | no | no | `surface.revolve`, `surface.sweep`, `surface.loft` | `no-export` |
 | Patch | - | no | no | `surface.patch` | `no-export` |
@@ -180,7 +188,7 @@ match in that list. Task 2.15 checks it before it maps the option.
 
 ## 3. Sheet metal
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
 | Sheet metal rules (thickness, K-factor, bend radius, reliefs) | - | no | no | `sheet.manage_rules` | `no-export` |
 | Flange: base, edge, contour | - | no | no | `sheet.flange` | `no-export` |
@@ -195,9 +203,9 @@ Fusion has six hem types. The short form of `sheet.hem` shows one length and one
 
 ## 4. Construction geometry
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Construction plane: offset from an origin plane | - | yes | yes | `construct.plane.offset` | `partial` |
+| Construction plane: offset from an origin plane | 1 / 0 + 0 + 0 | yes | yes | `construct.plane.offset` | `partial` |
 | Construction plane: offset from a face or a construction plane (the side of the offset is not known) | - | yes | no | `construct.plane.offset` | `no-mapper` |
 | Construction plane: offset through a point | - | yes | yes | `construct.plane.offset` (`through`) | `partial` |
 | Construction plane: at an angle, midplane, two edges, three points | 1 / 0 | yes | yes | `construct.plane.*` | `partial` |
@@ -232,23 +240,23 @@ old path in `mappers/plane.py`: an offset plane is found from its model paramete
 
 ## 5. Sketch entities
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Line | 2262 | yes | yes | `sketch.line` | `done` |
-| Arc | 122 | yes | yes | `sketch.arc.*` | `done` |
-| Circle | 17 | yes | yes | `sketch.circle.*` | `done` |
+| Line | 2262 + 1890 + 674 | yes | yes | `sketch.line` | `done` |
+| Arc | 122 + 106 + 58 | yes | yes | `sketch.arc.*` | `done` |
+| Circle | 17 + 13 + 10 | yes | yes | `sketch.circle.*` | `done` |
 | Ellipse | - | yes | yes | sketch ellipse | `done` |
-| Elliptical arc | 38 | yes | yes | drawn as an exact spline | `done` |
-| Fixed spline | 241 | yes | yes | `sketch.spline.control_knots` | `done` |
-| Control point spline | 2 | yes | yes | `sketch.spline.control_knots` | `done` |
-| Fitted spline (fit points and handles) | - | part | part | `sketch.spline.fit_point` | `partial` |
+| Elliptical arc | 38 + 38 + 2 | yes | yes | drawn as an exact spline | `done` |
+| Fixed spline | 241 + 34 + 34 | yes | yes | `sketch.spline.control_knots` | `done` |
+| Control point spline | 2 + 2 + 8 | yes | yes | `sketch.spline.control_knots` | `done` |
+| Fitted spline (fit points and handles) | 0 + 0 + 4 | part | part | `sketch.spline.fit_point` | `partial` |
 | Periodic (closed) spline | - | yes | no | `sketch.spline.control_point` `periodic` | `no-mapper` |
 | Conic curve | - | part | part | `sketch.spline.control_knots` with weights | `partial` |
-| Sketch point | yes | yes | yes | `sketch.point` | `done` |
-| Sketch text | 1 | part | part | `sketch.text` | `partial` |
-| Projected and included geometry (edge, face, vertex) | 1864 | yes | yes | sketch projection | `done` |
+| Sketch point | yes + 14 + 18 | yes | yes | `sketch.point` | `done` |
+| Sketch text | 1 + 0 + 1 | part | part | `sketch.text` | `partial` |
+| Projected and included geometry (edge, face, vertex) | 1864 + n/c + n/c | yes | yes | sketch projection | `done` |
 | Construction flag | yes | yes | yes | `construction: true` | `done` |
-| Sketch on a body face or a construction plane | 48 | yes | yes | sketch on the recorded plane | `done` |
+| Sketch on a body face or a construction plane | 48 + 37 + 10 | yes | yes | sketch on the recorded plane | `done` |
 | 3D sketch curves (not in the sketch plane) | - | part | no | `sketch.line3d`, `sketch.spline3d.*` | `no-mapper` |
 
 Notes:
@@ -271,23 +279,23 @@ Notes:
 
 ## 6. Sketch constraints
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Coincident | 183 | yes | yes | `sketch.constraint.coincident` | `done` |
-| Symmetry | 209 | yes | yes | `sketch.constraint.symmetry` | `done` |
-| Perpendicular | 102 | yes | yes | `sketch.constraint.perpendicular` | `done` |
-| Offset (and `Offset2`, `TwoSidesOffset`) | 49 | yes | yes | `sketch.offset` | `done` |
-| Horizontal, Vertical (line) | 59 | yes | yes | `sketch.constraint.horizontal`, `.vertical` | `done` |
+| Coincident | 183 + 132 + 84 | yes | yes | `sketch.constraint.coincident` | `done` |
+| Symmetry | 209 + 184 + 86 | yes | yes | `sketch.constraint.symmetry` | `done` |
+| Perpendicular | 102 + 94 + 34 | yes | yes | `sketch.constraint.perpendicular` | `done` |
+| Offset (and `Offset2`, `TwoSidesOffset`) | 49 + 49 + 7 | yes | yes | `sketch.offset` | `done` |
+| Horizontal, Vertical (line) | 59 + 51 + 10 | yes | yes | `sketch.constraint.horizontal`, `.vertical` | `done` |
 | Horizontal Points, Vertical Points | - | part | no | `sketch.constraint.horizontal` `points` | `no-mapper` |
-| MidPoint | 24 | yes | yes | `sketch.constraint.midpoint` | `done` |
-| Collinear | 23 | yes | yes | `sketch.constraint.collinear` | `done` |
-| Parallel | 22 | yes | yes | `sketch.constraint.parallel` | `done` |
-| Tangent | 19 | yes | yes | `sketch.constraint.tangent` | `done` |
-| Concentric | 8 | yes | yes | `sketch.constraint.concentric` | `done` |
+| MidPoint | 24 + 17 + 28 | yes | yes | `sketch.constraint.midpoint` | `done` |
+| Collinear | 23 + 23 + 6 | yes | yes | `sketch.constraint.collinear` | `done` |
+| Parallel | 22 + 22 + 11 | yes | yes | `sketch.constraint.parallel` | `done` |
+| Tangent | 19 + 19 + 16 | yes | yes | `sketch.constraint.tangent` | `done` |
+| Concentric | 8 + 8 + 0 | yes | yes | `sketch.constraint.concentric` | `done` |
 | Equal | - | yes | yes | `sketch.constraint.equal` | `done` |
 | Fix | - | yes | yes | `sketch.constraint.fix` | `done` |
 | Smooth (G2) | - | yes | part | mapped as tangent (G1) | `partial` |
-| Rectangular Pattern | 1 | part | no | `sketch.pattern.rectangular` | `no-export` |
+| Rectangular Pattern | 1 + 1 + 1 | part | no | `sketch.pattern.rectangular` | `no-export` |
 | Circular Pattern | - | part | no | `sketch.pattern.circular` | `no-export` |
 | Polygon | - | yes | no | not checked | `no-mapper` |
 | Coincident To Surface, Perpendicular To Surface | - | part | no | not checked | `no-export` |
@@ -300,13 +308,13 @@ read with the generic attribute list, and the mapper does not know the type name
 
 ## 7. Sketch dimensions
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Linear (horizontal, vertical, aligned) | 6 | yes | yes | `sketch.dimension` | `done` |
-| Offset | 41 | yes | yes | `sketch.dimension` | `done` |
-| Offset curves | 48 | yes | yes | `sketch.offset` distance | `done` |
-| Diameter, Radial | 2 | yes | yes | `sketch.dimension` `diameter`, `radius` | `done` |
-| Angular | - | yes | yes | `sketch.dimension` `angle` | `done` |
+| Linear (horizontal, vertical, aligned) | 6 + 4 + 8 | yes | yes | `sketch.dimension` | `done` |
+| Offset | 41 + 41 + 31 | yes | yes | `sketch.dimension` | `done` |
+| Offset curves | 48 + 48 + 7 | yes | yes | `sketch.offset` distance | `done` |
+| Diameter, Radial | 2 + 2 + 1 | yes | yes | `sketch.dimension` `diameter`, `radius` | `done` |
+| Angular | 0 + 0 + 2 | yes | yes | `sketch.dimension` `angle` | `done` |
 | Ellipse major and minor radius | - | yes | no | not checked | `no-mapper` |
 | Concentric circle, tangent distance, linear diameter | - | yes | no | not checked | `no-mapper` |
 | Distance from a point or a line to a surface | - | part | no | not checked | `no-mapper` |
@@ -323,13 +331,13 @@ as before.
 
 ## 8. Parameters
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| User parameter, numeric, with expression and unit | 2 | yes | yes | `parameters.add` | `done` |
+| User parameter, numeric, with expression and unit | 2 + 2 + 9 | yes | yes | `parameters.add` | `done` |
 | User parameter comment and favorite flag | - | no | no | `parameters.add` `comment`, `favorite` | `no-export` |
 | Text parameter | - | no | no | `parameters.add` (text) | `no-export` |
-| Model parameter as a feature field expression | 441 | yes | part | expression fields | `partial` |
-| Model parameter name kept as a SolidCraft parameter | 441 | yes | no | `parameters.list` names feature fields | `no-mapper` |
+| Model parameter as a feature field expression | 441 + 374 + 138 | yes | part | expression fields | `partial` |
+| Model parameter name kept as a SolidCraft parameter | 441 + 374 + 138 | yes | no | `parameters.list` names feature fields | `no-mapper` |
 
 The mapper links a model parameter to a field by its role (`AlongDistance`, `AgainstDistance`, `Radius` for a one-set
 fillet, `innerThickness`, `Depth`, `distance`). A field with no known role gets the recorded expression.
@@ -337,9 +345,9 @@ The acceptance test shows that `body_wall_thickness` drives only the sketch dime
 
 ## 9. Components, occurrences and joints
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Component and top-level occurrence with transform | 2 / 2 | yes | yes | `component.create`, `occurrence.copy`, `.move` | `done` |
+| Component and top-level occurrence with transform | 2 / 2 + 2 / 2 + n/c | yes | yes | `component.create`, `occurrence.copy`, `.move` | `done` |
 | Bodies kept in their Fusion component | 43 | yes | yes | `component.move_features` (fallback) | `done` |
 | Nested occurrences | - | yes | no | `component.create` `parent` | `no-mapper` |
 | Grounded flag | - | no | no | `component.create` `grounded` | `no-export` |
@@ -357,7 +365,7 @@ Motion studies are animations, not geometry. They are out of scope.
 
 ## 10. Appearances and materials
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
 | Physical material of a body or component | - | no | no | `material.assign`, `material.create` | `no-export` |
 | Appearance of a body | - | no | no | `appearance.assign` `bodies` | `no-export` |
@@ -368,16 +376,16 @@ Fusion's library names and SolidCraft's library names differ. A mapping table is
 
 ## 11. Timeline and design structure
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
-| Timeline order, item names, body names | 236 | yes | yes | feature `name` | `done` |
-| Health gate (refuse a broken design) | 236 | yes | yes | not needed | `done` |
+| Timeline order, item names, body names | 236 + 193 + 73 | yes | yes | feature `name` | `done` |
+| Health gate (refuse a broken design) | 236 + 193 + 73 | yes | yes | not needed | `done` |
 | Linked features | 1 / 0 | yes | part | as the source feature | `partial` |
 | Suppressed feature | - | yes | part | `timeline.suppress` | `partial` |
 | Suppressed sketch | - | yes | yes | `timeline.suppress` | `partial` |
 | Timeline groups | - | yes | no | `timeline.group` | `no-mapper` |
 | Rollback marker position | - | no | no | `timeline.rollback` | `no-export` |
-| Body visibility (hidden bodies) | 1 | yes | yes | hidden in the `.sc` file | `done` |
+| Body visibility (hidden bodies) | 1 + 13 + 0 | yes | yes | hidden in the `.sc` file | `done` |
 | Direct design (no timeline) | - | no | no | `file.insert_step` | `no-export` |
 
 A linked feature is read through the feature it comes from. The mapper refuses an item with more than one source.
@@ -405,7 +413,7 @@ passes, and turning them on gives the volume of the Fusion design. The police de
 
 ## 12. Configurations
 
-| Item | Police | Export | Mapper | SolidCraft | Status |
+| Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- |
 | Configuration rows with parameter and suppress columns | - | no | no | `config.row`, `config.column` | `no-export` |
 | Columns for appearance, material, visibility | - | no | no | `config.column` `appearance`, `material` | `no-export` |
@@ -414,6 +422,27 @@ passes, and turning them on gives the volume of the Fusion design. The police de
 The API has configurations (`ConfigurationTopTable`, `ConfigurationRow`, `ConfigurationParameterColumn`,
 `ConfigurationSuppressColumn` and others). SolidCraft's `config.column` takes a parameter, a feature, a joint, a material,
 an appearance or a folder.
+
+## Minipolis designs
+
+Task 1.7 exports each Minipolis design through the Fusion MCP with the add-in of task 1.2. Two designs have a count in the
+tables above. Their results on SolidCraft 0.63.0:
+
+- **Gas station "Body" (v58).** 193 timeline items: 100 converted, 56 fallback, 37 sketches. The final compare passes.
+  Its Derive (item 0) takes the design "Chassis" (v26), whose STEP holds 5 bodies, so the derive falls back and imports
+  nothing. Its Move (item 1) moves the hidden Chassis body, which SolidCraft does not have. 13 bodies are hidden in Fusion.
+- **Chassis (v26).** 73 timeline items: 26 converted, 37 fallback, 10 sketches. The final compare passes. Of the fallbacks,
+  13 are picks that do not resolve (8 of them find a plane where Fusion has a cone), 12 are SolidCraft refusals, 8 have no
+  mapper (Revolve 4, Chamfer 2, Mirror 1, rounded Shell 1) and 4 are sketches that do not build. Five items fail because the
+  body Chassis already fails SMLib's check before the feature (task 2.18).
+
+Three designs have no count:
+
+- **Box (v27).** Fusion stops responding after the export call, in two tries through the Fusion MCP, and no bundle exists.
+  The user's export with the add-in stops at Sketch26 (index 82, 2405 lines, 2394 of them projected; task 2.19). Fusion needs a restart.
+- **Scene "Gas Station" (v167).** The add-in refuses it: Extrude15, Extrude21 and Extrude22 have the warning "Profile 1
+  missing". A design with a broken item is not fixed in this task.
+- **Scene "Police Station" (v58).** The add-in refuses it: Group1 reports health state 5 (Unknown).
 
 ## Known defects
 

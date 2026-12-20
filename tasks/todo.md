@@ -68,6 +68,8 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 2.15 | Surface features | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.16 | Sheet metal | opus, then sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.17 | Sketch entities, constraints and dimensions | sonnet | 2.1, Gate F | other 2.x | Not Started |
+| 2.18 | Chassis fallbacks: cone picks and SMLib-invalid bodies | sonnet | 1.1, 1.8 | other 2.x | Not Started |
+| 2.19 | Add-in hang on Box Sketch26 (index 82) | sonnet | 1.2 | other 2.x | Not Started |
 | 3.1 | Parameters: comments, text, names | sonnet | 1.5, 2.1 | 3.2, 3.6, 3.7 | Not Started |
 | 3.2 | Timeline groups and the marker | sonnet | 1.6, 2.1 | 3.1, 3.3 | Not Started |
 | 3.3 | Nested components and new-component operations | sonnet | 2.1 | 3.1, 3.2, 3.6 | Not Started |
@@ -194,6 +196,11 @@ Part 2 (sonnet): add each new feature type or option that a design uses to docs/
 "Minipolis"), and add a task to this plan for each new gap. Do not fix anything in this task.
 ```
 
+Status: done, with three designs not exported. The gas station "Body" (v58) converts to 100 converted, 56 fallback and 37 sketches.
+Chassis (v26) converts to 26 converted, 37 fallback and 10 sketches. Both final compares pass. The new gaps are in task 2.18.
+Not exported: Box (v27), because Fusion stops responding at timeline item 83 (task 2.19), and the two scenes, because the add-in
+refuses a design with a broken timeline item. Details are in the section "Minipolis designs" of `docs/coverage.md`.
+
 ### 1.8 Minipolis integration run and docs [sonnet, last in Phase 1]
 
 ```text
@@ -280,6 +287,21 @@ The own lines of each task:
   rule maps to `sheet.manage_rules`. Then sonnet does the work in steps.
 - **2.17** Sketch: periodic splines, fit points of fitted splines, conics, sketch text, 3D sketch curves. Pattern,
   polygon and points constraints. Ellipse, concentric and tangent dimensions. Driven dimensions (`isDriving`).
+- **2.18** Two Chassis (v26) fallback groups that no other task covers. First, 8 picks resolve to a plane where Fusion has a
+  cone: find out whether task 1.1 fixes them, and if not, make the resolver tell a cone from a plane. Second, five items
+  (10, 22, 51, 52, 61) fail because the body Chassis already fails SMLib's check before the feature: this is Group A of
+  `tasks/todo-v2.md`. Find the item that first makes the body invalid and try a native build of it. Prove each fix with the
+  Chassis bundle (`minipolis-chassis\chassis.fusion-bundle`) and an item-by-item compare.
+- **2.19** The add-in stops Fusion at Sketch26 of Box (v27), timeline index 82 (the progress dialog shows 83 of 93),
+  and no bundle is written. Find what the sketch holds
+  (curve count, spline type, text, projected geometry) with read-only scripts, and find the call in `export_sketches.py`
+  or `sketch_curves.py` that does not return. Fix it in the add-in, add a fixture that holds the same entity, and export
+  Box. Until then the bundle for Box does not exist. A read-only look at Sketch26 found 2405 sketch lines, 2394 of them
+  projected geometry, 2412 points, 769 profiles, 23 constraints, no dimensions and no text. Counting the curve types alone
+  takes 7 s. A read-only script that took the entity token, the end points and `curve_record` of the first 100, 400 and
+  1000 curves kept Fusion busy for more than 40 minutes (CPU time still rising, no answer). So the cost grows much
+  faster than the curve count, and the likely cause is a very slow read of thousands of projected lines, not an endless
+  loop. Time one step at a time on 50 curves first: `curves.item(i)`, `entityToken`, `end_points`, `curve_record`.
 
 ## Phase 3: parameters and project structure
 
