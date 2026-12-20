@@ -87,7 +87,7 @@ def test_schema_files_are_valid_json_with_lines_under_140_characters():
 
     import fusion2solidcraft
 
-    for path in (Path(fusion2solidcraft.__file__).parent / "schema").glob("*.json"):
+    for path in sorted((Path(fusion2solidcraft.__file__).parent / "schema").rglob("*.json")):
         text = path.read_text(encoding="utf-8")
         json.loads(text)
         assert max(len(line) for line in text.splitlines()) < 140, path.name

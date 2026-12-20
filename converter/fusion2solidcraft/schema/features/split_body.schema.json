@@ -1,0 +1,38 @@
+{
+  "$comment": "Feature type SplitBody: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "SplitBody",
+  "properties": {
+    "$comment": "The properties of a SplitBody feature, as features/split_body.py writes them.",
+    "$comment2": "is_splitting_tool_extended is always written (null when the read failed). The picks have the",
+    "$comment3": "roles bodies (bodies) and tool (a body, a face or a sketch curve). A construction plane as the",
+    "$comment4": "tool is not recorded: it is listed in unreadable_picks.",
+    "type": "object",
+    "properties": {
+      "is_splitting_tool_extended": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "is_splitting_tool_extended"
+    ]
+  }
+}

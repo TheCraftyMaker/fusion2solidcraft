@@ -1,0 +1,22 @@
+{
+  "$comment": "Feature type CopyPasteBody: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "CopyPasteBody",
+  "properties": {
+    "$comment": "The properties of a CopyPasteBody feature. The add-in writes none; the pick with the role source is the body.",
+    "type": "object",
+    "properties": {
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

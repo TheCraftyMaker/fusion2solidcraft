@@ -1,0 +1,8 @@
+{
+  "$comment": "Feature type Occurrence: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Occurrence",
+  "properties": {
+    "$comment": "An Occurrence item writes no properties and no picks. The component and the transform are in components.json.",
+    "type": "object"
+  }
+}

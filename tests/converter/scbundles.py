@@ -63,7 +63,7 @@ def profile_pick(sketch=0, point=(1.0, 0.5, 0.0), area=2.0):
 
 
 def extrude_feature(index, name, operation="NewBody", extent=Extent(), picks=None, **extra):
-    """An Extrude record as the add-in writes it (schema/feature.schema.json). `picks` defaults to the default
+    """An Extrude record as the add-in writes it (schema/features/extrude.schema.json). `picks` defaults to the default
     profile_pick(). Other keywords replace a property of the record."""
     props = {
         "operation": operation,

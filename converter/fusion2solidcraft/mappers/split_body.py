@@ -1,6 +1,6 @@
 """Split Body: the target bodies split by a face, by the planes of a solid tool body or by a sketch curve.
 
-The record is the add-in's record, pinned by split_body_properties in schema/feature.schema.json. Bodies are found by
+The record is the add-in's record, pinned by split_body_properties in schema/features/split_body.schema.json. Bodies are found by
 their native token (picks.resolve_body), faces by their world point (picks.resolve_face). A record that the add-in
 could not read, or that has a picked entity with no record kind (`unreadable_picks`), makes the feature fall back.
 """

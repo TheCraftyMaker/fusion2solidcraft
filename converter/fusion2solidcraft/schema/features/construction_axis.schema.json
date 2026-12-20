@@ -1,0 +1,13 @@
+{
+  "$comment": "Feature type ConstructionAxis: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "ConstructionAxis",
+  "properties": {
+    "$comment": "The definition is absent in a bundle from an add-in that did not read it.",
+    "type": "object",
+    "properties": {
+      "definition": {
+        "$ref": "#/definitions/construction_definition"
+      }
+    }
+  }
+}

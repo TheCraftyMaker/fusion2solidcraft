@@ -1,0 +1,213 @@
+{
+  "$comment": "Feature type Extrude: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Extrude",
+  "properties": {
+    "$comment": "The properties of an Extrude feature, as features/extrude.py writes them. null where a read",
+    "$comment2": "failed (see read_errors). operation, extent_type and extent_one are always written (null when",
+    "$comment3": "the read failed).",
+    "type": "object",
+    "properties": {
+      "operation": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Join",
+                  "Cut",
+                  "Intersect",
+                  "NewBody",
+                  "NewComponent"
+                ]
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        ]
+      },
+      "extent_type": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "OneSide",
+                  "TwoSides",
+                  "Symmetric"
+                ]
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        ]
+      },
+      "has_two_extents": {
+        "type": "boolean"
+      },
+      "extent_one": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/extent"
+          }
+        ]
+      },
+      "extent_two": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/extent"
+          }
+        ]
+      },
+      "taper_angle_one": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "taper_angle_two": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "start_extent": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "offset": {
+                "$ref": "#/definitions/expression"
+              }
+            }
+          }
+        ]
+      },
+      "is_solid": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "is_thin_extrude": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "thin_wall_thickness_one": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "thin_wall_thickness_two": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "operation",
+      "extent_type",
+      "extent_one"
+    ]
+  },
+  "definitions": {
+    "extent": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "distance": {
+          "$ref": "#/definitions/expression"
+        },
+        "isFullLength": {
+          "type": "boolean"
+        },
+        "isPositiveDirection": {
+          "type": "boolean"
+        },
+        "direction": {
+          "$comment": "AllExtentDefinition: Positive, Negative or Symmetric, the name of Fusion's",
+          "$comment2": "ExtentDirections, or its number when the add-in's table does not know it.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

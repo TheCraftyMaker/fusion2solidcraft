@@ -1,4 +1,7 @@
-"""Checks a JSON value against the JSON Schema subset that the files in schema/ use."""
+"""Loads the schema files in schema/ and checks a JSON value against the JSON Schema subset that they use."""
+import json
+import re
+from importlib import resources
 
 _TYPES = {
     "object": lambda v: isinstance(v, dict),
@@ -9,6 +12,42 @@ _TYPES = {
     "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
     "null": lambda v: v is None,
 }
+
+
+def load_schema(name):
+    """The schema of a bundle member: schema/<name>.schema.json. The feature schema is joined with schema/features/."""
+    schema = _read_json(resources.files(__package__).joinpath("schema", "%s.schema.json" % name))
+    if name != "feature":
+        return schema
+    folder = resources.files(__package__).joinpath("schema", "features")
+    parts = [_read_json(f) for f in sorted(folder.iterdir(), key=lambda f: f.name) if f.name.endswith(".schema.json")]
+    return join_feature_schema(schema, parts)
+
+
+def join_feature_schema(base, parts):
+    """The base feature schema with one anyOf branch for each part, so that each feature type pins its own properties.
+
+    A part is {"feature_type": "Extrude", "properties": <schema>, "definitions": {...}}. Its properties schema becomes the
+    definition `<feature_type in snake case>_properties`. The first branch lets every type that has no part pass."""
+    joined = dict(base)
+    definitions = dict(base.get("definitions", {}))
+    branches = []
+    for part in parts:
+        kind = part["feature_type"]
+        name = re.sub(r"(?<!^)(?=[A-Z])", "_", kind).lower() + "_properties"
+        for key, value in {name: part["properties"], **part.get("definitions", {})}.items():
+            if key in definitions:
+                raise ValueError("The definition %s of the feature type %s is defined twice." % (key, kind))
+            definitions[key] = value
+        branches.append({"properties": {"type": {"enum": [kind]}, "properties": {"$ref": "#/definitions/" + name}}})
+    known = [part["feature_type"] for part in parts]
+    joined["definitions"] = definitions
+    joined["anyOf"] = [{"properties": {"type": {"not": {"enum": known}}}}] + branches
+    return joined
+
+
+def _read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def validate(value, schema, path="$", root=None):
