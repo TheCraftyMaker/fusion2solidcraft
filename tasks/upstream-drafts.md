@@ -36,7 +36,7 @@ Drafts U8 to U18 come from the coverage study (`docs/coverage.md`).
 
 ## Missing commands and options (from the coverage study)
 
-The command list of SolidCraft 0.63.0 still lacks each command and option in this table, except U17.
+The command list of SolidCraft 0.68.0 still lacks each command and option in this table, except U17 and part of U11.
 Before a draft is sent, read the full parameter notes (`find_commands` with `detail: true`) of its command.
 The study read only the short form for some commands. "Seen" says which form was read.
 
@@ -45,7 +45,7 @@ The study read only the short form for some commands. "Seen" says which form was
 | U8 | Silhouette Split | No command found | search |
 | U9 | Sweep with a guide surface | `solid.sweep` takes rails, no guide surface | short form |
 | U10 | Chamfer corner type miter or blend | `solid.chamfer` has no corner option | `detail: true` |
-| U11 | Draft from a parting line; two-sided or symmetric draft | `solid.draft` takes one neutral plane | `detail: true` |
+| U11 | Draft from a parting line; two-sided or symmetric draft | `solid.parting_draft` can draft only all walls of a body | command list |
 | U12 | Rounded shell | `solid.shell` has no corner option | `detail: true` |
 | U13 | Pattern compute option (optimized, identical, adjust) | The pattern commands have no such option | short form |
 | U14 | Full round fillet and rule fillet | `solid.fillet` has no full round type and no rule selection | `detail: true` |

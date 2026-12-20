@@ -18,8 +18,8 @@ Each row is one Fusion item or one option group of an item. The columns are:
   Box and the two scenes have no count: see "Minipolis designs".
 - **Export:** does the add-in record what a native build needs? `yes`, `part` or `no`.
 - **Mapper:** does a converter mapper build it? `yes`, `part` or `no`.
-- **SolidCraft:** the SolidCraft command that can carry it, from `find_commands` on 0.63.0. `none found` means that a search
-  found no command.
+- **SolidCraft:** the SolidCraft command that can carry it, from the command list of SolidCraft 0.68.0. `none found` means
+  that a search found no command.
 - **Status:** the first missing link, in the order export, mapper, SolidCraft.
 
 | Status | Meaning |
@@ -43,8 +43,20 @@ not "wrong geometry".
   `export_sketches.py`, `sketch_curves.py`, `export_params.py`, `export_components.py`).
 - The bundle schema: `converter/fusion2solidcraft/schema/`.
 - The mappers: `converter/fusion2solidcraft/mappers/` and the sketch modules `sketch_*.py`.
-- SolidCraft 0.63.0: the command list from `solidcraft-cli commands --schemas`. It confirms each `none found` and
-  each missing option in the rows below.
+- SolidCraft 0.68.0: the command list from `solidcraft-cli commands --schemas` (1188 commands). It confirms each
+  `none found` and each missing option in the rows below. Compared with 0.64.0 (1167 commands), it adds 21 commands, removes
+  none and changes 112. The changes that touch a row:
+  - `solid.parting_draft` drafts all walls of a body away from a parting plane (see "Draft" in the notes of section 1).
+  - Each `construct.plane.*` and `construct.axis.*` command has a `reverse` option (see section 4).
+  - `solid.split_body` has `trim_piece` and `trim_planes`, `solid.split_face` has `face_bodies`, `solid.pattern.path` has
+    `spacing_measured` and `solid.thread` has `start_on_face`.
+  - `solid.extrude`, `solid.revolve`, `solid.sweep`, `solid.coil`, `solid.combine`, `solid.move` and other commands have
+    `target_features`, `body_features` or `tool_features`.
+  - The schemas of `solid.hole` and `solid.loft` have a new structure. Read them again before a mapper uses them.
+  - `surface.rebuild` fits B-spline faces again to a degree and span count within a tolerance. No Fusion item in the
+    tables below needs it.
+  - `parameters.group.*` puts parameters in groups (see section 8).
+- SolidCraft 0.63.0: the command list from `solidcraft-cli commands --schemas`, the source of the first version of the rows.
 - SolidCraft 0.61.0: `find_commands`, with `detail: true` for `solid.fillet`, `solid.shell`, `solid.hole`, `solid.loft`,
   `solid.chamfer` and `solid.draft`. For the other rows, the short form of the command was read. Each mapper task in the plan reads
   the full form of each command before a mapper uses it.
@@ -55,9 +67,9 @@ not "wrong geometry".
 | --- | --- |
 | `done` | 47 |
 | `partial` | 20 |
-| `no-export` | 74 |
+| `no-export` | 75 |
 | `no-mapper` | 20 |
-| `no-sc` | 10 |
+| `no-sc` | 9 |
 | `out` | 7 |
 | Total | 178 |
 
@@ -108,7 +120,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | Shell: inside and outside thickness together | - | yes | no | `solid.shell` `direction: both` | `no-mapper` |
 | Shell: rounded | 0 + 0 + 1 / 0 | yes | no | none found | `no-sc` |
 | Draft: fixed plane, one side | - | no | no | `solid.draft` | `no-export` |
-| Draft: parting line, two sides, symmetric | - | no | no | none found | `no-sc` |
+| Draft: parting line, two sides, symmetric | - | no | no | `solid.parting_draft` (all walls, `exclude`) | `no-export` |
 | Scale: uniform and non-uniform | - | no | no | `solid.scale` | `no-export` |
 | Combine: join, cut, intersect, keep tools | 7 / 4 + 2 / 2 + 2 / 1 | yes | yes | `solid.combine` | `done` |
 | Combine: into a new component | - | yes | no | not checked | `no-mapper` |
@@ -157,6 +169,10 @@ Notes:
   set are not recorded. See also "Known defects" for the fillet type names.
 - **Delete Face.** The mapper does not grow the pick. SolidCraft asks for the whole tangent chain of rounds, and its chain grows
   far beyond the faces that Fusion removes (items 137 and 139).
+- **Draft.** A Fusion parting-line draft drafts the faces that the user picks. `solid.parting_draft` drafts all walls of
+  the body and keeps the faces in `exclude` as drawn. So it can carry a Fusion draft only when the picked faces are all walls
+  of the body except the excluded ones. SolidCraft refuses an excluded face that is tangent to a drafted wall. The add-in
+  records no draft data yet.
 - **Offset Faces.** The mapper takes the faces of one body. A mapping for several bodies (item 73) was tried. The offset of
   -0.05 mm removed ten times less volume than Fusion, so it was not merged.
 - **Derive.** The bodies come in as a STEP import with the loss `derive.base-body`. When the STEP holds more bodies than the
@@ -236,6 +252,8 @@ as a pick with the definition property as its role. An entity is a face, edge, v
 or construction point. An offset from a face or a construction plane falls back: Fusion measures it along the normal
 of the base, and SolidCraft's normal for that base is not known. An axis through a curved edge falls back too.
 A path, a sketch point and a sketch curve have no mapping yet, so a method that uses one falls back.
+From SolidCraft 0.68.0, each `construct.plane.*` and `construct.axis.*` command has a `reverse` option that flips the
+normal or the direction. A mapper can use it for a flipped Fusion plane or axis. No mapper uses it yet.
 `mappers/construction.py` maps a recorded definition. A bundle from an add-in that recorded no definition goes through the
 old path in `mappers/plane.py`: an offset plane is found from its model parameters and from the sketches that lie on it.
 
@@ -342,6 +360,9 @@ one. The police bundle has no formula of numbers only: its 97 dimensions are lin
 The mapper links a model parameter to a field by its role (`AlongDistance`, `AgainstDistance`, `Radius` for a one-set
 fillet, `innerThickness`, `Depth`, `distance`). A field with no known role gets the recorded expression.
 The acceptance test shows that `body_wall_thickness` drives only the sketch dimension `d1` in the police design.
+The Fusion API has no user parameter groups. SolidCraft 0.68.0 has `parameters.group.create`, `.assign`, `.rename`
+and `.delete`. A mapper can use them to group the model parameters by component or by feature, as Fusion's parameter
+dialog shows them. No row needs them.
 
 ## 9. Components, occurrences and joints
 
