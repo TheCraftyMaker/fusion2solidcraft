@@ -68,16 +68,22 @@ Each type has its own module in `fusion_bundle_export/features/`. The shared rea
 
 - `entity_type`: `Features`, `Bodies`, `Faces`, `Occurrences` or `ConstructionGeometry`. Mirror has no such property, so
   the reader takes the type of the first input entity.
-- `compute_option`: `Optimized`, `Identical` or `Adjust`.
-- `elements`: `id`, `suppressed` and `transform` (16 numbers, translation in cm) of each pattern element.
+- `compute_option`: `Optimized`, `Identical` or `Adjust`. The converter does not send it, so a failed read gives null
+  and no read error.
+- `elements`: `id`, `suppressed` and `transform` (16 numbers, translation in cm) of each pattern element. A mirror does
+  not use them, so for a mirror a failed read gives null and no read error.
 - The model parameters as `{expression, value, name}`. The converter finds the role of the parameter by its name, and
   `FeatureContext.length` then gives the expression with its parameter links.
 - The picks with the role `inputs`: `feature` (index, name), `body`, `face` or `occurrence` (name, component).
 - Rectangular: the two directions as unit vectors, the symmetric flags and the distance type.
 - Circular: the axis pick (role `axis`) and `axis_line`, the origin (cm) and direction of the axis, from any entity type.
-- Path: `path`, the picks of the path curves in order (sketch curves or edges), and the flip, orientation, start point,
+- Path: `path`, the picks of the path curves in order (the `entity` of each path entity: a sketch curve or an edge,
+  with `opposed` from `isOpposedToEntity`), and the flip, orientation, start point,
   symmetric flag and distance type.
 - Mirror: the plane pick (role `plane`), `plane_geometry` (origin in cm and normal), and `is_combine`.
+
+A bundle from an add-in that did not read these types has an empty properties record for them. The schema takes a
+record without `entity_type`, and the mapper makes the item fall back and asks for a new export.
 
 ## The mapping
 
