@@ -1,5 +1,5 @@
 """What the pattern and mirror readers share: model parameters, pattern elements, and the geometry of axes and planes."""
-from ..common import iterate, matrix, point, short_type
+from ..common import iterate, matrix, point, short_type, try_read
 from ..export_picks import PICK_ERRORS, pick_reader
 from ..feature_reading import enum_of
 
@@ -28,12 +28,17 @@ def elements(e_list):
     return [element(e) for e in iterate(e_list)]
 
 
-def common_properties(r, f):
-    """The properties that all four types have, except entity_type of a mirror (see mirror_entity_type)."""
-    return {
-        "compute_option": r.get(f, "patternComputeOption", enum_of(COMPUTE_OPTION)),
-        "elements": r.get(f, "patternElements", elements),
-    }
+def common_properties(r, f, elements_needed=True):
+    """The properties that all four types have, except entity_type of a mirror (see mirror_entity_type).
+
+    The converter does not send the compute option, and a mirror does not use its elements, so a failed read of these
+    gives null and no read error."""
+    compute = try_read([], "patternComputeOption", lambda: enum_of(COMPUTE_OPTION)(f.patternComputeOption))
+    if elements_needed:
+        found = r.get(f, "patternElements", elements)
+    else:
+        found = try_read([], "patternElements", lambda: elements(f.patternElements))
+    return {"compute_option": compute, "elements": found}
 
 
 def pattern_properties(r, f):
@@ -93,12 +98,14 @@ def path_picks(r, f):
     try:
         picks = []
         for entity in iterate(f.path):
-            curve = entity.curve
+            curve = entity.entity
             curve_type = short_type(curve)
             reader = pick_reader(curve_type)
             if reader is None:
                 raise ValueError(curve_type)
-            picks.append(reader(curve, "path"))
+            pick = reader(curve, "path")
+            pick["opposed"] = bool(entity.isOpposedToEntity)
+            picks.append(pick)
             curve_type = None
         return picks
     except PICK_ERRORS as exc:

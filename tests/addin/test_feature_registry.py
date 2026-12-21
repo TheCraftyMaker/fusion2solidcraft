@@ -26,8 +26,8 @@ EXPECTED_PICK_FIELDS = {
     "PathPattern": [("inputEntities", "inputs")],
     "Mirror": [("inputEntities", "inputs"), ("mirrorPlane", "plane")],
 }
-EXPECTED_READERS = {"Extrude", "Fillet", "Shell", "Emboss", "SplitBody", "Combine", "OffsetFaces", "Move", "RectangularPattern", "CircularPattern",
-                    "PathPattern", "Mirror"}
+EXPECTED_READERS = {"Extrude", "Fillet", "Shell", "Emboss", "SplitBody", "Combine", "OffsetFaces", "Move",
+                    "RectangularPattern", "CircularPattern", "PathPattern", "Mirror"}
 
 
 def test_registry_builds_the_pick_fields_of_every_type():

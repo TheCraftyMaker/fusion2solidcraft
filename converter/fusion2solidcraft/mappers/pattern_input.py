@@ -27,6 +27,9 @@ def input_params(ctx: FeatureContext, suggestion: str) -> Inputs:
     """`features` (SolidCraft feature ids as text) or `bodies` (SolidCraft body names) for the entities that the item copies,
     and the number of input bodies. Raises NotMapped for an input that SolidCraft cannot copy."""
     p = props(ctx)
+    if "entity_type" not in p:
+        raise NotMapped("the bundle records nothing of this feature, because the add-in that wrote it did not read this "
+                        "type: export the design again", suggestion)
     ensure_named("entity type", p.get("entity_type"), suggestion)
     ensure_named("compute option", p.get("compute_option"), suggestion)
     entity = p.get("entity_type")

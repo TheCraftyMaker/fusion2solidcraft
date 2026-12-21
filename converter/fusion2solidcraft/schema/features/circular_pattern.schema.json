@@ -2,102 +2,115 @@
   "$comment": "Feature type CircularPattern: the schema of its properties record. The join adds a branch for it to the feature schema.",
   "feature_type": "CircularPattern",
   "properties": {
-    "$comment": "The properties of a CircularPattern feature, as features/circular_pattern.py writes them. Every key is always",
-    "$comment2": "written,",
-    "$comment3": "and null when the read failed (see read_errors). The picks have the role inputs, and axis.",
-    "type": "object",
-    "properties": {
-      "entity_type": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_entity_type"
-          }
-        ]
-      },
-      "compute_option": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_compute_option"
-          }
-        ]
-      },
-      "elements": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_elements"
-          }
-        ]
-      },
-      "quantity": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_param"
-          }
-        ]
-      },
-      "total_angle": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_param"
-          }
-        ]
-      },
-      "symmetric": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "type": "boolean"
-          }
-        ]
-      },
-      "axis_line": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_axis_line"
-          }
-        ]
-      },
-      "read_errors": {
-        "type": "array",
-        "items": {
-          "type": "string"
+    "$comment": "An add-in that did not read this type wrote an empty record: the first branch.",
+    "anyOf": [
+      {
+        "type": "object",
+        "not": {
+          "required": [
+            "entity_type"
+          ]
         }
       },
-      "unreadable_picks": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
+      {
+        "$comment": "The properties of a CircularPattern feature, as features/circular_pattern.py writes them. Every key is always",
+        "$comment2": "written,",
+        "$comment3": "and null when the read failed (see read_errors). The picks have the role inputs, and axis.",
+        "type": "object",
+        "properties": {
+          "entity_type": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_entity_type"
+              }
+            ]
+          },
+          "compute_option": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_compute_option"
+              }
+            ]
+          },
+          "elements": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_elements"
+              }
+            ]
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_param"
+              }
+            ]
+          },
+          "total_angle": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_param"
+              }
+            ]
+          },
+          "symmetric": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "axis_line": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_axis_line"
+              }
+            ]
+          },
+          "read_errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unreadable_picks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "entity_type",
+          "compute_option",
+          "elements",
+          "quantity",
+          "total_angle",
+          "symmetric",
+          "axis_line"
+        ]
       }
-    },
-    "required": [
-      "entity_type",
-      "compute_option",
-      "elements",
-      "quantity",
-      "total_angle",
-      "symmetric",
-      "axis_line"
     ]
   },
   "definitions": {

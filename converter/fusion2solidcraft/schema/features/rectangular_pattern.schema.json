@@ -2,157 +2,171 @@
   "$comment": "Feature type RectangularPattern: the schema of its properties record. The join adds a branch for it to the feature schema.",
   "feature_type": "RectangularPattern",
   "properties": {
-    "$comment": "The properties of a RectangularPattern feature, as features/rectangular_pattern.py writes them. Every key is always",
-    "$comment2": "written,",
-    "$comment3": "and null when the read failed (see read_errors). The picks have the role inputs, and direction_one and direction_two.",
-    "type": "object",
-    "properties": {
-      "entity_type": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_entity_type"
-          }
-        ]
-      },
-      "compute_option": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_compute_option"
-          }
-        ]
-      },
-      "elements": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_elements"
-          }
-        ]
-      },
-      "quantity_one": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_param"
-          }
-        ]
-      },
-      "quantity_two": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_param"
-          }
-        ]
-      },
-      "distance_one": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_param"
-          }
-        ]
-      },
-      "distance_two": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_param"
-          }
-        ]
-      },
-      "direction_one": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_vector"
-          }
-        ]
-      },
-      "direction_two": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_vector"
-          }
-        ]
-      },
-      "symmetric_one": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "type": "boolean"
-          }
-        ]
-      },
-      "symmetric_two": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "type": "boolean"
-          }
-        ]
-      },
-      "distance_type": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_distance_type"
-          }
-        ]
-      },
-      "read_errors": {
-        "type": "array",
-        "items": {
-          "type": "string"
+    "$comment": "An add-in that did not read this type wrote an empty record: the first branch.",
+    "anyOf": [
+      {
+        "type": "object",
+        "not": {
+          "required": [
+            "entity_type"
+          ]
         }
       },
-      "unreadable_picks": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
+      {
+        "$comment": "The properties of a RectangularPattern feature, as features/rectangular_pattern.py writes them. Every key is always",
+        "$comment2": "written,",
+        "$comment3": "and null when the read failed (see read_errors).",
+        "type": "object",
+        "properties": {
+          "entity_type": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_entity_type"
+              }
+            ]
+          },
+          "compute_option": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_compute_option"
+              }
+            ]
+          },
+          "elements": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_elements"
+              }
+            ]
+          },
+          "quantity_one": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_param"
+              }
+            ]
+          },
+          "quantity_two": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_param"
+              }
+            ]
+          },
+          "distance_one": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_param"
+              }
+            ]
+          },
+          "distance_two": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_param"
+              }
+            ]
+          },
+          "direction_one": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_vector"
+              }
+            ]
+          },
+          "direction_two": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_vector"
+              }
+            ]
+          },
+          "symmetric_one": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "symmetric_two": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "distance_type": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_distance_type"
+              }
+            ]
+          },
+          "read_errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unreadable_picks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "entity_type",
+          "compute_option",
+          "elements",
+          "quantity_one",
+          "quantity_two",
+          "distance_one",
+          "distance_two",
+          "direction_one",
+          "direction_two",
+          "symmetric_one",
+          "symmetric_two",
+          "distance_type"
+        ],
+        "$comment4": "The picks have the role inputs, and direction_one and direction_two."
       }
-    },
-    "required": [
-      "entity_type",
-      "compute_option",
-      "elements",
-      "quantity_one",
-      "quantity_two",
-      "distance_one",
-      "distance_two",
-      "direction_one",
-      "direction_two",
-      "symmetric_one",
-      "symmetric_two",
-      "distance_type"
     ]
   }
 }

@@ -59,7 +59,7 @@ def sketch_curve_entity(index=1):
     line.worldGeometry = fx.Obj("Line3D", startPoint=fx.P(0, 0, 0), endPoint=fx.P(2, 0, 0), evaluator=fx.Obj(
         "CurveEvaluator3D", getParameterExtents=lambda: (True, 0.0, 2.0),
         getPointAtParameter=lambda t: (True, fx.P(t, 0.0, 0.0))))
-    return fx.Obj("PathEntity", curve=line)
+    return fx.Obj("PathEntity", entity=line, curve=line.worldGeometry, isOpposedToEntity=True)
 
 
 def path_pattern(**over):
@@ -207,19 +207,19 @@ def test_path_pattern_record():
     assert (p["start_point"], p["flip"], p["along_path"], p["symmetric"], p["distance_type"]) == (0.25, True, True, False, "Extent")
     assert len(p["path"]) == 1
     assert p["path"][0] == {"kind": "sketch_curve", "sketch_index": 1, "curve_id": "c0", "point": [1.0, 0.0, 0.0],
-                            "role": "path"}
+                            "role": "path", "opposed": True}
     assert "read_errors" not in p
 
 
 def test_a_path_entity_without_a_reader_nulls_the_path():
-    bad = fx.Obj("PathEntity", curve=fx.Obj("Spiral"))
+    bad = fx.Obj("PathEntity", entity=fx.Obj("Spiral"), isOpposedToEntity=False)
     p = record("PathPattern", path_pattern(path=fx.Coll([sketch_curve_entity(), bad])))["properties"]
     assert p["path"] is None and p["read_errors"] == ["path: Spiral"]
 
 
 def test_a_failing_path_entity_nulls_the_path():
     curve = fx.Obj("SketchLine", parentSketch=fx.Raises())
-    p = record("PathPattern", path_pattern(path=fx.Coll([fx.Obj("PathEntity", curve=curve)])))["properties"]
+    p = record("PathPattern", path_pattern(path=fx.Coll([fx.Obj("PathEntity", entity=curve, isOpposedToEntity=False)])))["properties"]
     assert p["path"] is None and p["read_errors"] == ["path: SketchLine"]
 
 
@@ -288,6 +288,8 @@ def _records():
 @pytest.mark.parametrize("rec", _records(), ids=lambda r: r["type"])
 def test_a_missing_required_property_fails_the_schema(rec):
     for key in rec["properties"]:
+        if key == "entity_type":
+            continue  # a record without it is the empty record of an older add-in
         broken = copy.deepcopy(rec)
         del broken["properties"][key]
         assert validate(broken, SCHEMA), "%s without %s passed" % (rec["type"], key)
@@ -330,3 +332,18 @@ def test_the_new_pick_kinds_pass_the_schema():
     assert [p["kind"] for p in rec["picks"][:2]] == ["feature", "occurrence"]
     rec["picks"][0]["index"] = "two"
     assert validate(rec, SCHEMA)
+
+
+def test_a_compute_option_that_does_not_read_is_null_without_a_read_error():
+    p = record("Mirror", mirror(patternComputeOption=fx.Raises()))["properties"]
+    assert p["compute_option"] is None and "read_errors" not in p
+
+
+def test_mirror_elements_that_do_not_read_are_null_without_a_read_error():
+    p = record("Mirror", mirror(patternElements=fx.Raises()))["properties"]
+    assert p["elements"] is None and "read_errors" not in p
+
+
+def test_pattern_elements_that_do_not_read_give_a_read_error():
+    p = record("CircularPattern", circular(patternElements=fx.Raises()))["properties"]
+    assert p["elements"] is None and p["read_errors"] == ["patternElements: RuntimeError"]

@@ -2,157 +2,170 @@
   "$comment": "Feature type PathPattern: the schema of its properties record. The join adds a branch for it to the feature schema.",
   "feature_type": "PathPattern",
   "properties": {
-    "$comment": "The properties of a PathPattern feature, as features/path_pattern.py writes them. Every key is always",
-    "$comment2": "written,",
-    "$comment3": "and null when the read failed (see read_errors). The picks have the role inputs, and the path curves are in path.",
-    "type": "object",
-    "properties": {
-      "entity_type": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "$ref": "#/definitions/pattern_entity_type"
-          }
-        ]
+    "$comment": "An add-in that did not read this type wrote an empty record: the first branch.",
+    "anyOf": [
+      {
+        "type": "object",
+        "not": {
+          "required": [
+            "entity_type"
+          ]
+        }
       },
-      "compute_option": {
-        "anyOf": [
-          {
-            "type": "null"
+      {
+        "$comment": "The properties of a PathPattern feature, as features/path_pattern.py writes them. Every key is always",
+        "$comment2": "written,",
+        "$comment3": "and null when the read failed (see read_errors). The picks have the role inputs, and the path curves are in path.",
+        "type": "object",
+        "properties": {
+          "entity_type": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_entity_type"
+              }
+            ]
           },
-          {
-            "$ref": "#/definitions/pattern_compute_option"
-          }
-        ]
-      },
-      "elements": {
-        "anyOf": [
-          {
-            "type": "null"
+          "compute_option": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_compute_option"
+              }
+            ]
           },
-          {
-            "$ref": "#/definitions/pattern_elements"
-          }
-        ]
-      },
-      "quantity": {
-        "anyOf": [
-          {
-            "type": "null"
+          "elements": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_elements"
+              }
+            ]
           },
-          {
-            "$ref": "#/definitions/pattern_param"
-          }
-        ]
-      },
-      "distance": {
-        "anyOf": [
-          {
-            "type": "null"
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_param"
+              }
+            ]
           },
-          {
-            "$ref": "#/definitions/pattern_param"
-          }
-        ]
-      },
-      "start_point": {
-        "anyOf": [
-          {
-            "type": "null"
+          "distance": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_param"
+              }
+            ]
           },
-          {
-            "type": "number"
-          }
-        ]
-      },
-      "flip": {
-        "anyOf": [
-          {
-            "type": "null"
+          "start_point": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
           },
-          {
-            "type": "boolean"
-          }
-        ]
-      },
-      "along_path": {
-        "anyOf": [
-          {
-            "type": "null"
+          "flip": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
           },
-          {
-            "type": "boolean"
-          }
-        ]
-      },
-      "symmetric": {
-        "anyOf": [
-          {
-            "type": "null"
+          "along_path": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
           },
-          {
-            "type": "boolean"
-          }
-        ]
-      },
-      "distance_type": {
-        "anyOf": [
-          {
-            "type": "null"
+          "symmetric": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
           },
-          {
-            "$ref": "#/definitions/pattern_distance_type"
-          }
-        ]
-      },
-      "path": {
-        "anyOf": [
-          {
-            "type": "null"
+          "distance_type": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/pattern_distance_type"
+              }
+            ]
           },
-          {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "kind"
-              ],
-              "properties": {
-                "kind": {
-                  "type": "string"
+          "path": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
+            ]
+          },
+          "read_errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unreadable_picks": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
+        },
+        "required": [
+          "entity_type",
+          "compute_option",
+          "elements",
+          "quantity",
+          "distance",
+          "start_point",
+          "flip",
+          "along_path",
+          "symmetric",
+          "distance_type",
+          "path"
         ]
-      },
-      "read_errors": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "unreadable_picks": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
       }
-    },
-    "required": [
-      "entity_type",
-      "compute_option",
-      "elements",
-      "quantity",
-      "distance",
-      "start_point",
-      "flip",
-      "along_path",
-      "symmetric",
-      "distance_type",
-      "path"
     ]
   }
 }

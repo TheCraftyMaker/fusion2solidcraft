@@ -66,6 +66,21 @@ def test_partial_arc_the_other_way_turns_the_axis(make_bundle):
     assert run(make_bundle, feature) == dict(FULL, axis={"origin": [0, 0, 0], "dir": [0, 0, -1]}, angle="90 deg")
 
 
+def test_partial_arc_past_half_a_turn(make_bundle):
+    feature = circular(turns([0, 135, 270]), total_angle=angle(270))
+    assert run(make_bundle, feature) == dict(FULL, angle="270 deg")
+
+
+def test_partial_arc_past_half_a_turn_the_other_way(make_bundle):
+    feature = circular(turns([0, -100, -200]), total_angle=angle(200))
+    assert run(make_bundle, feature) == dict(FULL, axis={"origin": [0, 0, 0], "dir": [0, 0, -1]}, angle="200 deg")
+
+
+def test_suppressed_instance_of_an_arc_past_half_a_turn(make_bundle):
+    elements = [turn(0), turn(135), turn(270, suppressed=True)]
+    assert run(make_bundle, circular(elements, total_angle=angle(270)))["skip"] == [3]
+
+
 def test_symmetric_arc_is_centred(make_bundle):
     feature = circular(turns([-45, 0, 45]), total_angle=angle(90), symmetric=True)
     assert run(make_bundle, feature) == dict(FULL, angle="90 deg", alignment="center")

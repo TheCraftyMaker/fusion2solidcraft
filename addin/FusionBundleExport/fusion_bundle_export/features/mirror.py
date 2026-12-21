@@ -3,7 +3,7 @@ from . import _pattern as pat
 
 
 def read(r, f):
-    props = pat.common_properties(r, f)
+    props = pat.common_properties(r, f, elements_needed=False)
     props.update({
         "entity_type": r.get(f, "inputEntities", pat.mirror_entity_type),
         "is_combine": r.get(f, "isCombine", bool),

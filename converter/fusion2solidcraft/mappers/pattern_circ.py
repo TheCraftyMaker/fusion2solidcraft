@@ -57,6 +57,17 @@ def _angle_fields(ctx: FeatureContext, p: dict, row: Row) -> Dict[str, str]:
                     f"{list_text(given.observed())} deg", COMMAND)
 
 
+def _partial_row(angles: List[float]) -> Tuple[Optional[Row], List[float]]:
+    """The row of a partial arc and its angles. The angles of the elements are in (-180, 180], so an arc past half a turn
+    is found again with the angles taken in [0, 360) or in (-360, 0]."""
+    candidates = [angles, [a % 360.0 for a in angles], [(a % 360.0) - 360.0 if a % 360.0 else 0.0 for a in angles]]
+    for candidate in candidates:
+        row = classify(candidate, TOL_DEG)
+        if row is not None and row.count == len(candidate):
+            return row, candidate
+    return None, angles
+
+
 def map_circular(ctx: FeatureContext) -> List[dict]:
     ensure_complete(ctx, "circular pattern")
     p = props(ctx)
@@ -74,7 +85,7 @@ def map_circular(ctx: FeatureContext) -> List[dict]:
         row = Row(n, 360.0 / n, 1, False)
         instances = [1 + round((a % 360.0) / row.step) % n for a in angles]
     else:
-        row = classify(angles, TOL_DEG)
+        row, angles = _partial_row(angles)
         if row is None or row.count != n:
             raise NotMapped(f"the elements turn by {list_text(sorted(angles))} deg, which are not equally spaced from the "
                             "original, on one side of it or around it", COMMAND)
