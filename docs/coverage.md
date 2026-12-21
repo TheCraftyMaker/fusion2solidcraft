@@ -160,6 +160,9 @@ Notes:
   The text extrudes (items 209 and 210) pick a sketch text. The mapper sends `profiles: {type: text_regions, links}` with the
   link that `sketch.text` gave. Item 210 converts and passes the shape check (a separate compare measured at most 0.0016 mm).
   Item 209 cuts `Body`, and SolidCraft refuses it because `Body` already fails SMLib's check after item 112 (`docs/acceptance-v1.md`).
+  SMLib refuses a cut whose tool ends exactly on the far face of the body ("keeps faces that bound no material"). The converter
+  then runs the cut once more with a tool 0.05 mm longer and records a warning. The normal check against Fusion's result still
+  decides. Chassis item 9 (Extrude9) converts this way (test: `tests/converter/test_cut_end_overshoot.py`).
   The mapper names the new bodies of a text extrude in the order of the letters along the text, because SolidCraft makes
   the letters in that order and Fusion names them in another order.
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
@@ -416,7 +419,11 @@ Police item 187 (Extrude42) is linked and converts.
 A face pick is a world point that SolidCraft snaps to the nearest face. The converter sends the point only when it is on no
 other face. A planar face with straight edges that lacks the point does not count. A Fusion NURBS face matches the one
 analytic face at the point when the areas differ by less than 1 %. A point on the edge between two faces is replaced by the
-centroid of the face that matches. With SolidCraft 0.63 or later, `inspect.face_kernel_info` also confirms the edges of a planar
+centroid of the face that matches. A point that lies on the one matching face (within 1e-6 mm) goes to that face when every
+other face is at least 100 times farther away, for example a cone with two chamfer planes 0.0014 mm beside it (Chassis items 14,
+15, 19 and 20). A plane that `body_topology` gives without a normal gets its normal from its boundary edges. A face with no
+surface description, such as a spline, still blocks this rule.
+With SolidCraft 0.63 or later, `inspect.face_kernel_info` also confirms the edges of a planar
 face with circular edges, so such a face is judged too. A face with an ellipse or spline edge, a pick on a cylinder or other
 curved face, and an edge pick stay strict.
 
@@ -452,10 +459,13 @@ Three designs have a count in the tables above. Their results on SolidCraft 0.68
 - **Police station "Body".** 236 timeline items: 121 converted, 67 fallback, 48 sketches. The final compare passes.
 - **Gas station "Body" (v58).** 193 timeline items: 108 converted, 48 fallback, 37 sketches. The final compare passes.
   13 bodies are hidden in Fusion.
-- **Chassis (v26).** 73 timeline items: 29 converted, 34 fallback, 10 sketches. The final compare passes. Of the fallbacks,
-  10 are picks that do not resolve (4 find a plane where Fusion has a cone), 8 are SolidCraft refusals, 6 fail because the
-  body Chassis already fails SMLib's check before the feature (task 2.18), and 10 have no mapping (Revolve 4, Chamfer 2,
+- **Chassis (v26).** 73 timeline items: 34 converted, 29 fallback, 10 sketches. The final compare passes. Of the fallbacks,
+  6 are picks that do not resolve, 8 are SolidCraft refusals, 5 fail because the body Chassis already fails SMLib's check
+  before the feature (items 22, 51, 52, 57 and 61), and 10 have no mapping (Revolve 4, Chamfer 2,
   Mirror 1, rounded Shell 1, a text mixed with other profiles 1, a sketch curve that is not extended 1).
+  The 5 items depend on one refusal. SolidCraft cannot cut Extrude10 natively: two of its four tool faces have edges 3e-5 mm
+  from edges of the body, and SMLib cannot relate them. The fallback then imports Fusion's body, which holds edges shorter
+  than 0.005 mm, so SMLib's check fails it. `body.repair` cannot fix this.
 
 Three designs have no count:
 
