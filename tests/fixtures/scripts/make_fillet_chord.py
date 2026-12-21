@@ -1,6 +1,4 @@
 """Chord length fillet of the four vertical edges of a box, with a chord length that follows a parameter."""
-import adsk.fusion
-
 import _runner as r
 import _support as s
 

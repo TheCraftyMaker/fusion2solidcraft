@@ -1,6 +1,4 @@
 """Asymmetric fillet (two distances) of one top edge of a box, with a distance that follows a parameter."""
-import adsk.fusion
-
 import _runner as r
 import _support as s
 

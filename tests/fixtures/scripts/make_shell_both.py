@@ -1,6 +1,4 @@
 """Shell of a box that opens the top face, with the same wall thickness inside and outside."""
-import adsk.fusion
-
 import _runner as r
 import _support as s
 
