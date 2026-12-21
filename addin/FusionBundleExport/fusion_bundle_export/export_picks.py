@@ -137,13 +137,29 @@ def pick_reader(kind):
     return _READERS.get(kind)
 
 
+def _attribute(feature, path):
+    """The value at an attribute path such as `extentDefinition.entity`. The first attribute must exist. A later one that
+    the object does not have gives None: the extent definition of one feature type has the entity, another does not."""
+    first, *rest = path.split(".")
+    value = getattr(feature, first)
+    for name in rest:
+        if value is None:
+            return None
+        try:
+            value = getattr(value, name)
+        except AttributeError:
+            return None
+    return value
+
+
 def read_picks(feature, fields):
-    """Returns (picks, unreadable). fields is a list of (attribute, role). A fillet edge set gives its edges.
+    """Returns (picks, unreadable). fields is a list of (attribute, role). A fillet edge set gives its edges. An attribute
+    can be a dotted path to an attribute of an attribute.
 
     unreadable lists the type names of picked entities that have no record kind, so the converter can report them."""
     picks, unreadable = [], []
     for attr, role in fields:
-        for n, entity in enumerate(as_list(getattr(feature, attr))):
+        for n, entity in enumerate(as_list(_attribute(feature, attr))):
             kind = short_type(entity)
             if kind.endswith("FilletEdgeSet"):
                 picks.extend(edge_pick(e, "%s.%d" % (role, n)) for e in as_list(entity.edges))

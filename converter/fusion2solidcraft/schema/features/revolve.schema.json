@@ -1,0 +1,123 @@
+{
+  "$comment": "Feature type Revolve: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Revolve",
+  "properties": {
+    "$comment": "The properties of a Revolve feature, as features/revolve.py writes them. A failed read gives null (see",
+    "$comment2": "read_errors). The profile, the axis, the participant bodies and the target of a to-object extent are picks with",
+    "$comment3": "the roles profile, axis, participant and to.",
+    "type": "object",
+    "properties": {
+      "operation": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Join",
+                  "Cut",
+                  "Intersect",
+                  "NewBody",
+                  "NewComponent"
+                ]
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        ]
+      },
+      "extent": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/revolve_extent"
+          }
+        ]
+      },
+      "is_solid": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "is_project_axis": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "operation",
+      "extent",
+      "is_solid",
+      "is_project_axis"
+    ]
+  },
+  "definitions": {
+    "revolve_extent": {
+      "$comment": "type is the class of the extent definition: AngleExtentDefinition (one side, or symmetric),",
+      "$comment2": "TwoSidesAngleExtentDefinition or ToEntityExtentDefinition. A class that the add-in does not know has only type.",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "angle": {
+          "$ref": "#/definitions/expression"
+        },
+        "is_symmetric": {
+          "type": "boolean"
+        },
+        "angle_one": {
+          "$ref": "#/definitions/expression"
+        },
+        "angle_two": {
+          "$ref": "#/definitions/expression"
+        },
+        "offset": {
+          "$ref": "#/definitions/expression"
+        },
+        "is_chained": {
+          "type": "boolean"
+        },
+        "direction_hint": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  }
+}
