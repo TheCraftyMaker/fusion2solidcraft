@@ -53,6 +53,8 @@ def _angle(ctx: FeatureContext, value: dict) -> str:
     text = (value.get("expression") or "").strip()
     if text:
         return ctx.params.convert(text)
+    if "value" not in value:
+        raise NotMapped("Fusion gave no value for the angle of an edge set", SUGGESTION)
     return f"{round(math.degrees(value['value']), 9):g} deg"
 
 
