@@ -67,8 +67,8 @@ not "wrong geometry".
 | Status | Rows |
 | --- | --- |
 | `done` | 47 |
-| `partial` | 20 |
-| `no-export` | 75 |
+| `partial` | 21 |
+| `no-export` | 74 |
 | `no-mapper` | 20 |
 | `no-sc` | 9 |
 | `out` | 7 |
@@ -115,8 +115,8 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-fillet-g2 | Fillet: G2 | - | yes | no | `solid.fillet` `type: curvature` | `no-mapper` |
 | sol-fillet-full-round | Fillet: full round | - | part | no | none found | `no-sc` |
 | sol-rule-fillet | Rule Fillet (`RuleFilletFeature`) | - | no | no | none found | `no-sc` |
-| sol-chamfer | Chamfer: equal distance, two distances, distance and angle | 0 + 0 + 2 / 0 | no | no | `solid.chamfer` | `no-export` |
-| sol-chamfer-corner-type | Chamfer: corner type miter or blend | - | no | no | none found | `no-sc` |
+| sol-chamfer | Chamfer: equal distance, two distances, distance and angle | 0 + 0 + 2 / 0 | yes | yes | `solid.chamfer` | `partial` |
+| sol-chamfer-corner-type | Chamfer: corner type miter or blend | - | yes | yes | none found | `no-sc` |
 | sol-shell | Shell: sharp, inside or outside thickness | 2 / 0 + 2 / 0 + 0 | yes | yes | `solid.shell` | `done` |
 | sol-shell-both | Shell: inside and outside thickness together | - | yes | no | `solid.shell` `direction: both` | `no-mapper` |
 | sol-shell-rounded | Shell: rounded | 0 + 0 + 1 / 0 | yes | no | none found | `no-sc` |
@@ -168,6 +168,12 @@ Notes:
   or the profile does not build.
 - **Fillet.** The add-in records a radius only for a constant-radius edge set. A setback corner and the radii of a variable
   set are not recorded. See also "Known defects" for the fillet type names.
+- **Chamfer.** The add-in records the corner type and, for each edge set, its type, distances, angle, flip flag and tangent
+  chain flag. Each edge set becomes one `solid.chamfer`. Fusion cuts all sets together and SolidCraft cuts them one after the
+  other, so sets that meet at a vertex can give another corner. Fusion's `isFlipped` becomes `flip`: a probe on a box edge
+  between the top face and a side face shows the same chamfer faces in both tools. The orientation of other edges is not
+  probed. A miter or blend corner falls back (U10). Fusion has no vertex chamfer feature, so `solid.vertex_chamfer` has no
+  source. The row stays `partial` until the fixture bundles of `make_chamfer.py` exist and prove the options.
 - **Delete Face.** The mapper does not grow the pick. SolidCraft asks for the whole tangent chain of rounds, and its chain grows
   far beyond the faces that Fusion removes (items 137 and 139).
 - **Draft.** A Fusion parting-line draft drafts the faces that the user picks. `solid.parting_draft` drafts all walls of
