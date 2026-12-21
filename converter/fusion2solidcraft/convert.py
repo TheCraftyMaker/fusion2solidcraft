@@ -8,6 +8,7 @@ from typing import Callable, Optional, Set
 from .check import CheckOutcome, check_result
 from .context import FeatureContext, type_key
 from .conversion_state import ConversionState
+from .cut_overshoot import lengthened_note, longer_cut_steps
 from .fallback import FallbackError, apply_fallback
 from .feature_steps import FeatureFailed, mapped_steps, run_steps, suggestion
 from .item_component import enter_component, expected_in_world
@@ -111,14 +112,33 @@ def _build_and_check(ctx: FeatureContext, item) -> None:
     convert."""
     steps = mapped_steps(ctx, item)
     before = set(ctx.session.body_names())
-    results = run_steps(ctx.session, steps)
+    results, lengthened = _run_or_lengthen(ctx, steps)
     expected = ctx.bundle.result(item.index)
-    if expected is None:
-        return
-    outcome = _check(ctx, before, results, expected_in_world(ctx.bundle, item.index, expected))
-    if not outcome.ok:
-        raise FeatureFailed(FEATURE_GEOMETRY_DIFFERS, "; ".join(outcome.reasons), suggestion(steps))
-    ctx.warnings.extend(f"timeline item {item.index} ({item.name}): {note}" for note in outcome.notes)
+    notes = []
+    if expected is not None:
+        outcome = _check(ctx, before, results, expected_in_world(ctx.bundle, item.index, expected))
+        if not outcome.ok:
+            raise FeatureFailed(FEATURE_GEOMETRY_DIFFERS, "; ".join(outcome.reasons), suggestion(steps))
+        notes = outcome.notes
+    if lengthened:
+        ctx.warnings.append(lengthened_note(item))
+    ctx.warnings.extend(f"timeline item {item.index} ({item.name}): {note}" for note in notes)
+
+
+def _run_or_lengthen(ctx: FeatureContext, steps: list):
+    """Run the steps: (results, False). A cut that SMLib refuses for the end of its tool goes again with a longer tool:
+    (results, True)."""
+    try:
+        return run_steps(ctx.session, steps), False
+    except FeatureFailed as failed:
+        longer = longer_cut_steps(ctx, steps, failed)
+        if longer is None:
+            raise
+        try:
+            results = run_steps(ctx.session, longer)
+        except FeatureFailed:
+            raise failed
+        return results, True
 
 
 def _check(ctx: FeatureContext, before: Set[str], results: list, expected: dict) -> CheckOutcome:
