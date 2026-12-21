@@ -11,9 +11,9 @@ from public pages and from the files of this repository. A claim with no source 
 | Third-party code in the repository | None found | High (search of the files, see section 5) |
 | May a public tool drive SolidCraft? | SolidCraft is MIT OR Apache-2.0, so yes for the code. Brand rules apply to the name | High |
 | May CI install SolidCraft? | The licence allows it. No separate terms for the binaries were found | Medium |
-| May the add-in be published? | **Unknown.** The Autodesk agreements were not readable. An Autodesk employee says no | Low |
-| Licence of the test designs | Fixtures are self-made (repository licence). Minipolis designs: **unknown** | Section 4 |
-| Name "fusion2solidcraft" | **Unknown** for Autodesk. SolidCraft publishes a brand licence | Low |
+| May the add-in be published? | Yes, as source in the public repository, with no Marketplace listing | Author's decision (section 6) |
+| Licence of the test designs | Fixtures are self-made (repository licence). The author made the Minipolis designs | Author's decision (section 6) |
+| Name "fusion2solidcraft" | Kept for the open-source tool | Author's decision (section 6) |
 
 ## 1. The repository
 
@@ -95,7 +95,7 @@ Answers:
 | --- | --- | --- |
 | `tests/fixtures/bundles/*.fusion-bundle` (17) | Built by `tests/fixtures/scripts/make_*.py` | Repository licence (MIT) |
 | `tests/converter/data/task8_extrude*` | Taken from the `extrude` fixture bundle | Repository licence (MIT) |
-| Minipolis designs (police, gas station, Chassis, Box, scenes) | Fusion project "HexFold" | **Unknown** |
+| Minipolis designs (police, gas station, Chassis, Box, scenes) | Fusion project "HexFold", made by the author | The author's own work |
 | Public sample and Gallery designs | Not used | Not checked. No Gallery-wide reuse licence was found |
 
 Notes:
@@ -131,16 +131,20 @@ Proposed rule for the corpus (the user decides, see the questions):
   `LICENSE` and the notes above. No copied file header exists. The fake Fusion classes were not compared line by line with
   the Autodesk stubs. The author states that they are original work: this is **unverified** here.
 
-## 6. Questions for the user
+## 6. Decisions and open questions
+
+The author decided these questions on 2026-12-21:
+
+- **2. Add-in publication.** The project publishes the add-in as source in the public repository. Many Fusion add-ins are
+  available on the web, and anyone can download them. The project does not use the Marketplace, so the Publisher Agreement
+  does not apply.
+- **3. Name.** The name stays `fusion2solidcraft`. The project is an open-source tool, and the name needs no more checks.
+- **4. Minipolis designs.** The author made the Minipolis designs in the Fusion project "HexFold". Their names and descriptions
+  can stay in the docs, the test names and the research notes, and no removal pass is necessary.
+
+These questions are open:
 
 1. **Copyright line.** Keep `Copyright (c) 2026 Christof Lauriers`, or use another holder name before a public release?
-2. **Add-in publication.** Publish the add-in as source in the public repository only, or also in the Autodesk Marketplace?
-   The Marketplace needs the Publisher Agreement, which this check could not read. Ask Autodesk (their publisher guidelines list
-   `appsubmissions@autodesk.com` in the Japanese version) or accept the repository-only route and its unconfirmed status.
-3. **Name.** Keep `fusion2solidcraft`, which has two product names in it? Autodesk's trademark page was not readable. SolidCraft's
-   brand licence is silent on tool names that refer to it.
-4. **Minipolis designs.** Who owns them, and may their names and descriptions stay in the public docs, test names and research
-   notes? Do you want a pass that removes them before release?
 5. **Corpus rule.** Approve the five rules of section 4, or change them?
 6. **CI and SolidCraft.** Should the second CI job download `solidcraft-cli` on every run (with cache and pinned checksum), or run
    only on a computer that has SolidCraft? A pinned version (0.68.0 today) is the recommendation.
