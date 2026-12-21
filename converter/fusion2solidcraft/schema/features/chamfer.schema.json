@@ -5,7 +5,7 @@
     "$comment": "The properties of a Chamfer feature, as features/chamfer.py writes them. corner_type is the name of",
     "$comment2": "Fusion's ChamferCornerTypes value, or its number when the name is not in the add-in's table. Each edge",
     "$comment3": "set has its class name. distance is the only distance of an equal-distance set and the first of a",
-    "$comment4": "two-distances set. A member that the set type does not have is null.",
+    "$comment4": "two-distances set. A member that the set type does not have is null. No key is required: a bundle of an add-in",
     "type": "object",
     "properties": {
       "corner_type": {
@@ -112,9 +112,6 @@
         }
       }
     },
-    "required": [
-      "corner_type",
-      "edge_sets"
-    ]
+    "$comment5": "from before this reader has a Chamfer with no properties, and the mapper makes it a fallback."
   }
 }

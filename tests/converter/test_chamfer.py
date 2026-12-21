@@ -2,6 +2,7 @@ import pytest
 
 from fusion2solidcraft.context import NotMapped
 from fusion2solidcraft.mappers import MAPPERS
+from fusion2solidcraft.bundle import _load_schema, validate
 from mapper_support import steps_of
 from scshapes import Box, box_topology
 from face_ops_support import CORNERS, USER, context, edge
@@ -98,3 +99,13 @@ def test_chamfer_edges_on_two_bodies_are_not_mapped(make_bundle):
     ctx.session.topo["Body2"] = box_topology("Body2", Box(0, 0, 0, 20, 10, 10))
     with pytest.raises(NotMapped, match="more than one body"):
         MAPPERS["Chamfer"](ctx)
+
+
+def test_a_chamfer_record_of_an_older_add_in_is_valid_and_falls_back(make_bundle):
+    """The add-in wrote a Chamfer with no properties before it had a reader. Such a bundle must still load."""
+    record = chamfer_feature()
+    record["properties"] = {}
+    record["picks"] = []
+    assert validate(record, _load_schema("feature")) == []
+    with pytest.raises(NotMapped, match="corner type"):
+        MAPPERS["Chamfer"](context(make_bundle, record))
