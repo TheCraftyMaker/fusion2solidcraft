@@ -1,6 +1,7 @@
 """Chamfers of a 20 x 10 x 10 mm box: equal distance, two distances, distance and angle, several edge sets, corner types.
 
-One run makes five bundles: chamfer, chamfer_two_distances, chamfer_angle, chamfer_sets and chamfer_corner."""
+One run makes six bundles: chamfer, chamfer_two_distances, chamfer_angle, chamfer_sets, chamfer_corner and
+chamfer_orientation."""
 import adsk.core
 import adsk.fusion
 
@@ -80,7 +81,18 @@ def build_corner(design):
     _add(design, [("equal", _corner_edges(body), ["2 mm"], False, False)], CORNER_TYPES.MiterCornerType)
 
 
+def build_orientation(design):
+    """Unequal distances on edges that do not touch a top face: two vertical edges and one bottom edge."""
+    body = _box(design)
+    vertical = [e for e in s.vertical_edges(body) if e.startVertex.geometry.x < 1e-9]
+    far = max(s.face_at(body, "z", "min").edges, key=lambda e: e.pointOnEdge.x)
+    _add(design, [("two", [vertical[0]], ["1 mm", "3 mm"], False, False)])
+    _add(design, [("two", [vertical[1]], ["1 mm", "3 mm"], True, False)])
+    _add(design, [("two", [far], ["1 mm", "2 mm"], False, False)])
+
+
 def run(_context):
     for name, build in (("chamfer", build_equal), ("chamfer_two_distances", build_two_distances),
-                        ("chamfer_angle", build_angle), ("chamfer_sets", build_sets), ("chamfer_corner", build_corner)):
+                        ("chamfer_angle", build_angle), ("chamfer_sets", build_sets), ("chamfer_corner", build_corner),
+                        ("chamfer_orientation", build_orientation)):
         print(r.run_fixture(name, build))

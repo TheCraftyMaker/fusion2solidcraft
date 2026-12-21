@@ -5,8 +5,10 @@ and each set has one type: equal distance, two distances, or a distance and an a
 Fusion cuts all sets in one step and SolidCraft cuts them one after the other, so sets that share a vertex can give a
 different corner than Fusion. The check of the result after the step is the only guard for that case.
 
-A second distance and an angle go to the face that SolidCraft calls first: the one that faces up most. Fusion's
-`isFlipped` swaps the two distances, so it becomes `flip`.
+SolidCraft puts `distance` on the face that faces up most, and `distance2` or the angle on the other. Fusion chooses its
+first face in another way on some edges, so `isFlipped` alone does not give the orientation. A set with two different
+values is therefore tried: the mapper runs the steps with each flip setting, compares the shape with Fusion's result STEP
+and keeps the setting that matches. The recorded flip is tried first. No setting that matches gives a fallback.
 
 Options with no mapping, and so a fallback: a corner type other than "Chamfer" (miter, blend: U10 in tasks/upstream-drafts.md),
 an edge set type that this module does not know, and a set with a missing value.
@@ -14,17 +16,25 @@ an edge set type that this module does not know, and a set with a missing value.
 
 from __future__ import annotations
 
+import copy
+import itertools
 import math
-from typing import Dict, List
+from typing import Dict, List, Optional
 
-from ..context import FeatureContext, NotMapped
+from ..context import FeatureContext, NotMapped, sc_component
+from ..mcp_client import McpError, McpServerExited, McpTimeout
 from ..picks import resolve_edge
+from ..session import StepFailed
+from ..shape import TOLERANCE_MM, Undecided, deviation
 from .face_ops import _one_body, _props
 
 SUGGESTION = "solid.chamfer"
 EQUAL = "EqualDistanceChamferEdgeSet"
 TWO_DISTANCES = "TwoDistancesChamferEdgeSet"
 DISTANCE_AND_ANGLE = "DistanceAndAngleChamferEdgeSet"
+PROBE = "chamfer-orientation"
+MOST_PROBED_SETS = 4
+_FATAL = (McpServerExited, McpTimeout)
 
 
 def _edge_groups(ctx: FeatureContext) -> Dict[int, List[dict]]:
@@ -87,6 +97,52 @@ def _set_params(ctx: FeatureContext, edge_set: dict) -> dict:
     return params
 
 
+def _gives_fusions_shape(ctx: FeatureContext, steps: List[dict], data: bytes, component) -> Optional[bool]:
+    """Runs the steps, compares the chamfered body with Fusion's result and undoes all of it. None when SolidCraft refuses
+    a step. A stopped or hung server is not asked to restore."""
+    session = ctx.session
+    session.checkpoint(PROBE)
+    try:
+        session.batch(steps)
+        created = session.insert_step(data, sc_component(session, component))
+        body = steps[0]["params"]["body"]
+        matches = any(deviation(session, body, name).max_mm <= TOLERANCE_MM for name in created)
+    except _FATAL:
+        raise
+    except StepFailed:
+        matches = None
+    except (McpError, Undecided):
+        matches = False
+    session.restore(PROBE)
+    return matches
+
+
+def _oriented(ctx: FeatureContext, steps: List[dict], unequal: List[int]) -> List[dict]:
+    """The steps with the flip of each step in `unequal` set so that the body matches Fusion's result."""
+    data = ctx.bundle.result_step(ctx.index)
+    expected = ctx.bundle.result(ctx.index)
+    if data is None or not expected or not expected.get("bodies"):
+        raise NotMapped("the bundle has no Fusion result to decide the orientation of the chamfer", SUGGESTION)
+    if len(unequal) > MOST_PROBED_SETS:
+        raise NotMapped(f"the chamfer has {len(unequal)} edge sets with unequal values, too many to orient", SUGGESTION)
+    refused = True
+    for toggles in itertools.product((False, True), repeat=len(unequal)):
+        trial = copy.deepcopy(steps)
+        for index, toggle in zip(unequal, toggles):
+            if toggle:
+                params = trial[index]["params"]
+                params["flip"] = not params.pop("flip", False)
+                if not params["flip"]:
+                    del params["flip"]
+        matches = _gives_fusions_shape(ctx, trial, data, expected["bodies"][0].get("component"))
+        if matches:
+            return trial
+        refused = refused and matches is None
+    if refused:
+        return steps
+    raise NotMapped("no flip setting of the chamfer gives the shape of Fusion's result", SUGGESTION)
+
+
 def map_chamfer(ctx: FeatureContext) -> List[dict]:
     props = _props(ctx, "chamfer")
     _corner(props)
@@ -107,7 +163,8 @@ def map_chamfer(ctx: FeatureContext) -> List[dict]:
         step_name = name if len(sets) == 1 else f"{name} set {n + 1}"
         edges = [resolve_edge(ctx, pick) for pick in groups[n]]
         steps.append({"command": SUGGESTION, "params": {"name": step_name, "body": body, "edges": edges, **params}})
-    return steps
+    unequal = [n for n, edge_set in enumerate(sets) if edge_set["type"] != EQUAL]
+    return _oriented(ctx, steps, unequal) if unequal else steps
 
 
 def register(mappers: dict) -> None:

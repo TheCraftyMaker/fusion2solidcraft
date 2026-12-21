@@ -279,6 +279,73 @@
     "con-axis-edge-face-points-planes": [28, 29, 30, 31, 33],
     "con-point-edges-planes": [34, 35, 36, 37, 38]
    }
+  },
+  "chamfer": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Chamfer1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-chamfer": [2]
+   }
+  },
+  "chamfer_two_distances": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Chamfer1", "status": "converted"},
+    {"index": 3, "name": "Chamfer2", "status": "converted"}
+   ],
+   "proves": {
+    "sol-chamfer": [2, 3]
+   }
+  },
+  "chamfer_angle": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Chamfer1", "status": "converted"},
+    {"index": 3, "name": "Chamfer2", "status": "converted"}
+   ],
+   "proves": {
+    "sol-chamfer": [2, 3]
+   }
+  },
+  "chamfer_sets": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Chamfer1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-chamfer": [2]
+   }
+  },
+  "chamfer_corner": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Chamfer1", "status": "fallback", "note": "a miter corner has no mapping: row sol-chamfer-corner-type"}
+   ]
+  },
+  "chamfer_orientation": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Chamfer1", "status": "converted"},
+    {"index": 3, "name": "Chamfer2", "status": "converted"},
+    {"index": 4, "name": "Chamfer3", "status": "converted"}
+   ],
+   "proves": {
+    "sol-chamfer": [2, 3, 4]
+   }
   }
  },
  "refused": {"broken": {"code": "fusion/bundle.unhealthy", "proves": ["tl-health-gate"]}}
