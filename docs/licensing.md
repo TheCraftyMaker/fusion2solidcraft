@@ -12,7 +12,7 @@ from public pages and from the files of this repository. A claim with no source 
 | May a public tool drive SolidCraft? | SolidCraft is MIT OR Apache-2.0, so yes for the code. Brand rules apply to the name | High |
 | May CI install SolidCraft? | The licence allows it. No separate terms for the binaries were found | Medium |
 | May the add-in be published? | Yes, as source in the public repository, with no Marketplace listing | Author's decision (section 6) |
-| Licence of the test designs | Fixtures are self-made (repository licence). The author made the Minipolis designs | Author's decision (section 6) |
+| Licence of the test designs | Fixtures: repository licence. Minipolis: the author's own designs | Author's decision (section 6) |
 | Name "fusion2solidcraft" | Kept for the open-source tool | Author's decision (section 6) |
 
 ## 1. The repository
