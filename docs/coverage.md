@@ -166,8 +166,10 @@ Notes:
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.
   All 10 police embosses fall back: SolidCraft refuses each one with "the text is not fitting the selected target face",
   or the profile does not build.
-- **Fillet.** The add-in records a radius only for a constant-radius edge set. A setback corner and the radii of a variable
-  set are not recorded. See also "Known defects" for the fillet type names.
+- **Fillet.** The add-in records each edge set by kind: constant radius, chord length, variable radius (start radius, end
+  radius, mid radii, the start vertex of the edge) and asymmetric (two distances, flip), with the continuity of the set.
+  Several edge sets convert only when every set has a constant radius and the same continuity. A fillet with a setback
+  corner falls back: Fusion's API gives no setback distances. See also "Known defects" for the fillet type names.
 - **Delete Face.** The mapper does not grow the pick. SolidCraft asks for the whole tangent chain of rounds, and its chain grows
   far beyond the faces that Fusion removes (items 137 and 139).
 - **Draft.** A Fusion parting-line draft drafts the faces that the user picks. `solid.parting_draft` drafts all walls of
@@ -469,11 +471,10 @@ Three designs have no count:
 
 These are findings of this study, not features. Each one has a task in the plan.
 
-1. **Fillet type names.** `_FILLET_TYPE` in `features/fillet.py` maps 0 to "Rule" and 1 to "Constant". The API enum
-   `FilletFeatureTypes` lists `FilletFeatureType`, `RuleFilletFeatureType` and `FullRoundFilletFeatureType`, in that order.
-   So a plain fillet is written as "Rule", and the mapper accepts "Rule" for that reason. The add-in can write a rule fillet
-   as "Constant", and the mapper then maps it as a plain fillet. It can write a full round as "Chord". The order of the
-   stubs suggests 0, 1, 2. The stubs do not give the numbers. Task 2.14 confirms the numbers in Fusion before it changes the names.
+1. **Fillet type names.** Fusion's `FilletFeatureTypes` numbers a plain fillet 0, a rule fillet 1 and a full round 2. The
+   add-in writes them as `Standard`, `RuleFillet` and `FullRound`. Bundles of an older add-in wrote 0 as `Rule` and 1 as
+   `Constant`, so the mapper still reads `Rule` and `Constant` as a plain fillet. A rule fillet has no edge sets, so an old
+   bundle that holds one falls back.
 2. **Some suppressed items are not built.** See section 11.
 3. **Text parameters are dropped without a loss.** `read_parameters` puts them in `read_errors`. The converter reports no
    loss for them.
