@@ -2,7 +2,7 @@
 import _runner as r
 import _support as s
 from _support import adsk
-from make_revolve import profile_sketch, revolve
+from make_revolve import Spec, block, profile_sketch, revolve
 
 NAME = "revolve_surface"
 
@@ -10,8 +10,8 @@ NAME = "revolve_surface"
 def build(design):
     root = design.rootComponent
     s.user_parameter(design, "sweep", "270", "deg")
-    sk, line = profile_sketch(root, root.xYConstructionPlane, 2, axis=((0, -1), (0, 4)))
-    revolve(root, sk, line, adsk.fusion.FeatureOperations.NewBodyFeatureOperation, ("one", "sweep"), solid=False)
+    sk, line = profile_sketch(root, root.xYConstructionPlane, block(2), axis=((0, -1), (0, 4)))
+    revolve(root, sk, Spec(line, adsk.fusion.FeatureOperations.NewBodyFeatureOperation, ("one", "sweep"), solid=False))
 
 
 def run(_context):

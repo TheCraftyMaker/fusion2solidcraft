@@ -169,7 +169,8 @@ Notes:
   option. The row stays `partial` until the fixture `tests/fixtures/scripts/make_revolve.py` (and `make_revolve_surface.py`)
   has run in Fusion and a live test proves it. Two options fall back: an operation that makes a new component, and a
   to-object extent with an offset or a direction hint (`solid.revolve` `to` takes the target as it is). A to-two-objects extent
-  has no add-in record. The Chassis bundle was exported before this reader existed, so its 4 revolves stay fallbacks
+  has no add-in record. A symmetric angle is doubled, because Fusion's angle is one side and SolidCraft's is the whole
+  angle; the live test must confirm this. The Chassis bundle was exported before this reader existed, so its 4 revolves stay fallbacks
   until the design is exported again.
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.

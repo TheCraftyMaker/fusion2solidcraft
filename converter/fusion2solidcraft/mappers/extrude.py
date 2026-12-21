@@ -15,7 +15,8 @@ import math
 from typing import Callable, Dict, List, Optional
 
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
-from ..picks import resolve_body, resolve_face, resolve_profile
+from ..picks import resolve_body, resolve_face
+from ..profile_regions import sketch_regions
 from ..sketch_text import is_text
 from .extrude_split import split_join
 
@@ -90,14 +91,7 @@ def _profiles(ctx: FeatureContext) -> Dict[str, object]:
         if not all(p["kind"] == "face" for p in picks):
             raise NotMapped("the extrude mixes sketch profiles and body faces", SUGGESTION)
         return {"faces": [resolve_face(ctx, p) for p in picks]}
-    sketches = {p.get("sketch_index") for p in picks}
-    if len(sketches) != 1:
-        raise NotMapped("the extrude uses profiles of more than one sketch", "one solid.extrude per sketch")
-    index = sketches.pop()
-    name = ctx.sketches.get(index)
-    if name is None:
-        raise NotMapped(f"its sketch (timeline index {index}) was not built in SolidCraft", SUGGESTION)
-    return {"sketch": name, "profiles": [resolve_profile(ctx, p) for p in picks], "exact_regions": True}
+    return sketch_regions(ctx, picks, "extrude", SUGGESTION)
 
 
 def _operation(props: dict) -> str:

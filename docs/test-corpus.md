@@ -29,7 +29,7 @@ Each row is one script. "Rows" names the rows of `docs/coverage.md` that the des
 
 | Script | Contents | Rows |
 | --- | --- | --- |
-| `make_revolve` | Revolves: one side, two sides, symmetric, full, to a face; axis from a sketch line, an edge, an origin axis | Revolve |
+| `make_revolve` | Revolves: one side, two sides, symmetric, full, to a plane; axis from a sketch line, an edge, an origin axis | Revolve |
 | `make_sweep` | Sweeps: one path, a path and a guide rail, perpendicular and parallel orientation, twist, taper | Sweep |
 | `make_loft` | Lofts: two and three sections, rails, a centerline, a point section, tangent end conditions | Loft |
 | `make_hole` | Holes: simple, counterbore, countersink, tapped; at sketch points and at a point; blind, to a face, through | Hole |

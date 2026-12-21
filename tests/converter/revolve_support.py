@@ -3,8 +3,11 @@
 from fusion2solidcraft.bundle import load_bundle
 from fusion2solidcraft.mappers import MAPPERS
 from mapper_support import feature_context
+from face_ops_support import BODY_TOKEN
+from fusion2solidcraft.context import BodyMap
 from scbundles import profile_pick, rect_sketch, timeline_item
 from scfakes import FakeSession
+from scshapes import Box, box_cm, box_topology
 
 AXIS_CURVE = "a0"
 SC_AXIS_CURVE = "c9"
@@ -29,6 +32,10 @@ def to_entity(offset="0 mm", value=0.0, chained=True, **extra):
 
 def axis_curve(sketch=0, curve=AXIS_CURVE, role="axis"):
     return {"kind": "sketch_curve", "sketch_index": sketch, "curve_id": curve, "point": [0.0, 0.5, 0.0], "role": role}
+
+
+def plane_pick(name="Plane1"):
+    return {"kind": "plane", "role": "to", "token": "p", "name": name, "origin_cm": [0, 0, 0], "normal": [0, 1, 0]}
 
 
 def revolve_feature(extent=None, operation="NewBody", picks=None, index=1, **props):
@@ -71,3 +78,19 @@ def mapped(ctx, command="solid.revolve"):
     steps = MAPPERS["Revolve"](ctx)
     assert [s["command"] for s in steps] == [command]
     return steps[0]["params"]
+
+
+PROFILE = dict(profile_pick(), role="profile")
+RESULT = [box_cm("t9", "Body2", Box(0, 0, 0, 20, 10, 10))]
+
+
+def with_axis(*axis):
+    return [PROFILE, *axis]
+
+
+def body_context(make_bundle, feature, topology=None):
+    bodies = BodyMap()
+    bodies.bind(BODY_TOKEN, "Body1")
+    session = FakeSession()
+    session.topo["Body1"] = topology or box_topology("Body1", Box(0, 0, 0, 20, 10, 10))
+    return context(make_bundle, feature, RESULT, session=session, bodies=bodies)

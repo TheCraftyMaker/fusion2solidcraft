@@ -16,7 +16,8 @@ import math
 from typing import Dict, List
 
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
-from ..picks import resolve_body, resolve_edge, resolve_face, resolve_profile
+from ..picks import resolve_body, resolve_edge, resolve_face
+from ..profile_regions import sketch_regions
 from ..units import is_formula, point_mm, rad_to_deg
 
 SUGGESTION = "solid.revolve"
@@ -53,14 +54,7 @@ def _profiles(ctx: FeatureContext) -> Dict[str, object]:
         return {"faces": [resolve_face(ctx, p) for p in picks]}
     if any(p["kind"] != "profile" for p in picks):
         raise NotMapped("the revolve mixes sketch profiles and body faces, or picks an entity that is no profile", SUGGESTION)
-    sketches = {p.get("sketch_index") for p in picks}
-    if len(sketches) != 1:
-        raise NotMapped("the revolve uses profiles of more than one sketch", "one solid.revolve per sketch")
-    index = sketches.pop()
-    name = ctx.sketches.get(index)
-    if name is None:
-        raise NotMapped(f"its sketch (timeline index {index}) was not built in SolidCraft", SUGGESTION)
-    return {"sketch": name, "profiles": [resolve_profile(ctx, p) for p in picks], "exact_regions": True}
+    return sketch_regions(ctx, picks, "revolve", SUGGESTION)
 
 
 def _axis(ctx: FeatureContext) -> object:
@@ -121,7 +115,8 @@ def _extent(ctx: FeatureContext, extent: dict, solid: bool) -> Dict[str, object]
     if kind == "AngleExtentDefinition":
         params: Dict[str, object] = {"angle": _angle(ctx, _required(extent, "angle", "angle"))}
         if _required(extent, "is_symmetric", "symmetric flag"):
-            params["direction"] = "symmetric"
+            # Fusion's angle is the angle on one side. SolidCraft's angle with direction symmetric is the whole angle.
+            params.update(angle=f"2 * ({params['angle']})", direction="symmetric")
         return params
     if kind == "TwoSidesAngleExtentDefinition":
         return {"angle": _angle(ctx, _required(extent, "angle_one", "first angle")),
