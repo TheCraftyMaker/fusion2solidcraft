@@ -67,8 +67,8 @@ not "wrong geometry".
 | Status | Rows |
 | --- | --- |
 | `done` | 47 |
-| `partial` | 20 |
-| `no-export` | 75 |
+| `partial` | 24 |
+| `no-export` | 71 |
 | `no-mapper` | 20 |
 | `no-sc` | 9 |
 | `out` | 7 |
@@ -136,11 +136,11 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-delete-face | Delete Face | 13 / 1 + 13 / 1 + 1 / 0 | yes | part | `face.delete` | `partial` |
 | sol-replace-face | Replace Face | - | no | no | `solid.replace_face` (planar targets) | `no-export` |
 | sol-offset-faces | Offset Faces (Press Pull) | 17 / 7 + 17 / 7 + 6 / 3 | yes | part | `solid.offset_face` | `partial` |
-| sol-mirror | Mirror: bodies, features, faces, components | 0 + 0 + 1 / 0 | no | no | `solid.mirror`, `component.mirror` | `no-export` |
-| sol-pattern-rect | Rectangular Pattern | - | no | no | `solid.pattern.rectangular` | `no-export` |
-| sol-pattern-circ | Circular Pattern | - | no | no | `solid.pattern.circular` | `no-export` |
-| sol-pattern-on-path | Pattern on Path | - | no | no | `solid.pattern.path` | `no-export` |
-| sol-pattern-compute | Pattern compute option (optimized, identical, adjust) | - | no | no | none found | `no-sc` |
+| sol-mirror | Mirror: bodies, features, faces, components | 0 + 0 + 1 / 0 | yes | part | `solid.mirror`, `component.mirror` | `partial` |
+| sol-pattern-rect | Rectangular Pattern | - | yes | part | `solid.pattern.rectangular` | `partial` |
+| sol-pattern-circ | Circular Pattern | - | yes | part | `solid.pattern.circular` | `partial` |
+| sol-pattern-on-path | Pattern on Path | - | yes | part | `solid.pattern.path` | `partial` |
+| sol-pattern-compute | Pattern compute option (optimized, identical, adjust) | - | yes | no | none found | `no-sc` |
 | sol-thicken | Thicken | - | no | no | `surface.thicken` | `no-export` |
 | sol-boundary-fill | Boundary Fill | - | no | no | `solid.boundary_fill` | `no-export` |
 | sol-derive | Derive | 1 / 1 + 1 / 1 + 0 | yes | part | `file.insert_step` (no history) | `partial` |
@@ -168,6 +168,13 @@ Notes:
   or the profile does not build.
 - **Fillet.** The add-in records a radius only for a constant-radius edge set. A setback corner and the radii of a variable
   set are not recorded. See also "Known defects" for the fillet type names.
+- **Patterns and mirror.** `docs/patterns-mirror.md` gives the design. A pattern or mirror of features copies the
+  SolidCraft features of the input items, so each input item must convert first. A pattern or mirror of bodies converts.
+  The positions of the pattern elements must match the counts, distances and angle that the mapper sends, or the item
+  falls back. Faces fall back (U19), components have no mapping yet, and a symmetric pattern on a path falls back (U20).
+  The compute option is recorded and not sent: the result check decides. The Chassis Mirror (item 3) was exported
+  before the add-in recorded mirrors, so it falls back until Chassis is exported again. No corpus bundle proves these
+  rows yet: `make_pattern` and `make_mirror` wait for Gate F.
 - **Delete Face.** The mapper does not grow the pick. SolidCraft asks for the whole tangent chain of rounds, and its chain grows
   far beyond the faces that Fusion removes (items 137 and 139).
 - **Draft.** A Fusion parting-line draft drafts the faces that the user picks. `solid.parting_draft` drafts all walls of
