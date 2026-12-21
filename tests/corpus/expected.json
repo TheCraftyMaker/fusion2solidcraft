@@ -611,6 +611,113 @@
       ],
       "proves": {}
     },
+    "fillet_orientation": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Fillet1",
+          "status": "converted"
+        },
+        {
+          "index": 3,
+          "name": "Sketch2",
+          "status": "sketch"
+        },
+        {
+          "index": 4,
+          "name": "Extrude2",
+          "status": "converted"
+        },
+        {
+          "index": 5,
+          "name": "Fillet2",
+          "status": "converted"
+        },
+        {
+          "index": 6,
+          "name": "Sketch3",
+          "status": "sketch"
+        },
+        {
+          "index": 7,
+          "name": "Extrude3",
+          "status": "converted"
+        },
+        {
+          "index": 8,
+          "name": "Fillet3",
+          "status": "converted"
+        },
+        {
+          "index": 9,
+          "name": "Sketch4",
+          "status": "sketch"
+        },
+        {
+          "index": 10,
+          "name": "Extrude4",
+          "status": "converted"
+        },
+        {
+          "index": 11,
+          "name": "Fillet4",
+          "status": "converted"
+        },
+        {
+          "index": 12,
+          "name": "Sketch5",
+          "status": "sketch"
+        },
+        {
+          "index": 13,
+          "name": "Extrude5",
+          "status": "converted"
+        },
+        {
+          "index": 14,
+          "name": "Fillet5",
+          "status": "converted"
+        },
+        {
+          "index": 15,
+          "name": "Sketch6",
+          "status": "sketch"
+        },
+        {
+          "index": 16,
+          "name": "Extrude6",
+          "status": "converted"
+        },
+        {
+          "index": 17,
+          "name": "Fillet6",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-fillet-asymmetric": [
+          2,
+          5,
+          8,
+          11
+        ],
+        "sol-fillet-variable": [
+          14,
+          17
+        ]
+      }
+    },
     "fillet_variable": {
       "final_check_ok": true,
       "items": [
