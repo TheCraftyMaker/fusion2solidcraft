@@ -176,7 +176,9 @@ Notes:
   corner falls back: Fusion's API gives no setback distances, except for a fillet of one edge, which has no corner.
   A variable fillet converts with its start and end radius; a mid radius falls back, because the curve between the radii
   differs from SolidCraft's by 0.1 % of the volume. A G2 fillet falls back: SolidCraft's curvature section differs from
-  Fusion's by 0.12 mm (fixture `fillet_g2`). An asymmetric fillet converts although Fusion marks it as G2. A shell with equal
+  Fusion's by 0.12 mm (fixture `fillet_g2`). An asymmetric fillet converts although Fusion marks it as G2.
+  Two swapped distances or end radii leave the volume, area and counts as they were. So the mapper builds an asymmetric
+  or a tapered fillet both ways, keeps the one that has the shape of Fusion's result, and falls back when neither does. A shell with equal
   inside and outside thickness converts as `direction: both`; unequal thicknesses fall back.
   See also "Known defects" for the fillet type names.
 - **Delete Face.** The mapper does not grow the pick. SolidCraft asks for the whole tangent chain of rounds, and its chain grows

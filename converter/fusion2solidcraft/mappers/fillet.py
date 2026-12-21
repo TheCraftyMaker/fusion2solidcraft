@@ -8,9 +8,10 @@ setback distances), and several edge sets of which one is not constant-radius.
 
 from __future__ import annotations
 
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from ..context import FeatureContext, NotMapped
+from ..orientation import oriented
 from ..picks import resolve_edge
 from ..units import cm_to_mm
 from .face_ops import flag, one_body, props_of
@@ -108,6 +109,15 @@ def _single_set_params(ctx: FeatureContext, props: dict, edge_set: dict, kind: s
     raise NotMapped(f"the edge set {kind} has no mapping", suggestion)
 
 
+def _swapped(params: dict) -> Optional[dict]:
+    """The step with its two distances or end radii the other way round, or None when the order does not matter."""
+    if params.get("type") == "two_distance":
+        return dict(params, flip=not params["flip"])
+    if params.get("type") == "variable" and params["radius"] != params["radius2"]:
+        return dict(params, radius=params["radius2"], radius2=params["radius"])
+    return None
+
+
 def map_fillet(ctx: FeatureContext) -> List[dict]:
     """One solid.fillet for all edge sets: Fusion blends the sets together, and `edge_radii` gives each edge the radius of
     its set. Several sets are mapped only when every set has a constant radius and the same continuity. A chord length,
@@ -140,7 +150,9 @@ def map_fillet(ctx: FeatureContext) -> List[dict]:
 
     if kinds != {CONSTANT_SET}:
         params.update(_single_set_params(ctx, props, sets[0], sets[0].get("type")))
-        return [{"command": suggestion, "params": params}]
+        step = {"command": suggestion, "params": params}
+        swapped = _swapped(params)
+        return [step if swapped is None else oriented(ctx, step, swapped)]
     for edge_set in sets:
         if edge_set.get("radius") is None:
             raise NotMapped("Fusion did not give the radius of an edge set", suggestion)
