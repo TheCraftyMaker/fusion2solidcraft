@@ -47,12 +47,14 @@ The study read only the short form for some commands. "Seen" says which form was
 | U10 | Chamfer corner type miter or blend | `solid.chamfer` has no corner option | `detail: true` |
 | U11 | Draft from a parting line; two-sided or symmetric draft | `solid.parting_draft` can draft only all walls of a body | command list |
 | U12 | Rounded shell | `solid.shell` has no corner option | `detail: true` |
-| U13 | Pattern compute option (optimized, identical, adjust) | The pattern commands have no such option | short form |
+| U13 | Pattern compute option (optimized, identical, adjust) | The pattern commands have no such option | full schema |
 | U14 | Full round fillet and rule fillet | `solid.fillet` has no full round type and no rule selection | `detail: true` |
 | U15 | Spiral coil | `solid.coil` takes revolutions, height and pitch only | short form |
 | U16 | Configuration columns: theme, thread, insert, plastic and sheet rules, property, joint snap | Not in `config.column` | short |
 | U17 | Contact sets | Withdrawn: `contact.create` and `contact.edit` make contact sets | command list |
 | U18 | Surface extend, perpendicular mode | `surface.extend` modes are natural, tangent, curvature, law | short form |
+| U19 | Pattern and mirror of faces | `solid.pattern.*` and `solid.mirror` take features, bodies or components, no faces | full schema |
+| U20 | Pattern on path, symmetric | `solid.pattern.path` has no symmetric option | full schema |
 
 The text of each draft, when it is sent, follows this form:
 

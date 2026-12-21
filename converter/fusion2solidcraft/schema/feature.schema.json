@@ -60,7 +60,9 @@
               "plane",
               "axis",
               "construct_point",
-              "point"
+              "point",
+              "feature",
+              "occurrence"
             ]
           },
           "role": {
@@ -97,6 +99,9 @@
             "type": "number"
           },
           "sketch_index": {
+            "type": "integer"
+          },
+          "index": {
             "type": "integer"
           },
           "curve_id": {

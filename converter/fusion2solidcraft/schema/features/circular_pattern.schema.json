@@ -1,0 +1,258 @@
+{
+  "$comment": "Feature type CircularPattern: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "CircularPattern",
+  "properties": {
+    "$comment": "The properties of a CircularPattern feature, as features/circular_pattern.py writes them. Every key is always",
+    "$comment2": "written,",
+    "$comment3": "and null when the read failed (see read_errors). The picks have the role inputs, and axis.",
+    "type": "object",
+    "properties": {
+      "entity_type": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/pattern_entity_type"
+          }
+        ]
+      },
+      "compute_option": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/pattern_compute_option"
+          }
+        ]
+      },
+      "elements": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/pattern_elements"
+          }
+        ]
+      },
+      "quantity": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/pattern_param"
+          }
+        ]
+      },
+      "total_angle": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/pattern_param"
+          }
+        ]
+      },
+      "symmetric": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "axis_line": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/pattern_axis_line"
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "entity_type",
+      "compute_option",
+      "elements",
+      "quantity",
+      "total_angle",
+      "symmetric",
+      "axis_line"
+    ]
+  },
+  "definitions": {
+    "pattern_param": {
+      "$comment": "A model parameter as the pattern readers write it.",
+      "type": "object",
+      "required": [
+        "expression",
+        "value",
+        "name"
+      ],
+      "properties": {
+        "expression": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "pattern_vector": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "pattern_elements": {
+      "$comment": "One element for each instance. The transform has 16 numbers, row major, with the translation in cm.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "suppressed",
+          "transform"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "suppressed": {
+            "type": "boolean"
+          },
+          "transform": {
+            "type": "array",
+            "minItems": 16,
+            "maxItems": 16,
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "pattern_entity_type": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "Faces",
+                "Bodies",
+                "Features",
+                "Occurrences",
+                "ConstructionGeometry"
+              ]
+            },
+            {
+              "type": "integer"
+            }
+          ]
+        }
+      ]
+    },
+    "pattern_compute_option": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "Optimized",
+                "Identical",
+                "Adjust"
+              ]
+            },
+            {
+              "type": "integer"
+            }
+          ]
+        }
+      ]
+    },
+    "pattern_distance_type": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "Extent",
+                "Spacing"
+              ]
+            },
+            {
+              "type": "integer"
+            }
+          ]
+        }
+      ]
+    },
+    "pattern_axis_line": {
+      "type": "object",
+      "required": [
+        "origin_cm",
+        "direction"
+      ],
+      "properties": {
+        "origin_cm": {
+          "$ref": "#/definitions/pattern_vector"
+        },
+        "direction": {
+          "$ref": "#/definitions/pattern_vector"
+        }
+      }
+    },
+    "pattern_plane_geometry": {
+      "type": "object",
+      "required": [
+        "origin_cm",
+        "normal"
+      ],
+      "properties": {
+        "origin_cm": {
+          "$ref": "#/definitions/pattern_vector"
+        },
+        "normal": {
+          "$ref": "#/definitions/pattern_vector"
+        }
+      }
+    }
+  }
+}

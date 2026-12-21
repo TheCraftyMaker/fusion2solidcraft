@@ -1,0 +1,81 @@
+{
+  "$comment": "Feature type Mirror: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Mirror",
+  "properties": {
+    "$comment": "The properties of a Mirror feature, as features/mirror.py writes them. Every key is always",
+    "$comment2": "written,",
+    "$comment3": "and null when the read failed (see read_errors). The picks have the role inputs, and plane.",
+    "type": "object",
+    "properties": {
+      "entity_type": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/pattern_entity_type"
+          }
+        ]
+      },
+      "compute_option": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/pattern_compute_option"
+          }
+        ]
+      },
+      "elements": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/pattern_elements"
+          }
+        ]
+      },
+      "is_combine": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "plane_geometry": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/pattern_plane_geometry"
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "entity_type",
+      "compute_option",
+      "elements",
+      "is_combine",
+      "plane_geometry"
+    ]
+  }
+}

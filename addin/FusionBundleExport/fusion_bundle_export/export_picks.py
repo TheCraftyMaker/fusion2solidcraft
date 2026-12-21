@@ -1,4 +1,4 @@
-"""Records the faces, edges and bodies that a feature picks. Read these with the marker just before the feature."""
+"""Records the faces, edges, bodies, features and occurrences that a feature picks. Read these with the marker just before the feature."""
 from .common import READ_ERRORS, iterate, native_token, point, short_type
 
 # A pick that cannot be read: a failed Fusion read, or a sketch curve that is not in its own sketch.
@@ -120,6 +120,15 @@ def construct_point_pick(construct_point, role=None):
     return _with_role(rec, role)
 
 
+def feature_pick(feature, role=None):
+    """A feature that another feature takes as input: its place in the timeline and its name."""
+    return _with_role({"kind": "feature", "index": feature.timelineObject.index, "name": feature.name}, role)
+
+
+def occurrence_pick(occurrence, role=None):
+    return _with_role({"kind": "occurrence", "name": occurrence.name, "component": occurrence.component.name}, role)
+
+
 def _with_role(rec, role):
     if role:
         rec["role"] = role
@@ -128,12 +137,14 @@ def _with_role(rec, role):
 
 _READERS = {"BRepFace": face_pick, "BRepEdge": edge_pick, "BRepBody": body_pick, "Profile": profile_pick,
             "BRepVertex": vertex_pick, "Point3D": point_pick, "ConstructionPlane": plane_pick, "ConstructionAxis": axis_pick,
-            "ConstructionPoint": construct_point_pick}
+            "ConstructionPoint": construct_point_pick, "Occurrence": occurrence_pick}
 _READERS.update((name, sketch_curve_pick) for name in _SKETCH_CURVES)
 
 
 def pick_reader(kind):
     """The function that records an entity of this Fusion type as a pick, or None for a type with no record."""
+    if kind not in _READERS and kind.endswith("Feature"):
+        return feature_pick
     return _READERS.get(kind)
 
 
@@ -147,9 +158,9 @@ def read_picks(feature, fields):
             kind = short_type(entity)
             if kind.endswith("FilletEdgeSet"):
                 picks.extend(edge_pick(e, "%s.%d" % (role, n)) for e in as_list(entity.edges))
-            elif kind in _READERS:
+            elif pick_reader(kind):
                 try:
-                    picks.append(_READERS[kind](entity, role))
+                    picks.append(pick_reader(kind)(entity, role))
                 except PICK_ERRORS:
                     unreadable.append(kind)
             else:
