@@ -23,6 +23,14 @@ def test_record_matches_the_schema():
     assert validate(bad, _load_schema("feature")) != []
 
 
+def test_a_record_of_an_old_add_in_is_valid_and_falls_back(make_bundle):
+    feature = revolve_feature()
+    feature["properties"] = {}
+    assert validate(feature, _load_schema("feature")) == []
+    with pytest.raises(NotMapped):
+        MAPPERS["Revolve"](context(make_bundle, feature, RESULT))
+
+
 def test_full_turn(make_bundle):
     assert mapped(context(make_bundle, revolve_feature(angle_extent("360 deg")), RESULT))["angle"] == "360 deg"
 

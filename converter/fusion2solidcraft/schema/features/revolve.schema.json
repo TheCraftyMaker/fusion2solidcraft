@@ -4,7 +4,8 @@
   "properties": {
     "$comment": "The properties of a Revolve feature, as features/revolve.py writes them. A failed read gives null (see",
     "$comment2": "read_errors). The profile, the axis, the participant bodies and the target of a to-object extent are picks with",
-    "$comment3": "the roles profile, axis, participant and to.",
+    "$comment3": "the roles profile, axis, participant and to. Bundles from an add-in without this reader have an empty record,",
+    "$comment4": "so no key is required: the mapper falls back for a missing one.",
     "type": "object",
     "properties": {
       "operation": {
@@ -74,12 +75,7 @@
         }
       }
     },
-    "required": [
-      "operation",
-      "extent",
-      "is_solid",
-      "is_project_axis"
-    ]
+    "required": []
   },
   "definitions": {
     "revolve_extent": {
