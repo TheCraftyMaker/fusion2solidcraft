@@ -22,7 +22,9 @@ def longer_cut_steps(ctx: FeatureContext, steps: List[dict], failed: FeatureFail
     not a one-sided distance cut, or the Fusion record gives no direction of the distance."""
     if failed.code != FEATURE_NOT_SUPPORTED or REFUSAL not in failed.message:
         return None
-    value = ((ctx.feature.get("properties", {}).get("extent_one") or {}).get("distance") or {}).get("value")
+    extent = (ctx.feature.get("properties") or {}).get("extent_one")
+    distance = extent.get("distance") if isinstance(extent, dict) else None
+    value = distance.get("value") if isinstance(distance, dict) else None
     if not isinstance(value, (int, float)) or value == 0:
         return None
     longer = copy.deepcopy(steps)

@@ -75,3 +75,19 @@ def test_a_second_refusal_keeps_the_first_message(make_bundle):
     assert report.items[2]["status"] == "fallback" and loss.code == FEATURE_NOT_SUPPORTED
     assert "keeps faces that bound no material" in loss.message
     assert len(seen) == 2
+
+
+def test_no_warning_when_the_longer_cut_fails_the_check(make_bundle):
+    session = fake()
+    refusing_first(session)
+    from convert_support import grow
+
+    def off(session, params):
+        result = grow(session, params)
+        session.bodies["Body1"]["volume_mm3"] *= 1.05
+        return result
+
+    session.effects["solid.extrude"] = off
+    report, _ = run(_bundle(make_bundle, "Cut", ("-3 mm", -0.3)), session)
+    assert report.items[2]["status"] == "fallback"
+    assert not any("0.05 mm" in w for w in report.warnings)

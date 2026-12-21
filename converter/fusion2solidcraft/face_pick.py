@@ -3,7 +3,7 @@
 Four cases resolve although a face at the point has another type or area: a planar face with an exact boundary that lacks
 the point is not counted; a Fusion NURBS face matches the one analytic face at the point within 1 % of its area; a
 point on the edge between two faces is replaced by the centroid of the one face that matches; and a point that lies on
-the one matching face, with every other face thousands of times farther away, goes to that face as it is.
+the one matching face, with every other face at least 100 times farther away, goes to that face as it is.
 """
 
 from __future__ import annotations

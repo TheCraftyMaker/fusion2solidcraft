@@ -417,7 +417,8 @@ A linked feature is read through the feature it comes from. The mapper refuses a
 Police item 187 (Extrude42) is linked and converts.
 
 A face pick is a world point that SolidCraft snaps to the nearest face. The converter sends the point only when it is on no
-other face. A planar face with straight edges that lacks the point does not count. A Fusion NURBS face matches the one
+other face, with the exceptions below. A planar face with straight edges that lacks the point does not count.
+A Fusion NURBS face matches the one
 analytic face at the point when the areas differ by less than 1 %. A point on the edge between two faces is replaced by the
 centroid of the face that matches. A point that lies on the one matching face (within 1e-6 mm) goes to that face when every
 other face is at least 100 times farther away, for example a cone with two chamfer planes 0.0014 mm beside it (Chassis items 14,
