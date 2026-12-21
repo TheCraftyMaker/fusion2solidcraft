@@ -1,19 +1,23 @@
 """Face picks: a Fusion face as a world point that SolidCraft snaps to the face with the recorded type and area.
 
-Three cases resolve although a face at the point has another type or area: a planar face with an exact boundary that lacks
-the point is not counted; a Fusion NURBS face matches the one analytic face at the point within 1 % of its area; and a
-point on the edge between two faces is replaced by the centroid of the one face that matches.
+Four cases resolve although a face at the point has another type or area: a planar face with an exact boundary that lacks
+the point is not counted; a Fusion NURBS face matches the one analytic face at the point within 1 % of its area; a
+point on the edge between two faces is replaced by the centroid of the one face that matches; and a point that lies on
+the one matching face, with every other face thousands of times farther away, goes to that face as it is.
 """
 
 from __future__ import annotations
 
 from typing import List, Optional, Sequence
 
-from .face_region import INSIDE, OUTSIDE, UNKNOWN, clearance, locate
+from .face_region import INSIDE, OUTSIDE, UNKNOWN, boundary_edges, clearance, locate
 from .pick_base import Unresolved, _close, _owner, _point
 from .topology import POINT_TOL_MM, face_distance, surface_kind
+from .vectors import cross, dot, norm, sub, unit
 
 NURBS_AREA_REL = 1e-2
+ON_SURFACE_MM = 1e-6
+NEAREST_MARGIN = 100.0
 
 
 def _locate(ctx, body: str, f: dict, p: Sequence[float]) -> str:
@@ -72,6 +76,38 @@ def _nurbs_pick_matches(pick: dict, hits: List[dict], undescribed: int, want_are
     return nurbs and not undescribed and len(hits) == 1 and abs(hits[0]["area"] - want_area) <= NURBS_AREA_REL * want_area
 
 
+def _plane_distance_from_edges(topo: dict, f: dict, p: Sequence[float]) -> Optional[float]:
+    """Distance from p to a plane that body_topology gives without a normal: the normal is the largest cross product of
+    two vectors between points of the face's boundary edges."""
+    if surface_kind(f.get("surface_type")) != "plane" or not f.get("point"):
+        return None
+    points = [q for e in boundary_edges(topo, f) for q in (e["start"], e["mid"], e["end"])]
+    best, normal = 0.0, None
+    for q in points[1:]:
+        for r in points[2:]:
+            n = cross(sub(q, points[0]), sub(r, points[0]))
+            if norm(n) > best:
+                best, normal = norm(n), n
+    if normal is None or best < POINT_TOL_MM ** 2:
+        return None
+    return abs(dot(sub(p, f["point"]), unit(normal)))
+
+
+def _nearest_is_the_match(ctx, body: str, hits: List[dict], matching: List[dict], p: Sequence[float]) -> bool:
+    """SolidCraft snaps to the nearest face. The pick point is the point of a face Fusion read, so it lies on that face
+    to within rounding. Another face 1e-3 mm away does not take it. Every face that could be near must have a distance."""
+    if len(matching) != 1:
+        return False
+    d = face_distance(matching[0], p)
+    if d is None or d > ON_SURFACE_MM:
+        return False
+    topo = ctx.topology(body)
+    others = [f for f in topo.get("faces", []) if f is not matching[0] and (f in hits or face_distance(f, p) is None)]
+    distances = [face_distance(f, p) for f in others]
+    distances = [_plane_distance_from_edges(topo, f, p) if x is None else x for f, x in zip(others, distances)]
+    return all(x is not None and x >= NEAREST_MARGIN * max(d, ON_SURFACE_MM) for x in distances)
+
+
 def resolve_face(ctx, pick: dict) -> List[float]:
     """The world point in mm of a face pick, after its face in SolidCraft was found with the same type and area.
 
@@ -94,6 +130,8 @@ def resolve_face(ctx, pick: dict) -> List[float]:
     inside = _clear_point_in(ctx, body, matching[0]) if len(matching) == 1 and not undescribed else None
     if inside is not None:
         return inside
+    if _nearest_is_the_match(ctx, body, hits, matching, p):
+        return p
     kind = surface_kind(failed.get("surface_type"))
     if kind != want_kind:
         raise Unresolved(f"the face of {body} at {p} is a {kind}, the Fusion pick a {want_kind}")
