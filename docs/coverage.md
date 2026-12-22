@@ -187,12 +187,11 @@ Notes:
   direction. A tapped hole takes the minor diameter of Fusion's thread as its drill. A clearance hole keeps its ISO fastener
   when Fusion's diameter is the ISO 273 diameter; other clearance holes keep the diameter only. A hole on edges or at a
   sketch point off every face goes at its position, with no link to them. The bundles `hole`, `hole_place` and `hole_tap`
-  prove the other options. The row stays `partial` for these cases, which fall back:
+  prove these options. The row stays `partial` for these cases, which fall back:
   - A pointed hole up to an object with material past it: `solid.hole` `to` ends it flat (bundle `hole`, U25).
   - A modeled thread: SolidCraft's thread has another form (bundle `hole_modeled`, U26).
   - A target that is a body, an offset from the target, and a thread offset (U23, U24).
-  The bundles hold no taper tapped hole, which takes SolidCraft's drill, and no clearance hole with an ISO 273 diameter.
-  Unit tests cover both.
+  A taper tapped hole takes SolidCraft's drill. No bundle holds one, and a unit test covers it.
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.
   All 10 police embosses fall back: SolidCraft refuses each one with "the text is not fitting the selected target face",
