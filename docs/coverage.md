@@ -186,15 +186,17 @@ Notes:
   and the centerline. The mapper sends `solid.loft` and keeps the result only if it has the shape of Fusion's result.
   These options convert (bundles `loft` and `loft_guides`, test: `tests/converter/test_loft_live.py`):
   - Two or more sections of sketch profiles, with free ends.
-  - A planar face section, joined or cut.
+  - A planar face section, joined.
+  - A cut between profile sections.
   - A sharp point section.
-  - A centerline of lines and arcs.
+  - A centerline that is an arc.
   The row stays `partial` for these cases, which fall back:
   - A closed loft. `solid.loft` has no closed option (U23).
   - A tangent point end and a direction end (U24, U26). A direction end of 0 degrees differs by 0.025 mm in the fixture.
   - A tangent or smooth end. Fusion gives them only to edge sections, and SolidCraft's `continuity` gives another shape (U26).
   - Rails. SolidCraft scales the whole section along a rail, and Fusion moves only the side of the rail (U27).
-  - A rail or a section along body edges that do not bound one planar face (U25).
+  - A rail along a body edge (U25).
+  - A section of body edges that do not bound one planar face.
   The edges around a planar face go to SolidCraft as that face. A fixture does not prove a conversion of this case.
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.
