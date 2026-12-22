@@ -142,11 +142,12 @@ The commands are the same on each system. On macOS and Linux, activate the virtu
 3. Run the tests from the repository folder:
 
    ```sh
-   python -m pip install pytest
+   python -m pip install ".[test]"
    python -m pytest
    ```
 
    Tests that need `solidcraft-cli` run only when it is on your `PATH`. Tests that need Fusion run only when `F2S_FUSION` is `1`.
+   GitHub runs the other tests on each pull request, on Linux with Python 3.9 and 3.12.
 
 4. Run Pylint, which also runs on GitHub:
 

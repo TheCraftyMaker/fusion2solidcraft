@@ -54,7 +54,7 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 2.1 | Corpus harness and coverage count | sonnet | none | 2.0 | Completed |
 | 2.2 | Revolve | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.3 | Hole | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
-| 2.4 | Thread | sonnet | 2.3 | other 2.x | Not Started |
+| 2.4 | Thread | sonnet | 2.3 | other 2.x | Completed |
 | 2.5 | Chamfer | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.6 | Patterns and mirror | opus | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.7 | Extrude options | sonnet | 2.0, 2.1, 1.2, Gate F | other 2.x | Completed |
@@ -85,7 +85,7 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 4.3 | Add-in install package | sonnet | 4.1 | 4.2, 4.4 to 4.6 | Not Started |
 | 4.4 | CLI | sonnet | 2.1 | 4.2, 4.3, 4.5, 4.6 | Not Started |
 | 4.5 | Docs for users and contributors | sonnet | 4.2 to 4.4 | 4.6 | Not Started |
-| 4.6 | CI without Fusion | sonnet | 2.1, 4.1 | 4.2 to 4.5 | Not Started |
+| 4.6 | CI without Fusion | sonnet | 2.1, 4.1 | 4.2 to 4.5 | Completed |
 | 4.7 | Release review | opus | all others | none | Not Started |
 
 ### Parallel groups and gates
