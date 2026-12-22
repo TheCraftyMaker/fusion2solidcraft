@@ -92,12 +92,16 @@ def plane_geometry(plane):
     return {"origin_cm": point(geometry.origin), "normal": point(geometry.normal)}
 
 
-def path_picks(r, f):
-    """The picks of the path curves in order, or None (with a read error) when one curve has no record."""
+def path_picks(r, f, attr="path"):
+    """The picks of the curves of the path at `attr`, in order. None when the feature has no such path, and None with a
+    read error when one curve has no record."""
     curve_type = None
     try:
+        path = getattr(f, attr)
+        if path is None:
+            return None
         picks = []
-        for entity in iterate(f.path):
+        for entity in iterate(path):
             curve = entity.entity
             curve_type = short_type(curve)
             reader = pick_reader(curve_type)
@@ -109,5 +113,5 @@ def path_picks(r, f):
             curve_type = None
         return picks
     except PICK_ERRORS as exc:
-        r.errors.append("path: %s" % (curve_type or type(exc).__name__))
+        r.errors.append("%s: %s" % (attr, curve_type or type(exc).__name__))
         return None

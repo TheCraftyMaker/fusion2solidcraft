@@ -1,0 +1,250 @@
+{
+  "$comment": "Feature type Sweep: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Sweep",
+  "properties": {
+    "$comment": "The properties of a Sweep feature, as features/sweep.py writes them. A failed read gives null (see",
+    "$comment2": "read_errors). The profile and the participant bodies are picks with the roles profile and participant. path",
+    "$comment3": "and guide_rail hold the picks of their curves in order. Bundles from an add-in without this reader have an",
+    "$comment4": "empty record, so no key is required: the mapper falls back for a missing one.",
+    "type": "object",
+    "properties": {
+      "operation": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string",
+            "enum": [
+              "Join",
+              "Cut",
+              "Intersect",
+              "NewBody",
+              "NewComponent"
+            ]
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "is_solid": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "orientation": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string",
+            "enum": [
+              "Parallel",
+              "Perpendicular"
+            ]
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "twist_angle": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "taper_angle": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "distance_one": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "distance_two": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "path": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/sweep_curves"
+          }
+        ]
+      },
+      "path_closed": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "guide_rail": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/sweep_curves"
+          }
+        ]
+      },
+      "guide_surfaces": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "profile_scaling": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string",
+            "enum": [
+              "Scale",
+              "Stretch",
+              "NoScaling"
+            ]
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "direction_flipped": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "taper_circle": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "required": [
+              "center_cm",
+              "radius_cm"
+            ],
+            "properties": {
+              "center_cm": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "radius_cm": {
+                "type": "number"
+              }
+            }
+          }
+        ]
+      },
+      "path_line": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "required": [
+              "start_cm",
+              "end_cm"
+            ],
+            "properties": {
+              "start_cm": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "end_cm": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": []
+  },
+  "definitions": {
+    "sweep_curves": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
