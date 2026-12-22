@@ -849,6 +849,77 @@
     {"index": 2, "name": "Hole1", "status": "fallback"}
    ]
   },
+  "thread": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Thread1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Thread2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Extrude3", "status": "converted"},
+    {"index": 8, "name": "Thread3", "status": "converted"},
+    {"index": 9, "name": "Sketch4", "status": "sketch"},
+    {"index": 10, "name": "Extrude4", "status": "converted"},
+    {"index": 11, "name": "Thread4", "status": "converted"},
+    {"index": 12, "name": "Sketch5", "status": "sketch"},
+    {"index": 13, "name": "Extrude5", "status": "converted"},
+    {"index": 14, "name": "Thread5", "status": "converted"},
+    {"index": 15, "name": "Sketch6", "status": "sketch"},
+    {"index": 16, "name": "Extrude6", "status": "converted"},
+    {"index": 17, "name": "Thread6", "status": "converted"},
+    {"index": 18, "name": "Sketch7", "status": "sketch"},
+    {"index": 19, "name": "Extrude7", "status": "converted"},
+    {"index": 20, "name": "Thread7", "status": "converted"},
+    {"index": 21, "name": "Sketch8", "status": "sketch"},
+    {"index": 22, "name": "Extrude8", "status": "converted"},
+    {"index": 23, "name": "Sketch9", "status": "sketch"},
+    {"index": 24, "name": "Extrude9", "status": "converted"},
+    {"index": 25, "name": "Thread8", "status": "converted"}
+   ],
+   "proves": {
+    "sol-thread": [2, 5, 8, 11, 14, 17, 20, 25]
+   }
+  },
+  "thread_internal": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Hole1", "status": "converted"},
+    {"index": 3, "name": "Thread1", "status": "converted"},
+    {"index": 4, "name": "Sketch2", "status": "sketch"},
+    {"index": 5, "name": "Extrude2", "status": "converted"},
+    {"index": 6, "name": "Hole2", "status": "converted"},
+    {"index": 7, "name": "Thread2", "status": "converted"},
+    {"index": 8, "name": "Sketch3", "status": "sketch"},
+    {"index": 9, "name": "Extrude3", "status": "converted"},
+    {"index": 10, "name": "Hole3", "status": "converted"},
+    {"index": 11, "name": "Thread3", "status": "converted"}
+   ],
+   "proves": {
+    "sol-thread": [3, 7, 11]
+   }
+  },
+  "thread_modeled": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Thread1", "status": "fallback"}
+   ]
+  },
+  "thread_modeled_bore": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Hole1", "status": "converted"},
+    {"index": 3, "name": "Thread1", "status": "fallback"}
+   ]
+  },
   "sweep": {
    "final_check_ok": true,
    "items": [

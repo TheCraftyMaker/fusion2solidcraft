@@ -1,0 +1,29 @@
+{
+  "$comment": "Feature type Thread: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Thread",
+  "properties": {
+    "$comment": "The properties of a Thread feature, as features/thread.py writes them. thread_record is in hole.schema.json.",
+    "$comment2": "location is the end of the cylinder that the length is measured from, set only for a thread that is not full length.",
+    "$comment3": "Each face has the points (cm) on its axis at its two ends. The faces themselves are picks with the role face.",
+    "$comment4": "No key is required: the mapper falls back for a missing one.",
+    "type": "object",
+    "properties": {
+      "thread": {
+        "anyOf": [{"type": "null"}, {"$ref": "#/definitions/thread_record"}]
+      },
+      "location": {
+        "anyOf": [{"type": "null"}, {"type": "string", "enum": ["HighEnd", "LowEnd"]}, {"type": "integer"}]
+      },
+      "faces": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "low_cm": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "high_cm": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+          }
+        }
+      }
+    }
+  }
+}

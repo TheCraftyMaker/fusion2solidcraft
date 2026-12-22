@@ -67,8 +67,8 @@ not "wrong geometry".
 | Status | Rows |
 | --- | --- |
 | `done` | 53 |
-| `partial` | 34 |
-| `no-export` | 62 |
+| `partial` | 35 |
+| `no-export` | 61 |
 | `no-mapper` | 14 |
 | `no-sc` | 12 |
 | `out` | 7 |
@@ -103,7 +103,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-rib | Rib | - | no | no | `solid.rib` | `no-export` |
 | sol-web | Web | - | no | no | `solid.web` | `no-export` |
 | sol-hole | Hole: simple, counterbore, countersink, tapped, tip, extents | - | yes | yes | `solid.hole` | `partial` |
-| sol-thread | Thread: cosmetic or modeled | - | no | no | `solid.thread` | `no-export` |
+| sol-thread | Thread: cosmetic or modeled | - | yes | yes | `solid.thread` | `partial` |
 | sol-primitives | Box, Cylinder, Sphere, Torus | - | no | no | `solid.box`, `solid.cylinder`, `solid.sphere`, `solid.torus` | `no-export` |
 | sol-coil | Coil: revolutions and height, revolutions and pitch, height and pitch | - | no | no | `solid.coil` | `no-export` |
 | sol-coil-spiral | Coil: spiral | - | no | no | none found | `no-sc` |
@@ -207,6 +207,17 @@ Notes:
   - A modeled thread: SolidCraft's thread has another form (bundle `hole_modeled`, U31).
   - A target that is a body, an offset from the target, and a thread offset (U28, U29).
   A taper tapped hole takes SolidCraft's drill. No bundle holds one, and a unit test covers it.
+- **Thread.** The add-in records the thread data, the ends of each threaded face and the end that a length starts from.
+  Fusion changes the diameter of each threaded face, also for a cosmetic thread. An external face gets the major diameter
+  and a bore gets the minor diameter. The mapper moves the face with `solid.offset_face`. It drills a bore with a drill point
+  again with `solid.hole`. Then it sends `solid.thread`, with `from` for a thread with a length.
+  A cosmetic thread adds no shape, so the mapper reads each thread back from SolidCraft. It compares the body, internal or
+  external, the hand, the pitch, the major diameter and both ends.
+  The bundles `thread` and `thread_internal` prove these options (test: `tests/converter/test_thread_live.py`).
+  The row stays `partial` for these cases, which fall back:
+  - A modeled thread: SolidCraft's thread has another shape (bundles `thread_modeled` and `thread_modeled_bore`, U40).
+  - A thread that SolidCraft refuses, or one that reads back different from Fusion's.
+  No bundle holds a taper pipe thread.
 - **Sweep.** The add-in records the operation, the orientation, the twist, the taper and the two distances. It also records the
   curves of the path and of the guide rail, and the picks of the profile and the participant bodies.
   The mapper sends `solid.sweep`. The path is sketch curves of one or more sketches, or edges of one body. The profile is a
