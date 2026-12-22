@@ -190,6 +190,7 @@ Notes:
   twist sign, taper or orientation fails the shape check. The row stays `partial` for these cases, which fall back:
   - A sweep over part of its path (`solid.sweep` has no distance along the path).
   - A taper of any other profile or path (`solid.sweep` has no taper angle), and a twist or taper on both sides of the profile.
+  - A taper that needs a `scale` below 0.01 or above 100.
   - A guide rail with no profile scaling, and a guide rail of body edges.
   - A surface sweep, an operation that makes a new component, and a guide surface (row `sol-sweep-guide-surface`).
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
