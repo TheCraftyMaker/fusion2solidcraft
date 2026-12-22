@@ -67,6 +67,9 @@ user's approval. The self-made scripts above come first, because they have no li
 
 1. **Export (in Fusion, by the user).** Run `tests/fixtures/export_all.py` through the Fusion script tool. Give `only` to
    make some scripts. The output goes to `tests/fixtures/bundles/`. This is the only step that needs Fusion.
+   Call `main` from the `export_all.py` file of the worktree that you want to test. It loads the runner, the support
+   module, the fixtures and the add-in from that worktree, whatever other worktrees left on `sys.path` or in `sys.modules`.
+   It stops with an error when a module comes from another folder. It puts `sys.path` and `sys.modules` back at the end.
 2. **Unit layer (no Fusion, no SolidCraft).** The tests in `tests/addin` run each new reader against fake Fusion objects.
    The tests in `tests/converter` run each mapper with the fake MCP server and check the steps it sends.
 3. **Live layer (needs `solidcraft-cli`).** The test `tests/corpus/test_corpus_live.py` converts each bundle. It
