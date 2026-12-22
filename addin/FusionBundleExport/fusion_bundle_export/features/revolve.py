@@ -1,5 +1,5 @@
 """Revolve: the extent (an angle on one side, on both sides, symmetric, or up to an object) and the flags."""
-from ..common import point, short_type
+from ..common import short_type
 from ..feature_reading import OPERATION, enum_of, expr
 
 
@@ -13,12 +13,8 @@ def _extent(definition):
     elif kind == "TwoSidesAngleExtentDefinition":
         rec["angle_one"] = expr(definition.angleOne)
         rec["angle_two"] = expr(definition.angleTwo)
-    elif kind == "ToEntityExtentDefinition":
-        rec["offset"] = expr(definition.offset)
-        rec["is_chained"] = bool(definition.isChained)
-        hint = getattr(definition, "directionHint", None)
-        if hint is not None:
-            rec["direction_hint"] = point(hint)
+    elif kind == "OneSideToExtentDefinition":
+        rec["match_shape"] = bool(definition.matchShape)
     return rec
 
 
@@ -33,4 +29,4 @@ def read(r, f):
 
 def register(readers):
     readers.add("Revolve", read=read, picks=[("profile", "profile"), ("axis", "axis"),
-                                             ("participantBodies", "participant"), ("extentDefinition.entity", "to")])
+                                             ("participantBodies", "participant"), ("extentDefinition.toEntity", "to")])

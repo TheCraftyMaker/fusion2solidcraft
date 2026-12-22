@@ -53,7 +53,7 @@ The study read only the short form for some commands. "Seen" says which form was
 | U16 | Configuration columns: theme, thread, insert, plastic and sheet rules, property, joint snap | Not in `config.column` | short |
 | U17 | Contact sets | Withdrawn: `contact.create` and `contact.edit` make contact sets | command list |
 | U18 | Surface extend, perpendicular mode | `surface.extend` modes are natural, tangent, curvature, law | short form |
-| U20 | Revolve up to an object with an offset or a direction hint | `solid.revolve` `to` has no offset or direction option | `detail: true` |
+| U20 | Revolve up to two objects, or to the plane of a face | `solid.revolve` has one `to`, and it turns until the face | `detail: true` |
 
 The text of each draft, when it is sent, follows this form:
 

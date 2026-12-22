@@ -1,5 +1,5 @@
-"""Revolve: a full turn, one side, symmetric, two sides, up to a plane, a join and a cut; the axis is a sketch line, an
-origin axis, a straight edge or a cylinder face. The angles of one revolve follow user parameters."""
+"""Revolve: a full turn, one side, symmetric, two sides, up to a plane or a face, a join and a cut; the axis is a sketch
+line, an origin or construction axis, a straight edge or a cylinder face. The angles of one revolve follow user parameters."""
 from typing import NamedTuple, Optional
 
 import _runner as r
@@ -103,6 +103,23 @@ def build(design):
     wall = [f for f in cylinder.faces if f.geometry.objectType == "adsk::core::Cylinder"][0]
     sk, _ = profile_sketch(root, xz, block(42, height=2))
     revolve(root, sk, Spec(wall, new, ("one", "90 deg")))
+
+    offset_input = planes.createInput()
+    offset_input.setByOffset(root.yZConstructionPlane, adsk.core.ValueInput.createByString("50 cm"))
+    offset = planes.add(offset_input)
+    axis_input = root.constructionAxes.createInput()
+    axis_input.setByTwoPlanes(offset, xy)
+    named_axis = root.constructionAxes.add(axis_input)
+    sk, _ = profile_sketch(root, xy, block(52))
+    revolve(root, sk, Spec(named_axis, new, ("one", "90 deg")))
+
+    # A face behind the revolve, then a face ahead of it. Fusion turns to the plane of the face in both cases.
+    for y0, near, far in ((1, 44, 50), (6, -50, -44)):
+        wall_sk = root.sketches.add(xz)
+        wall_sk.sketchCurves.sketchLines.addTwoPointRectangle(pt(-3, near), pt(0, far))
+        stop = s.extrude(root, wall_sk.profiles.item(0), new, "symmetric", "20 cm").bodies.item(0)
+        sk, _ = profile_sketch(root, xy, block(46, y0=y0))
+        revolve(root, sk, Spec(y_axis, new, ("to", s.face_at(stop, "x", "max"))))
 
 
 def run(_context):

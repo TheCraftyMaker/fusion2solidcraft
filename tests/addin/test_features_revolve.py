@@ -55,21 +55,12 @@ def test_two_sides_angle_record():
 
 def test_to_object_record_names_its_target():
     plane = fx.Obj("ConstructionPlane", name="Plane1")
-    extent = fx.Obj("ToEntityExtentDefinition", entity=plane, offset=param("0 mm", 0.0), isChained=True, directionHint=None)
+    extent = fx.Obj("OneSideToExtentDefinition", toEntity=plane, matchShape=False)
     rec = read_feature(4, "Revolve1", "Revolve", revolve(extent))
     check_schema(rec)
-    assert rec["properties"]["extent"] == {"type": "ToEntityExtentDefinition", "offset": {"expression": "0 mm", "value": 0.0},
-                                           "is_chained": True}
+    assert rec["properties"]["extent"] == {"type": "OneSideToExtentDefinition", "match_shape": False}
     assert [(k["kind"], k["role"], k.get("name")) for k in rec["picks"]] == [
         ("profile", "profile", None), ("axis", "axis", "Z Axis"), ("plane", "to", "Plane1")]
-
-
-def test_to_object_direction_hint_is_recorded():
-    extent = fx.Obj("ToEntityExtentDefinition", entity=fx.Obj("ConstructionPlane", name="Plane1"), offset=param("0 mm", 0.0),
-                    isChained=False, directionHint=fx.P(0, 1, 0))
-    rec = read_feature(4, "Revolve1", "Revolve", revolve(extent))
-    check_schema(rec)
-    assert rec["properties"]["extent"]["direction_hint"] == [0, 1, 0]
 
 
 def test_participants_of_a_cut_are_picked():
@@ -99,10 +90,10 @@ def test_an_unreadable_extent_is_a_read_error():
 
 def test_a_dotted_pick_field_follows_the_path_and_skips_a_missing_end():
     plane = fx.Obj("ConstructionPlane", name="Plane1")
-    feature = fx.Obj("RevolveFeature", extentDefinition=fx.Obj("ToEntityExtentDefinition", entity=plane))
-    picks, unreadable = read_picks(feature, [("extentDefinition.entity", "to")])
+    feature = fx.Obj("RevolveFeature", extentDefinition=fx.Obj("OneSideToExtentDefinition", toEntity=plane))
+    picks, unreadable = read_picks(feature, [("extentDefinition.toEntity", "to")])
     assert [p["name"] for p in picks] == ["Plane1"] and unreadable == []
     angled = fx.Obj("RevolveFeature", extentDefinition=fx.Obj("AngleExtentDefinition"))
-    assert read_picks(angled, [("extentDefinition.entity", "to")]) == ([], [])
+    assert read_picks(angled, [("extentDefinition.toEntity", "to")]) == ([], [])
     with pytest.raises(AttributeError):
-        read_picks(fx.Obj("RevolveFeature"), [("extentDefinition.entity", "to")])
+        read_picks(fx.Obj("RevolveFeature"), [("extentDefinition.toEntity", "to")])

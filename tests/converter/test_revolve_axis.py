@@ -7,7 +7,7 @@ from revolve_support import RESULT, body_context, with_axis
 from revolve_support import (axis_curve, context, mapped, plane_pick, revolve_feature,
                              sketch_with_axis, to_entity)
 
-@pytest.mark.parametrize("name, axis", [("X Axis", "X"), ("Y Axis", "Y"), ("Z Axis", "Z")])
+@pytest.mark.parametrize("name, axis", [("X", "X"), ("Y", "Y"), ("Z", "Z")])
 def test_an_origin_axis_is_a_world_axis(make_bundle, name, axis):
     pick = {"kind": "axis", "role": "axis", "token": "a", "name": name, "origin_cm": [0, 0, 0],
             "direction": [float(axis == "X"), float(axis == "Y"), float(axis == "Z")]}
@@ -79,13 +79,11 @@ def test_to_a_vertex(make_bundle):
     assert mapped(body_context(make_bundle, feature))["to"] == [0.0, 0.0, 0.0]
 
 
-@pytest.mark.parametrize("extent, what", [(to_entity(offset="2 mm", value=0.2), "offset"),
-                                          (to_entity(direction_hint=[0, 1, 0]), "direction")])
-def test_to_extents_that_solidcraft_cannot_carry(make_bundle, extent, what):
-    feature = revolve_feature(extent, picks=with_axis(axis_curve(), plane_pick()))
+def test_to_two_objects_does_not_map(make_bundle):
+    feature = revolve_feature({"type": "TwoSidesToExtentDefinition"}, picks=with_axis(axis_curve(), plane_pick()))
     with pytest.raises(NotMapped) as err:
         MAPPERS["Revolve"](context(make_bundle, feature, RESULT))
-    assert what in err.value.reason
+    assert "TwoSidesToExtentDefinition" in err.value.reason
 
 
 def test_to_without_a_target_does_not_map(make_bundle):

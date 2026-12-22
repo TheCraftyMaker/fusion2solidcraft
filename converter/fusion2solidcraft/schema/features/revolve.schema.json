@@ -80,7 +80,7 @@
   "definitions": {
     "revolve_extent": {
       "$comment": "type is the class of the extent definition: AngleExtentDefinition (one side, or symmetric),",
-      "$comment2": "TwoSidesAngleExtentDefinition or ToEntityExtentDefinition. A class that the add-in does not know has only type.",
+      "$comment2": "TwoSidesAngleExtentDefinition or OneSideToExtentDefinition. A class that the add-in does not know has only type.",
       "type": "object",
       "required": [
         "type"
@@ -101,17 +101,8 @@
         "angle_two": {
           "$ref": "#/definitions/expression"
         },
-        "offset": {
-          "$ref": "#/definitions/expression"
-        },
-        "is_chained": {
+        "match_shape": {
           "type": "boolean"
-        },
-        "direction_hint": {
-          "type": "array",
-          "items": {
-            "type": "number"
-          }
         }
       }
     }

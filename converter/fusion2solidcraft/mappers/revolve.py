@@ -6,8 +6,8 @@ axis: a sketch line, an origin or construction axis, a straight edge, or a cylin
 role `participant` are the target bodies of a join, cut or intersect; with none, every body the revolve touches takes part,
 as in Fusion. The pick with the role `to` is the target of a to-object extent.
 
-A to-object extent with an offset or a direction hint, an operation that makes a new component, and a record that has
-read_errors or unreadable_picks make the feature fall back.
+A to-two-objects extent, an operation that makes a new component, and a record that has read_errors or unreadable_picks
+make the feature fall back.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from ..units import is_formula, point_mm, rad_to_deg
 
 SUGGESTION = "solid.revolve"
 OPERATIONS = {"NewBody": "new", "Join": "join", "Cut": "cut", "Intersect": "intersect"}
-WORLD_AXES = {"X Axis": 0, "Y Axis": 1, "Z Axis": 2}
+WORLD_AXES = {"X": 0, "Y": 1, "Z": 2}
 AXIS_SURFACES = ("Cylinder", "Cone", "Torus")
 
 
@@ -86,17 +86,11 @@ def _axis(ctx: FeatureContext) -> object:
     raise NotMapped(f"a {kind} pick has no mapping as the axis of a revolve", SUGGESTION)
 
 
-def _target(ctx: FeatureContext, extent: dict) -> object:
-    """The `to` of a to-object extent. SolidCraft turns up to the target itself, so an offset or a direction hint of
-    Fusion has no mapping."""
+def _target(ctx: FeatureContext) -> object:
+    """The `to` of a to-object extent. SolidCraft turns up to the target."""
     picks = _picks(ctx, "to")
     if len(picks) != 1:
         raise NotMapped(f"the to-object extent records {len(picks)} targets, one is needed", SUGGESTION)
-    offset = _required(extent, "offset", "offset of the target")
-    if abs(offset.get("value", 0.0)) > 1e-12:
-        raise NotMapped("a to-object extent with an offset has no mapping", "solid.revolve with an offset target")
-    if extent.get("direction_hint"):
-        raise NotMapped("a to-object extent with a direction hint has no mapping", SUGGESTION)
     pick = picks[0]
     kind = pick["kind"]
     if kind == "plane":
@@ -121,8 +115,8 @@ def _extent(ctx: FeatureContext, extent: dict, solid: bool) -> Dict[str, object]
     if kind == "TwoSidesAngleExtentDefinition":
         return {"angle": _angle(ctx, _required(extent, "angle_one", "first angle")),
                 "angle2": _angle(ctx, _required(extent, "angle_two", "second angle"))}
-    if kind == "ToEntityExtentDefinition" and solid:
-        return {"to": _target(ctx, extent)}
+    if kind == "OneSideToExtentDefinition" and solid:
+        return {"to": _target(ctx)}
     raise NotMapped(f"the extent {kind} has no mapping", SUGGESTION if solid else "surface.revolve with an angle")
 
 

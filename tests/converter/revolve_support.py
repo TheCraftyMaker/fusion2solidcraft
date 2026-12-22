@@ -26,8 +26,8 @@ def two_sides(one="30 deg", two="45 deg"):
     return {"type": "TwoSidesAngleExtentDefinition", "angle_one": expr(one, 0.5236), "angle_two": expr(two, 0.7854)}
 
 
-def to_entity(offset="0 mm", value=0.0, chained=True, **extra):
-    return dict({"type": "ToEntityExtentDefinition", "offset": expr(offset, value), "is_chained": chained}, **extra)
+def to_entity(match_shape=False):
+    return {"type": "OneSideToExtentDefinition", "match_shape": match_shape}
 
 
 def axis_curve(sketch=0, curve=AXIS_CURVE, role="axis"):
