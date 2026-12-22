@@ -73,4 +73,4 @@ def test_a_type_registered_twice_is_refused():
 
 
 def test_read_properties_of_an_unregistered_type_is_empty():
-    assert feature_properties.read_properties(Reader(), "Loft", object()) == {}
+    assert feature_properties.read_properties(Reader(), "Hologram", object()) == {}

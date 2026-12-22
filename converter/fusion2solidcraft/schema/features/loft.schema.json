@@ -1,0 +1,153 @@
+{
+  "$comment": "Feature type Loft: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Loft",
+  "properties": {
+    "$comment": "The properties of a Loft feature, as features/loft.py writes them. A failed read gives null (see",
+    "$comment2": "read_errors). The entities of section n are the picks with the role section.n, those of rail or centerline n",
+    "$comment3": "the picks with the role rail.n, and the target bodies of a join, cut or intersect have the role participant.",
+    "$comment4": "Bundles from an add-in without this reader have an empty record, so no key is required.",
+    "type": "object",
+    "properties": {
+      "operation": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Join",
+                  "Cut",
+                  "Intersect",
+                  "NewBody",
+                  "NewComponent"
+                ]
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        ]
+      },
+      "is_solid": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "is_closed": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "sections": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/loft_section"
+            }
+          }
+        ]
+      },
+      "rails": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/loft_rail"
+            }
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": []
+  },
+  "definitions": {
+    "loft_section": {
+      "$comment": "entity is the Fusion class of the section. condition is null for a section between the first and the last.",
+      "type": "object",
+      "required": [
+        "entity",
+        "condition"
+      ],
+      "properties": {
+        "entity": {
+          "type": "string"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/loft_condition"
+            }
+          ]
+        }
+      }
+    },
+    "loft_condition": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "angle": {
+          "$ref": "#/definitions/expression"
+        },
+        "weight": {
+          "$ref": "#/definitions/expression"
+        }
+      }
+    },
+    "loft_rail": {
+      "type": "object",
+      "required": [
+        "entity",
+        "is_centerline"
+      ],
+      "properties": {
+        "entity": {
+          "type": "string"
+        },
+        "is_centerline": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

@@ -68,6 +68,11 @@ The study read only the short form for some commands. "Seen" says which form was
 | U32 | Sweep over part of the path (distance) | `solid.sweep` has no distance along the path | `detail: true` |
 | U33 | Sweep with a taper angle | `solid.sweep` has a linear `scale` only, no offset of the profile | `detail: true` |
 | U34 | Sweep with a guide rail, no profile scaling | `rail_fit` is `scale` or `stretch`; both change the profile's size | `detail: true` |
+| U35 | Loft, closed | `solid.loft` has no closed option | `detail: true` |
+| U36 | Loft, direction end with a takeoff angle from the section's normal; weight of a tangent, smooth or point tangent end | `leave` turns against the free loft; `continuity` and `tip` have no weight | `detail: true` |
+| U37 | Loft, rail along a body edge | `solid.loft` rails take sketch curves only | `detail: true` |
+| U38 | Loft, direction, tangent, smooth and tangent point ends with Fusion's shape | `leave`, `continuity` and `tip` give another shape | fixtures `loft_ends`, `loft` |
+| U39 | Loft, a rail that moves only its side of the section | A `solid.loft` rail scales the whole section | fixture `loft_guides` |
 
 The text of each draft, when it is sent, follows this form:
 

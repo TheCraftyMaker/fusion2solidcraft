@@ -16,6 +16,7 @@ HEALTHY = [
     "revolve", "revolve_surface",
     "pattern", "pattern_options", "mirror", "hole", "hole_place", "hole_tap", "hole_modeled",
     "sweep", "sweep_path", "sweep_rail", "sweep_fallback", "sweep_guide",
+    "loft", "loft_ends", "loft_guides",
 ]
 
 
