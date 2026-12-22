@@ -2,13 +2,16 @@
 
 import math
 
+import pytest
+
 from fusion2solidcraft.bundle import load_bundle
-from fusion2solidcraft.context import BodyMap
+from fusion2solidcraft.context import BodyMap, NotMapped
 from body_ops_support import mapped, one_step  # noqa: F401
 from mapper_support import feature_context
 from scbundles import rect_sketch, timeline_item
 
 NAME = "Pattern1"
+ROW = {"name": NAME, "bodies": ["Body1"], "dir1": [1, 0, 0], "count1": "3"}
 
 
 def number(n, name="Quantity"):
@@ -42,20 +45,9 @@ def grid(xs, ys, suppressed=()):
     return [element(x, y, suppressed=(x, y) in suppressed, ident=n) for n, (x, y) in enumerate((x, y) for x in xs for y in ys)]
 
 
-def turn(degrees, origin=(0, 0, 0), axis=(0, 0, 1), suppressed=False):
-    """An element that turns by `degrees` about the axis through `origin` (cm) with the unit direction `axis`."""
-    t, (x, y, z) = math.radians(degrees), axis
-    c, s, k = math.cos(t), math.sin(t), 1 - math.cos(t)
-    rot = [[c + x * x * k, x * y * k - z * s, x * z * k + y * s],
-           [y * x * k + z * s, c + y * y * k, y * z * k - x * s],
-           [z * x * k - y * s, z * y * k + x * s, c + z * z * k]]
-    move = [origin[i] - sum(rot[i][j] * origin[j] for j in range(3)) for i in range(3)]
-    return {"id": 0, "suppressed": suppressed,
-            "transform": rot[0] + [move[0]] + rot[1] + [move[1]] + rot[2] + [move[2]] + [0, 0, 0, 1]}
-
-
-def turns(degrees, **kwargs):
-    return [turn(d, **kwargs) for d in degrees]
+def instances(count, suppressed=()):
+    """The elements of a circular pattern, which the mapper knows by their ids. `suppressed` lists ids."""
+    return [element(suppressed=i in suppressed, ident=i) for i in range(count)]
 
 
 def body_pick(token="t1", name="Body1", role="inputs"):
@@ -87,10 +79,10 @@ def rectangular(elements, picks=None, name=NAME, entity="Bodies", **extra):
     return record("RectangularPattern", props, picks, name)
 
 
-def circular(elements, picks=None, axis_line=None, entity="Bodies", **extra):
-    """A pattern of three instances about the Z axis through the origin, with a full turn."""
+def circular(count=3, picks=None, axis_line=None, entity="Bodies", **extra):
+    """A pattern of `count` instances about the Z axis through the origin, with a full turn."""
     line = {"origin_cm": [0, 0, 0], "direction": [0, 0, 1]} if axis_line is None else axis_line
-    props = common(entity, elements, quantity=number(3), total_angle=angle(360), symmetric=False, axis_line=line)
+    props = common(entity, instances(count), quantity=number(count), total_angle=angle(360), symmetric=False, axis_line=line)
     props.update(extra)
     picks = [body_pick(), axis_pick()] if picks is None else picks
     return record("CircularPattern", props, picks)
@@ -132,3 +124,15 @@ def context(make_bundle, feature, result=None, params=(), **fields):
     fields.setdefault("sketch_refs", {})
     fields.setdefault("bodies", bodymap("t1"))
     return feature_context(load_bundle(path_), 1, params=params, sketches={0: "Sketch1"}, **fields)
+
+
+def rectangular_params(make_bundle, feature, **fields):
+    """The params of the one step that the mapper returns for a rectangular pattern."""
+    return one_step(context(make_bundle, feature, **fields), "RectangularPattern", "solid.pattern.rectangular")
+
+
+def rectangular_refusal(make_bundle, feature, **fields):
+    """The reason of the mapper to refuse a rectangular pattern."""
+    with pytest.raises(NotMapped) as err:
+        mapped(context(make_bundle, feature, **fields), "RectangularPattern")
+    return str(err.value)

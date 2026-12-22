@@ -1,13 +1,12 @@
-"""Where the instances of a rectangular or circular pattern lie, read from the transforms of its elements.
+"""Where the instances of a rectangular pattern lie, read from the transforms of its elements.
 
-A row is the set of positions along one direction, or of angles about one axis. It has a count, an equal step, a side
+A row is the set of positions along one direction. It has a count, an equal step, a side
 (the copies lie on the positive or the negative side of the original) and an alignment (the original is at the start or
 in the middle). The mapper sends the options that give this row again, so the positions are the ones that Fusion made.
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
@@ -16,7 +15,6 @@ from ..vectors import dot, sub
 
 TOL_MM = 1e-5
 TOL_DEG = 1e-6
-TOL_CM = 1e-6
 
 
 def clean(v: float) -> float:
@@ -101,35 +99,3 @@ def grid_coordinates(vectors: Sequence[Sequence[float]], directions: Sequence[Se
     if any(max(abs(x) for x in sub(v, r)) > TOL_MM for v, r in zip(vectors, rebuilt)):
         return None
     return coords
-
-
-def rotation_degrees(transform: Sequence[float], origin_cm: Sequence[float], axis: Sequence[float]) -> Optional[float]:
-    """The angle in (-180, 180] that the element turns about the axis (a unit vector, through `origin_cm`), or None when the
-    transform is not a turn about that axis."""
-    m = transform
-    rot = [[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]]
-    moved = [dot(row, axis) for row in rot]
-    if any(not close(a, b, 1e-6) for a, b in zip(moved, axis)):
-        return None
-    shift = [m[3], m[7], m[11]]
-    fixed = [o - dot(row, origin_cm) for o, row in zip(origin_cm, rot)]
-    if any(not close(a, b, TOL_CM) for a, b in zip(shift, fixed)):
-        return None
-    sine = 0.5 * dot([rot[2][1] - rot[1][2], rot[0][2] - rot[2][0], rot[1][0] - rot[0][1]], axis)
-    cosine = (rot[0][0] + rot[1][1] + rot[2][2] - 1.0) / 2.0
-    return clean(math.degrees(math.atan2(sine, cosine)))
-
-
-def full_turn(angles: Sequence[float]) -> bool:
-    """True when the angles are the n equal parts of a turn, in either direction."""
-    n = len(angles)
-    if n < 2:
-        return False
-    step = 360.0 / n
-    found = set()
-    for a in angles:
-        k = round((a % 360.0) / step) % n
-        if not close(a, k * step - 360.0 * round((k * step - a) / 360.0), TOL_DEG):
-            return False
-        found.add(k)
-    return len(found) == n

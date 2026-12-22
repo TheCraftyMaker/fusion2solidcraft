@@ -97,34 +97,38 @@ def value_mm(record: Optional[dict], what: str) -> float:
     return cm_to_mm(record["value"])
 
 
-def quantity_value(record: Optional[dict]) -> float:
+def instance_count(record: Optional[dict], elements: Sequence[dict]) -> int:
+    """The quantity of a pattern in one row. Fusion counts the original, and gives one element for each instance."""
     if not record or record.get("value") is None:
         raise NotMapped("the pattern records no quantity")
-    return record["value"]
+    count = int(round(record["value"]))
+    if count != len(elements):
+        raise NotMapped(f"the pattern has quantity {count} but {len(elements)} elements")
+    return count
+
+
+def _positive(text: str, record: dict) -> str:
+    """The expression with the sign that makes it positive. The mapper turns the direction or the axis instead."""
+    return f"-({text})" if record["value"] < 0 else text
 
 
 def length_text(ctx: FeatureContext, record: Optional[dict], what: str) -> str:
+    """The length of a pattern as a positive length."""
     value_mm(record, what)
-    return ctx.length(role_of(ctx, record), record)
+    return _positive(ctx.length(role_of(ctx, record), record), record)
 
 
-def count_text(ctx: FeatureContext, record: Optional[dict], instances: int, centered: bool) -> str:
-    """The count of a pattern: the expression of its quantity when the instances are that many (or 2 * quantity - 1 around
-    the original), else the plain number of the instances."""
+def count_text(ctx: FeatureContext, record: Optional[dict], instances: int) -> str:
+    """The count of a pattern: the expression of its quantity when the instances are that many, else their number."""
     text = _parameter_text(ctx, record)
-    if text and record.get("value") is not None:
-        quantity = int(round(record["value"]))
-        if instances == quantity:
-            return text
-        if centered and instances == 2 * quantity - 1:
-            return f"2 * ({text}) - 1"
+    if text and record.get("value") is not None and int(round(record["value"])) == instances:
+        return text
     return str(instances)
 
 
-def angle_text(ctx: FeatureContext, record: dict, doubled: bool = False) -> str:
-    """The angle of a pattern: the expression of its parameter, else the value in degrees."""
-    text = _parameter_text(ctx, record) or f"{rad_to_deg(record['value']):g} deg"
-    return f"2 * ({text})" if doubled else text
+def angle_text(ctx: FeatureContext, record: dict) -> str:
+    """The angle of a pattern as a positive angle: the expression of its parameter, else the value in degrees."""
+    return _positive(_parameter_text(ctx, record) or f"{rad_to_deg(record['value']):g} deg", record)
 
 
 def elements_of(p: dict) -> List[dict]:

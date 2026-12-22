@@ -279,6 +279,118 @@
     "con-axis-edge-face-points-planes": [28, 29, 30, 31, 33],
     "con-point-edges-planes": [34, 35, 36, 37, 38]
    }
+  },
+  "pattern": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Extrude2", "status": "converted"},
+    {"index": 4, "name": "R-Pattern1", "status": "converted"},
+    {"index": 5, "name": "Sketch3", "status": "sketch"},
+    {"index": 6, "name": "Extrude3", "status": "converted"},
+    {"index": 7, "name": "R-Pattern2", "status": "converted"},
+    {"index": 8, "name": "Sketch4", "status": "sketch"},
+    {"index": 9, "name": "Extrude4", "status": "converted"},
+    {"index": 10, "name": "Sketch5", "status": "sketch"},
+    {"index": 11, "name": "Extrude5", "status": "converted"},
+    {"index": 12, "name": "C-Pattern1", "status": "converted"},
+    {"index": 13, "name": "Sketch6", "status": "sketch"},
+    {"index": 14, "name": "Extrude6", "status": "converted"},
+    {"index": 15, "name": "C-Pattern2", "status": "converted"},
+    {"index": 16, "name": "Sketch7", "status": "sketch"},
+    {"index": 17, "name": "Sketch8", "status": "sketch"},
+    {"index": 18, "name": "Extrude7", "status": "converted"},
+    {"index": 19, "name": "PathPattern1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-pattern-rect": [4, 7],
+    "sol-pattern-circ": [12, 15],
+    "sol-pattern-on-path": [19]
+   }
+  },
+  "mirror": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Extrude2", "status": "converted"},
+    {"index": 4, "name": "Plane1", "status": "converted"},
+    {"index": 5, "name": "Mirror1", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Extrude3", "status": "converted"},
+    {"index": 8, "name": "Mirror2", "status": "converted"},
+    {"index": 9, "name": "Sketch4", "status": "sketch"},
+    {"index": 10, "name": "Extrude4", "status": "converted"},
+    {"index": 11, "name": "Mirror3", "status": "converted"}
+   ],
+   "proves": {
+    "sol-mirror": [5, 8, 11]
+   }
+  },
+  "pattern_options": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "R-Pattern1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "R-Pattern2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Extrude3", "status": "converted"},
+    {"index": 8, "name": "R-Pattern3", "status": "fallback", "note": "symmetric with an even quantity: row sol-pattern-rect"},
+    {"index": 9, "name": "Sketch4", "status": "sketch"},
+    {"index": 10, "name": "Extrude4", "status": "converted"},
+    {"index": 11, "name": "C-Pattern1", "status": "converted"},
+    {"index": 12, "name": "Sketch5", "status": "sketch"},
+    {"index": 13, "name": "Extrude5", "status": "converted"},
+    {"index": 14, "name": "C-Pattern2", "status": "converted"},
+    {"index": 15, "name": "Sketch6", "status": "sketch"},
+    {"index": 16, "name": "Extrude6", "status": "converted"},
+    {"index": 17, "name": "C-Pattern3", "status": "converted"},
+    {"index": 18, "name": "Sketch7", "status": "sketch"},
+    {"index": 19, "name": "Extrude7", "status": "converted"},
+    {"index": 20, "name": "C-Pattern4", "status": "fallback", "note": "symmetric with an even quantity: row sol-pattern-circ"},
+    {"index": 21, "name": "Sketch8", "status": "sketch"},
+    {"index": 22, "name": "Extrude8", "status": "converted"},
+    {"index": 23, "name": "Sketch9", "status": "sketch"},
+    {"index": 24, "name": "Extrude9", "status": "converted"},
+    {"index": 25, "name": "C-Pattern5", "status": "converted"},
+    {"index": 26, "name": "Sketch10", "status": "sketch"},
+    {"index": 27, "name": "Extrude10", "status": "converted"},
+    {"index": 28, "name": "Sketch11", "status": "sketch"},
+    {"index": 29, "name": "Extrude11", "status": "converted"},
+    {"index": 30, "name": "C-Pattern6", "status": "converted"},
+    {"index": 31, "name": "Sketch12", "status": "sketch"},
+    {"index": 32, "name": "Sketch13", "status": "sketch"},
+    {"index": 33, "name": "Extrude12", "status": "converted"},
+    {"index": 34, "name": "PathPattern1", "status": "fallback", "note": "turned along a path, body not centred on its start: row sol-pattern-on-path"},
+    {"index": 35, "name": "Sketch14", "status": "sketch"},
+    {"index": 36, "name": "Extrude13", "status": "converted"},
+    {"index": 37, "name": "PathPattern2", "status": "converted"},
+    {"index": 38, "name": "Sketch15", "status": "sketch"},
+    {"index": 39, "name": "Extrude14", "status": "converted"},
+    {"index": 40, "name": "PathPattern3", "status": "converted"},
+    {"index": 41, "name": "Sketch16", "status": "sketch"},
+    {"index": 42, "name": "Extrude15", "status": "converted"},
+    {"index": 43, "name": "PathPattern4", "status": "fallback", "note": "start point inside the path: row sol-pattern-on-path"},
+    {"index": 44, "name": "Sketch17", "status": "sketch"},
+    {"index": 45, "name": "Extrude16", "status": "converted"},
+    {"index": 46, "name": "PathPattern5", "status": "fallback", "note": "flip and start point inside the path: row sol-pattern-on-path"},
+    {"index": 47, "name": "Sketch18", "status": "sketch"},
+    {"index": 48, "name": "Extrude17", "status": "converted"},
+    {"index": 49, "name": "Sketch19", "status": "sketch"},
+    {"index": 50, "name": "Extrude18", "status": "converted"},
+    {"index": 51, "name": "PathPattern6", "status": "converted"}
+   ],
+   "proves": {
+    "sol-pattern-rect": [2, 5],
+    "sol-pattern-circ": [11, 14, 17, 25, 30],
+    "sol-pattern-on-path": [37, 40, 51]
+   }
   }
  },
  "refused": {"broken": {"code": "fusion/bundle.unhealthy", "proves": ["tl-health-gate"]}}

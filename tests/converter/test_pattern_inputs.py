@@ -2,12 +2,11 @@ import pytest
 
 from fusion2solidcraft.context import NotMapped
 from fusion2solidcraft.picks import Unresolved
-from pattern_support import (along, body_pick, bodymap, circular, context, feature_pick, mapped, mirror, path, rectangular,
-                             turns)
+from pattern_support import (along, body_pick, bodymap, circular, context, feature_pick, mapped, mirror, path, rectangular)
 
 MAKERS = {
     "RectangularPattern": lambda **kw: rectangular(along([0, 10, 20]), **kw),
-    "CircularPattern": lambda **kw: circular(turns([0, 120, 240]), **kw),
+    "CircularPattern": lambda **kw: circular(**kw),
     "PathPattern": lambda **kw: path(along([0, 20, 40]), **kw),
 }
 

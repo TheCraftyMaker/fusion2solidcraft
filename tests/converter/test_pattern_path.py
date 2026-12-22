@@ -38,9 +38,19 @@ def test_curves_of_one_sketch_go_in_order(make_bundle):
     assert (params["path_sketch"], params["path"]) == (17, ["s3", "s1", "s2"])
 
 
-def test_start_flip_and_orientation(make_bundle):
-    params = run(make_bundle, path(ELEMENTS, start_point=0.25, flip=True, along_path=True))
-    assert (params["start_fraction"], params["flip"], params["orientation"]) == (0.25, True, "path")
+def test_start_point_and_orientation(make_bundle):
+    params = run(make_bundle, path(ELEMENTS, start_point=0.25, along_path=True))
+    assert (params["start_fraction"], params["orientation"]) == (0.25, "path") and "flip" not in params
+
+
+def test_flipped_start_point_counts_from_the_end_of_the_path(make_bundle):
+    params = run(make_bundle, path(ELEMENTS, start_point=0.75, flip=True))
+    assert (params["start_fraction"], params["flip"]) == (0.25, True)
+
+
+def test_flip_from_the_end_has_no_start_fraction(make_bundle):
+    params = run(make_bundle, path(ELEMENTS, start_point=1.0, flip=True))
+    assert params["flip"] is True and "start_fraction" not in params
 
 
 def test_default_options_are_not_sent(make_bundle):

@@ -170,11 +170,13 @@ Notes:
   set are not recorded. See also "Known defects" for the fillet type names.
 - **Patterns and mirror.** `docs/patterns-mirror.md` gives the design. A pattern or mirror of features copies the
   SolidCraft features of the input items, so each input item must convert first. A pattern or mirror of bodies converts.
-  The positions of the pattern elements must match the counts, distances and angle that the mapper sends, or the item
-  falls back. Faces fall back (U19), components have no mapping yet, and a symmetric pattern on a path falls back (U20).
+  Faces fall back (U19), components have no mapping yet, and a symmetric pattern on a path falls back (U20). A symmetric
+  pattern with an even quantity falls back, and so does a pattern on a path with a start point inside the path. A turn along
+  a curved path converts when the centre of the body is at the start of the path. The step check compares the surfaces of
+  each copy with Fusion's result, so a copy on the wrong side falls back.
   The compute option is recorded and not sent: the result check decides. The Chassis Mirror (item 3) was exported
-  before the add-in recorded mirrors, so it falls back until Chassis is exported again. No corpus bundle proves these
-  rows yet: `make_pattern` and `make_mirror` wait for Gate F.
+  before the add-in recorded mirrors, so it falls back until Chassis is exported again. The bundles `pattern`,
+  `pattern_options` and `mirror` prove the options that convert.
 - **Delete Face.** The mapper does not grow the pick. SolidCraft asks for the whole tangent chain of rounds, and its chain grows
   far beyond the faces that Fusion removes (items 137 and 139).
 - **Draft.** A Fusion parting-line draft drafts the faces that the user picks. `solid.parting_draft` drafts all walls of

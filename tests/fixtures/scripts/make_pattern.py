@@ -93,6 +93,14 @@ def _on_path(root, entities, curve, quantity, distance):
     return feats.add(inp)
 
 
+def _suppress(design, pattern, position):
+    """Suppresses one element. Fusion takes the change only with the marker just before the pattern."""
+    ident = pattern.patternElements.item(position).id
+    pattern.timelineObject.rollTo(True)
+    pattern.suppressedElementsIds = [ident]
+    design.timeline.moveToEnd()
+
+
 def build(design):
     root = design.rootComponent
     s.user_parameter(design, "n", "3", "")
@@ -111,13 +119,13 @@ def build(design):
     side = max((f for f in disc.faces if f.geometry.objectType == "adsk::core::Cylinder"), key=lambda f: f.area)
     _circular(root, [ring_hole], Turn(side, "6", compute=adsk.fusion.PatternComputeOptions.AdjustPatternCompute))
 
-    block = _box(root, Box(-6.0, 0.0, 0.5, 0.5, "5 mm")).bodies.item(0)
+    block = _box(root, Box(-6.0, 0.0, 0.8, 0.3, "5 mm")).bodies.item(0)
     partial = _circular(root, [block], Turn(root.zConstructionAxis, "4", angle="90 deg"))
-    partial.patternElements.item(2).isSuppressed = True
+    _suppress(design, partial, 2)
 
     sk = _sketch(root)
     line = sk.sketchCurves.sketchLines.addByTwoPoints(s.pt(0.0, -12.0), s.pt(6.0, -12.0))
-    seed = _box(root, Box(-0.25, -12.25, 0.5, 0.5, "5 mm")).bodies.item(0)
+    seed = _box(root, Box(-0.25, -12.25, 0.7, 0.4, "5 mm")).bodies.item(0)
     _on_path(root, [seed], line, "4", "15 mm")
 
 

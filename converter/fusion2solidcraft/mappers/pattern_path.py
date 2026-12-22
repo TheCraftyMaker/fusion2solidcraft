@@ -1,5 +1,6 @@
 """Pattern on Path as solid.pattern.path. The path is a chain of sketch curves of one sketch or of edges of one body. The
-instances have no simple positions to prove, so the result check against Fusion is the check of this pattern."""
+instances have no simple positions to prove, so the result check against Fusion is the check of this pattern: with a start
+point inside the path, or a turn along a curved path, Fusion can put the copies where SolidCraft does not."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ from typing import Dict, List
 
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
 from ..picks import resolve_edge
-from .pattern_input import (count_text, elements_of, input_params, length_text, props, quantity_value, skipped_instances,
+from .pattern_input import (count_text, elements_of, input_params, instance_count, length_text, props, skipped_instances,
                             step)
 from .pattern_layout import clean
 
@@ -46,18 +47,19 @@ def map_path(ctx: FeatureContext) -> List[dict]:
         raise NotMapped("the add-in recorded no curves for the path", COMMAND)
     elements = elements_of(p)
     quantity = p.get("quantity")
-    count = int(round(quantity_value(quantity)))
-    if count != len(elements):
-        raise NotMapped(f"the pattern has quantity {count} but {len(elements)} elements", COMMAND)
+    count = instance_count(quantity, elements)
     kind = p.get("distance_type")
     ensure_named("distance type", kind, COMMAND)
     if kind not in ("Spacing", "Extent"):
         raise NotMapped(f"the distance type {kind} has no mapping", COMMAND)
     options = _path_params(ctx, curves)
-    options["count"] = count_text(ctx, quantity, count, False)
+    options["count"] = count_text(ctx, quantity, count)
     options["spacing" if kind == "Spacing" else "distance"] = length_text(ctx, p.get("distance"), "distance")
-    if p.get("start_point"):
-        options["start_fraction"] = clean(p["start_point"])
+    start = p.get("start_point") or 0.0
+    if p.get("flip"):
+        start = 1.0 - start  # SolidCraft counts the fraction along the flipped path
+    if clean(start):
+        options["start_fraction"] = clean(start)
     if p.get("flip"):
         options["flip"] = True
     if p.get("along_path"):

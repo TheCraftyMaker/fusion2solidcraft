@@ -1,5 +1,10 @@
-"""Circular Pattern as solid.pattern.circular. Each element turns about the recorded axis line by an angle. A full turn
-needs no `angle`. A partial arc includes both ends, and its angle goes out only when its value gives the span of the elements."""
+"""Circular Pattern as solid.pattern.circular, from its quantity, total angle and symmetric flag. The transforms of the
+elements are not used: Fusion gives a circular element the turn of the next instance. The ids of the elements are the
+numbers of the instances, from 0, which gives the suppressed ones.
+
+The instances lie at `k * angle / (quantity - 1)`, or at `k * 360 / quantity` for a full turn. A symmetric pattern has the
+angle as its whole span, with the original in the middle. For an even quantity Fusion puts one copy more on the negative
+side, which SolidCraft has not. The angle turns about the direction of the recorded axis line."""
 
 from __future__ import annotations
 
@@ -8,8 +13,9 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from ..context import FeatureContext, NotMapped, ensure_complete
 from ..units import point_mm, rad_to_deg
 from ..vectors import cross, dot, norm, unit
-from .pattern_input import angle_text, count_text, elements_of, input_params, props, skipped_instances, step
-from .pattern_layout import TOL_DEG, Row, classify, clean, close, full_turn, list_text, rotation_degrees
+from .pattern_input import (angle_text, count_text, elements_of, input_params, instance_count, props, skipped_instances,
+                            step)
+from .pattern_layout import TOL_DEG, clean, close
 
 COMMAND = "solid.pattern.circular"
 AXES = {"X": [1.0, 0.0, 0.0], "Y": [0.0, 1.0, 0.0], "Z": [0.0, 0.0, 1.0]}
@@ -42,30 +48,25 @@ def _axis_line(p: dict) -> Tuple[dict, List[float]]:
     return line, unit(line["direction"])
 
 
-def _angle_fields(ctx: FeatureContext, p: dict, row: Row) -> Dict[str, str]:
+def _total_degrees(p: dict) -> float:
     record = p.get("total_angle")
     if not record or record.get("value") is None:
         raise NotMapped("the circular pattern records no total angle", COMMAND)
-    total = abs(rad_to_deg(record["value"]))
-    span = row.step * (row.count - 1)
-    if close(span, total, TOL_DEG):
-        return {"angle": angle_text(ctx, record)}
-    if row.centered and close(span, 2 * total, TOL_DEG):
-        return {"angle": angle_text(ctx, record, doubled=True)}
-    given = Row(row.count, total / (row.count - 1), row.sign, row.centered)
-    raise NotMapped(f"the elements turn by {list_text(row.observed())} deg, but the total angle of {total:g} deg gives "
-                    f"{list_text(given.observed())} deg", COMMAND)
+    total = rad_to_deg(record["value"])
+    if close(total, 0.0, TOL_DEG) or abs(total) > 360.0 + TOL_DEG:
+        raise NotMapped(f"the total angle of {total:g} deg is not a part of one turn", COMMAND)
+    return total
 
 
-def _partial_row(angles: List[float]) -> Tuple[Optional[Row], List[float]]:
-    """The row of a partial arc and its angles. The angles of the elements are in (-180, 180], so an arc past half a turn
-    is found again with the angles taken in [0, 360) or in (-360, 0]."""
-    candidates = [angles, [a % 360.0 for a in angles], [(a % 360.0) - 360.0 if a % 360.0 else 0.0 for a in angles]]
-    for candidate in candidates:
-        row = classify(candidate, TOL_DEG)
-        if row is not None and row.count == len(candidate):
-            return row, candidate
-    return None, angles
+def _skipped(elements: List[dict], symmetric: bool) -> List[int]:
+    """The SolidCraft numbers of the suppressed instances (1 is the original), from the ids of the elements."""
+    if not any(e.get("suppressed") for e in elements):
+        return []
+    ids = [e.get("id") for e in elements]
+    if set(ids) != set(range(len(ids))):
+        raise NotMapped("the ids of the elements are not the numbers of the instances, so the suppressed ones are not known",
+                        COMMAND)
+    return skipped_instances(elements, [1 + k for k in ids], symmetric)
 
 
 def map_circular(ctx: FeatureContext) -> List[dict]:
@@ -74,28 +75,21 @@ def map_circular(ctx: FeatureContext) -> List[dict]:
     copied = input_params(ctx, COMMAND)
     elements = elements_of(p)
     line, direction = _axis_line(p)
-    angles = [rotation_degrees(e["transform"], line["origin_cm"], direction) for e in elements]
-    if any(a is None for a in angles):
-        raise NotMapped("the elements do not turn about the axis of the pattern", COMMAND)
-    n = len(angles)
-    if n < 2:
+    count = instance_count(p.get("quantity"), elements)
+    if count < 2:
         raise NotMapped("the pattern has one instance", COMMAND)
-    options: Dict[str, object] = {}
-    if full_turn(angles):
-        row = Row(n, 360.0 / n, 1, False)
-        instances = [1 + round((a % 360.0) / row.step) % n for a in angles]
-    else:
-        row, angles = _partial_row(angles)
-        if row is None or row.count != n:
-            raise NotMapped(f"the elements turn by {list_text(sorted(angles))} deg, which are not equally spaced from the "
-                            "original, on one side of it or around it", COMMAND)
-        instances = [1 + row.index(a) for a in angles]
-        options.update(_angle_fields(ctx, p, row))
-        if row.centered:
+    total = _total_degrees(p)
+    symmetric = bool(p.get("symmetric"))
+    full = close(abs(total), 360.0, TOL_DEG)
+    options: Dict[str, object] = {"axis": _axis(ctx, line, direction, negate=total < 0 and not full),
+                                  "count": count_text(ctx, p["quantity"], count)}
+    if not full:
+        options["angle"] = angle_text(ctx, p["total_angle"])
+        if symmetric:
+            if count % 2 == 0:
+                raise NotMapped("SolidCraft has no symmetric pattern with an even count and the original in place", COMMAND)
             options["alignment"] = "center"
-    options["axis"] = _axis(ctx, line, direction, row.sign < 0)
-    options["count"] = count_text(ctx, p.get("quantity"), n, row.centered)
-    skipped = skipped_instances(elements, instances, row.centered)
+    skipped = _skipped(elements, symmetric)
     if skipped:
         options["skip"] = skipped
-    return step(ctx, COMMAND, copied, options, n)
+    return step(ctx, COMMAND, copied, options, count)

@@ -30,18 +30,20 @@ def _distance_fields(ctx: FeatureContext, p: dict, word: str, number: int, row: 
     if kind not in ("Spacing", "Extent"):
         raise NotMapped(f"the distance type {kind} has no mapping", COMMAND)
     record = p.get("distance_" + word)
-    distance = value_mm(record, "distance")
-    span = row.step * (row.count - 1)
-    if kind == "Spacing" and close(row.step, distance, TOL_MM):
-        return {f"spacing{number}": length_text(ctx, record, "distance")}
-    whole, doubled = close(span, distance, TOL_MM), row.centered and close(span, 2 * distance, TOL_MM)
-    if kind == "Extent" and (whole or doubled):
-        extent = length_text(ctx, record, "distance")
-        return {f"distance{number}": "count_extent", f"extent{number}": extent if whole else f"2 * ({extent})"}
-    step_given = distance if kind == "Spacing" else distance / (row.count - 1)
-    given = Row(row.count, step_given, row.sign, row.centered)
+    distance = abs(value_mm(record, "distance"))
+    if kind == "Spacing":
+        if close(row.step, distance, TOL_MM):
+            return {f"spacing{number}": length_text(ctx, record, "distance")}
+        given = distance
+    else:
+        span = 2 * distance if row.centered else distance  # Fusion gives a symmetric extent for each side
+        if close(row.step * (row.count - 1), span, TOL_MM):
+            extent = length_text(ctx, record, "distance")
+            return {f"distance{number}": "count_extent", f"extent{number}": f"2 * ({extent})" if row.centered else extent}
+        given = span / (row.count - 1)
+    positions = Row(row.count, given, row.sign, row.centered).observed()
     raise NotMapped(f"the elements put the instances at {list_text(row.observed())} mm along direction {word}, but the "
-                    f"{kind.lower()} of {distance:g} mm puts them at {list_text(given.observed())} mm", COMMAND)
+                    f"{kind.lower()} of {distance:g} mm puts them at {list_text(positions)} mm", COMMAND)
 
 
 def _rows(p: dict, elements: List[dict]) -> Tuple[List[Tuple[str, List[float], Row, int]], list]:
@@ -73,6 +75,17 @@ def _mixed(steps: Tuple[int, ...], counts: Sequence[int]) -> int:
     return number
 
 
+def _stack(p: dict, rows: list) -> List[Tuple[str, List[float], int]]:
+    """(word, direction, quantity) of a direction that has a quantity and no distance. Fusion puts its copies on top of each
+    other: its API gives direction two the quantity 3 and the distance 0 when a script does not set it."""
+    found = []
+    for word, vector, row, _ in rows:
+        quantity, distance = p.get("quantity_" + word), p.get("distance_" + word)
+        if row.count == 1 and quantity and round(quantity["value"]) > 1 and distance and close(distance["value"], 0.0, TOL_MM):
+            found.append((word, vector, int(round(quantity["value"]))))
+    return found
+
+
 def map_rectangular(ctx: FeatureContext) -> List[dict]:
     ensure_complete(ctx, "rectangular pattern")
     p = props(ctx)
@@ -84,15 +97,22 @@ def map_rectangular(ctx: FeatureContext) -> List[dict]:
         raise NotMapped("the pattern has one instance", COMMAND)
     steps = [tuple(row.index(c[column]) for _, _, row, column in used) for c in coords]
     counts = [row.count for _, _, row, _ in used]
-    if len(set(steps)) != len(elements) or len(elements) != _product(counts):
+    stack = _stack(p, rows)
+    if len(set(steps)) != _product(counts) or len(elements) != _product(counts + [n for _, _, n in stack]):
         raise NotMapped("the elements are not a full grid of the counts that the pattern has", COMMAND)
     options: Dict[str, object] = {}
     for number, (word, vector, row, _) in enumerate(used, 1):
         options[f"dir{number}"] = [clean(row.sign * x) for x in vector]
-        options[f"count{number}"] = count_text(ctx, p.get("quantity_" + word), row.count, row.centered)
+        options[f"count{number}"] = count_text(ctx, p.get("quantity_" + word), row.count)
         options.update(_distance_fields(ctx, p, word, number, row))
         if row.centered:
             options["alignment" if number == 1 else "alignment2"] = "center"
+    if stack and any(e.get("suppressed") for e in elements):
+        raise NotMapped("an element is suppressed in a pattern that has more than one element in the same place", COMMAND)
+    if stack and "bodies" in copied.params:
+        for number, (word, vector, count) in enumerate(stack, len(used) + 1):
+            options.update({f"dir{number}": [clean(x) for x in vector], f"spacing{number}": "0 mm",
+                            f"count{number}": count_text(ctx, p.get("quantity_" + word), count)})
     skipped = skipped_instances(elements, [1 + _mixed(s, counts) for s in steps], any(r[2].centered for r in used))
     if skipped:
         options["skip"] = skipped

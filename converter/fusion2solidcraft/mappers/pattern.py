@@ -3,9 +3,9 @@ docs/patterns-mirror.md). This module has Mirror and the register function. The 
 pattern_circ.py and pattern_path.py, and what they share is in pattern_input.py and pattern_layout.py.
 
 The add-in records the entities that the item copies, its options and one element for each instance with its transform.
-A rectangular or circular pattern is proved before it goes to SolidCraft: the positions of the elements give the count,
-the step, the side and the alignment, and the options go out only when they give those positions again. A suppressed
-element becomes a skipped instance. Features are copied by the SolidCraft feature ids of the items that built them. The
+A rectangular pattern is proved before it goes to SolidCraft: the positions of the elements give the count, the step, the
+side and the alignment, and the options go out only when they give those positions again. The step check compares the
+surfaces of each pattern and mirror with Fusion's result. A suppressed element becomes a skipped instance. Features are copied by the SolidCraft feature ids of the items that built them. The
 bodies that Fusion made are named in `body_names` only when nothing is skipped. A record that the add-in could not read
 makes the feature fall back (ensure_complete), as does an option that SolidCraft has not.
 """
