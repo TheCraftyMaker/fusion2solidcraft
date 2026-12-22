@@ -6,7 +6,7 @@ import sys
 mode = sys.argv[1] if len(sys.argv) > 1 else "normal"
 state = {
     "initialized": False, "client": None, "checkpoints": 0, "snapshots": {}, "bodies": ["B", "C"], "held": [],
-    "refuse_insert": False, "refuse_move": False, "refuse_rename": False, "feature_names": [], "components": [], "exit_on_rename": False, "log": [],
+    "refuse_insert": False, "insert_replies": [], "refuse_move": False, "refuse_rename": False, "feature_names": [], "components": [], "exit_on_rename": False, "log": [],
 }
 
 
@@ -84,8 +84,12 @@ def command_restore(params):
 def command_insert_step(params):
     if state["refuse_insert"]:
         return text_result("the STEP file is refused", is_error=True)
-    state["bodies"] += ["X1", "X2"]
-    return text_result({"created_bodies": ["X1", "X2"], "component": 7, "feature": 9})
+    planned = state["insert_replies"].pop(0) if state["insert_replies"] else {}
+    if planned.get("refused"):
+        return text_result("the STEP file is refused", is_error=True)
+    created = planned.get("bodies", ["X1", "X2"])
+    state["bodies"] += created
+    return text_result({"created_bodies": created, "component": 7, "feature": 9, "warnings": planned.get("warnings", [])})
 
 
 def command_move_features(params):

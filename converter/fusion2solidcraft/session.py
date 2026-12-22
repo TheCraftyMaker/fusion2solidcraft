@@ -5,6 +5,7 @@ import os
 import shutil
 
 from .mcp_client import McpError, McpServerExited, McpTimeout
+from .step_tolerance import at_fine_tolerance, faulty, only_short_edges
 
 # SolidCraft command ids, found with find_commands.
 CMD_CHECKPOINT = "edit.checkpoint"
@@ -133,7 +134,7 @@ class SolidCraftSession:
         self._command(CMD_CHECKPOINT, {})
         guard = self._last_checkpoint_id
         try:
-            reply = self._insert(data, component, body_index)
+            reply = self._insert_sound(data, component, body_index)
             created = reply.get("created_bodies", [])
             chosen = pick(created, (reply.get("step_import") or {}).get("warnings") or []) if pick else None
             if chosen is None:
@@ -202,6 +203,32 @@ class SolidCraftSession:
         renamed: body.rename also renames a removed body of the same name in the features that use it. The bodies stay
         in the import's own component."""
         return self._insert(data, component).get("created_bodies", [])
+
+    def _insert_sound(self, data, component, body_index):
+        """Like _insert, but a body that is faulty only because its edges are shorter than the tolerance of the file is
+        read again at a finer tolerance. The import stays as the file states it when that gives no sound bodies."""
+        self._command(CMD_CHECKPOINT, {})
+        before = self._last_checkpoint_id
+        reply = self._insert(data, component, body_index)
+        finer = at_fine_tolerance(data) if only_short_edges(reply.get("warnings") or []) else None
+        if finer is None:
+            self._command(CMD_RESTORE, {"checkpoint": before, "forget": True})
+            return reply
+        self._command(CMD_RESTORE, {"checkpoint": before})
+        self._command(CMD_CHECKPOINT, {})
+        before = self._last_checkpoint_id
+        try:
+            second = self._insert(finer, component, body_index)
+        except (McpServerExited, McpTimeout):
+            raise
+        except McpError as err:
+            log.info("the import at a finer tolerance was refused: %s", err)
+        else:
+            if len(second.get("created_bodies", [])) == len(reply.get("created_bodies", [])) and not faulty(second.get("warnings") or []):
+                self._command(CMD_RESTORE, {"checkpoint": before, "forget": True})
+                return second
+        self._command(CMD_RESTORE, {"checkpoint": before})
+        return self._insert(data, component, body_index)
 
     def _insert(self, data, component, body_index=None):
         """Run file.insert_step on STEP bytes in a component. The reply names the import's feature and component.
