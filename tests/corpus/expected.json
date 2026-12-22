@@ -426,6 +426,59 @@
    "proves": {
     "sol-chamfer": [2, 3, 4]
    }
+  },
+  "revolve": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Revolve1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Revolve2", "status": "converted"},
+    {"index": 4, "name": "Sketch3", "status": "sketch"},
+    {"index": 5, "name": "Revolve3", "status": "converted"},
+    {"index": 6, "name": "Sketch4", "status": "sketch"},
+    {"index": 7, "name": "Revolve4", "status": "converted"},
+    {"index": 8, "name": "Sketch5", "status": "sketch"},
+    {"index": 9, "name": "Revolve5", "status": "converted"},
+    {"index": 10, "name": "Sketch6", "status": "sketch"},
+    {"index": 11, "name": "Revolve6", "status": "converted"},
+    {"index": 12, "name": "Plane1", "status": "converted"},
+    {"index": 13, "name": "Sketch7", "status": "sketch"},
+    {"index": 14, "name": "Revolve7", "status": "converted"},
+    {"index": 15, "name": "Sketch8", "status": "sketch"},
+    {"index": 16, "name": "Extrude1", "status": "converted"},
+    {"index": 17, "name": "Sketch9", "status": "sketch"},
+    {"index": 18, "name": "Revolve8", "status": "converted"},
+    {"index": 19, "name": "Sketch10", "status": "sketch"},
+    {"index": 20, "name": "Extrude2", "status": "converted"},
+    {"index": 21, "name": "Sketch11", "status": "sketch"},
+    {"index": 22, "name": "Revolve9", "status": "converted"},
+    {"index": 23, "name": "Plane2", "status": "converted"},
+    {"index": 24, "name": "Axis1", "status": "converted"},
+    {"index": 25, "name": "Sketch12", "status": "sketch"},
+    {"index": 26, "name": "Revolve10", "status": "converted"},
+    {"index": 27, "name": "Sketch13", "status": "sketch"},
+    {"index": 28, "name": "Extrude3", "status": "converted"},
+    {"index": 29, "name": "Sketch14", "status": "sketch"},
+    {"index": 30, "name": "Revolve11", "status": "fallback"},
+    {"index": 31, "name": "Sketch15", "status": "sketch"},
+    {"index": 32, "name": "Extrude4", "status": "converted"},
+    {"index": 33, "name": "Sketch16", "status": "sketch"},
+    {"index": 34, "name": "Revolve12", "status": "converted"}
+   ],
+   "proves": {
+    "sol-revolve": [1, 3, 5, 7, 9, 11, 14, 18, 22, 26, 34]
+   }
+  },
+  "revolve_surface": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Revolve1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-revolve": [1]
+   }
   }
  },
  "refused": {

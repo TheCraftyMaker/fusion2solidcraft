@@ -1,6 +1,6 @@
 import pytest
 
-from fusion2solidcraft.check import AREA_REL, BBOX_MM, VOLUME_REL, check_result
+from fusion2solidcraft.check import AREA_REL, BBOX_MM, VOLUME_REL, check_result, sc_body, size_differences
 from scshapes import Box, box_cm, box_mm
 
 
@@ -85,3 +85,11 @@ def test_final_compare_pairs_a_body_that_the_shape_check_accepted():
     mine = sc_body(dict(box_mm(Box(0, 0, 0, 20, 10, 5)), volume_mm3=1002.0, name="Body1"))
     theirs = fusion_body(box_cm("t1", "Body1", Box(0, 0, 0, 20, 10, 5)))
     assert geometry_partners([mine], theirs) == [mine]
+
+
+def test_a_surface_body_has_no_volume_and_matches_fusions_zero():
+    """SolidCraft measures no volume for an open body and Fusion records 0."""
+    measured = sc_body({"name": "B", "faces": 4, "edges": 12, "volume_mm3": None, "area_mm2": 9.0,
+                        "bbox": {"min": [0, 0, 0], "max": [1, 1, 1]}})
+    assert size_differences(measured, dict(measured, volume=0.0)) == []
+    assert size_differences(measured, dict(measured, volume=5.0))

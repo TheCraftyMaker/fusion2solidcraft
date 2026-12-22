@@ -67,8 +67,8 @@ not "wrong geometry".
 | Status | Rows |
 | --- | --- |
 | `done` | 52 |
-| `partial` | 20 |
-| `no-export` | 73 |
+| `partial` | 21 |
+| `no-export` | 72 |
 | `no-mapper` | 18 |
 | `no-sc` | 12 |
 | `out` | 7 |
@@ -96,7 +96,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-extrude-new-component | Extrude: operation New Component | - | yes | no | `solid.extrude` `new_component` | `no-mapper` |
 | sol-extrude-multi-sketch | Extrude: profiles of more than one sketch | - | yes | no | one `solid.extrude` for each sketch | `no-mapper` |
 | sol-extrude-text | Extrude: a sketch text as the profile | 2 / 1 + 0 + n/c | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
-| sol-revolve | Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 0 | no | no | `solid.revolve` | `no-export` |
+| sol-revolve | Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 0 | yes | yes | `solid.revolve` | `partial` |
 | sol-sweep | Sweep: path, guide rail, orientation, twist, taper | - | no | no | `solid.sweep` | `no-export` |
 | sol-sweep-guide-surface | Sweep: guide surface | - | no | no | none found | `no-sc` |
 | sol-loft | Loft: sections, rails, centerline, end conditions | - | no | no | `solid.loft` | `no-export` |
@@ -169,6 +169,19 @@ Notes:
   decides. Chassis item 9 (Extrude9) converts this way (test: `tests/converter/test_cut_end_overshoot.py`).
   The mapper names the new bodies of a text extrude in the order of the letters along the text, because SolidCraft makes
   the letters in that order and Fusion names them in another order.
+- **Revolve.** The add-in records the operation, the extent (an angle, two angles, symmetric, or up to an object), the solid flag
+  and the picks of the profile, the axis, the participant bodies and the target. The mapper sends `solid.revolve` with an axis
+  from a sketch line, an origin axis, a construction axis, a straight edge or a cylinder, cone or torus face, and with
+  `angle`, `angle2`, `direction: symmetric` or `to`. A surface revolve goes to `surface.revolve`. A symmetric angle is
+  doubled, because Fusion's angle is one side and SolidCraft's is the whole angle. The bundles `revolve` and
+  `revolve_surface` prove these options, and `tests/converter/test_revolve_live.py` compares the surfaces with `export.step`.
+  The row stays `partial` for these cases, which fall back:
+  - An operation that makes a new component, and a to-two-objects extent (`solid.revolve` has one `to`).
+  - An extent to a face that lies behind the revolve. Fusion turns to the plane of the face, and SolidCraft turns until the face.
+  - An extent to a face whose picked point also lies on another body. SolidCraft snaps the point to that body, and the check
+    finds the wrong angle.
+  A surface body has no volume in SolidCraft, so the check reads it as the 0 that Fusion records. The Chassis bundle was
+  exported before the add-in had this reader, so its 4 revolves stay fallbacks until the design is exported again.
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.
   All 10 police embosses fall back: SolidCraft refuses each one with "the text is not fitting the selected target face",
