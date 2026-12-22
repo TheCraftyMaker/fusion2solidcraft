@@ -34,6 +34,12 @@ def _turn(v: list) -> list:
     return [v[0], -v[1], -v[2]] if len(v) == 3 else [v[0], -v[1]]
 
 
+def built_turned(sketch: dict) -> bool:
+    """True when the sketch has a text that is drawn, so SolidCraft builds it turned over."""
+    turned = turned_over(sketch)
+    return any(is_text(c) and text_step(turned, c) is not None for c in turned["curves"])
+
+
 def turned_over(sketch: dict) -> dict:
     """A copy of the sketch record in the frame turned 180 degrees about the sketch x axis. Positions in the world, such as
     the point of an edge that a curve is projected from, stay as they are."""

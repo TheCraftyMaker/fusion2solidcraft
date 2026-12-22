@@ -56,6 +56,11 @@ The study read only the short form for some commands. "Seen" says which form was
 | U20 | Revolve up to two objects, or to the plane of a face | `solid.revolve` has one `to`, and it turns until the face | `detail: true` |
 | U21 | Pattern and mirror of faces | `solid.pattern.*` and `solid.mirror` take features, bodies or components, no faces | full schema |
 | U22 | Pattern on path, symmetric | `solid.pattern.path` has no symmetric option | full schema |
+| U23 | Thin extrude on one side of a profile with holes | `side` is one value, and each loop takes it from its own inside | `detail: true` |
+| U24 | Thin extrude on two sides with two walls | `solid.extrude` has one `side` and, but for `two_sides`, one `thickness` | `detail: true` |
+| U25 | Extrude to a body, or to the far side of an entity | `to` takes a face, vertex, point or plane, and no solution choice | `detail: true` |
+| U26 | Extrude of a sketch text together with other profiles | `profiles` takes either regions or `text_regions`, not both | `detail: true` |
+| U27 | Surface extrude through all, from an entity or to a plane | `surface.extrude` has no `through_all` or `from`, and its `to` takes a point | `detail: true` |
 
 The text of each draft, when it is sent, follows this form:
 

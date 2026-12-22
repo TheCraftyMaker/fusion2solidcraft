@@ -112,6 +112,14 @@
               },
               "offset": {
                 "$ref": "#/definitions/expression"
+              },
+              "entity_normal": {
+                "type": "array",
+                "items": {"type": "number"}
+              },
+              "entity_point_cm": {
+                "type": "array",
+                "items": {"type": "number"}
               }
             }
           }
@@ -157,6 +165,16 @@
           }
         ]
       },
+      "thin_wall_location_one": {
+        "$comment": "ThinExtrudeWallLocation of each side: Side1, Center or Side2, or its number when unknown.",
+        "type": ["string", "integer", "null"]
+      },
+      "thin_wall_location_two": {
+        "type": ["string", "integer", "null"]
+      },
+      "thin_profile_has_holes": {
+        "type": "boolean"
+      },
       "read_errors": {
         "type": "array",
         "items": {
@@ -188,6 +206,25 @@
         },
         "distance": {
           "$ref": "#/definitions/expression"
+        },
+        "offset": {
+          "$ref": "#/definitions/expression"
+        },
+        "is_chained": {
+          "type": "boolean"
+        },
+        "is_minimum_solution": {
+          "$comment": "ToEntityExtentDefinition: false when the extrude goes to the far side of the entity.",
+          "type": "boolean"
+        },
+        "entity_normal": {
+          "$comment": "The normal of a flat target face or construction plane, along which Fusion measures the offset.",
+          "type": "array",
+          "items": {"type": "number"}
+        },
+        "entity_point_cm": {
+          "type": "array",
+          "items": {"type": "number"}
         },
         "isFullLength": {
           "type": "boolean"

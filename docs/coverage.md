@@ -66,10 +66,10 @@ not "wrong geometry".
 
 | Status | Rows |
 | --- | --- |
-| `done` | 52 |
-| `partial` | 25 |
-| `no-export` | 68 |
-| `no-mapper` | 18 |
+| `done` | 53 |
+| `partial` | 31 |
+| `no-export` | 65 |
+| `no-mapper` | 14 |
 | `no-sc` | 12 |
 | `out` | 7 |
 | Total | 182 |
@@ -88,13 +88,13 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-extrude-start-offset | Extrude: start offset | - | yes | yes | `solid.extrude` `start_offset` | `done` |
 | sol-extrude-face-profile | Extrude: profile is a planar body face | 18 picks + 16 picks + 15 picks | yes | yes | `solid.extrude` `faces` | `done` |
 | sol-extrude-join-profiles | Extrude: join of several profiles that touch nothing | 2 + n/c + n/c | yes | yes | `solid.extrude` (joins and new bodies) | `done` |
-| sol-extrude-to-object | Extrude: to object (`ToEntity`, `OneSideTo`, `TwoSidesTo`) | - | part | no | `solid.extrude` `to`, `to2`, `to_next` | `no-export` |
-| sol-extrude-from-object | Extrude: start from object (`FromEntityStartDefinition`) | - | part | no | `solid.extrude` `from` | `no-export` |
-| sol-extrude-taper-angle | Extrude: taper angle | - | yes | no | `solid.extrude` `taper`, `taper2` | `no-mapper` |
-| sol-extrude-thin | Extrude: thin | - | part | no | `solid.extrude` `thin`, `thickness`, `side` | `no-export` |
-| sol-extrude-surface | Extrude: surface (`isSolid` false) | - | yes | no | `surface.extrude` | `no-mapper` |
-| sol-extrude-new-component | Extrude: operation New Component | - | yes | no | `solid.extrude` `new_component` | `no-mapper` |
-| sol-extrude-multi-sketch | Extrude: profiles of more than one sketch | - | yes | no | one `solid.extrude` for each sketch | `no-mapper` |
+| sol-extrude-to-object | Extrude: to object (`ToEntity`, `OneSideTo`, `TwoSidesTo`) | - | yes | part | `solid.extrude` `to`, `to2` | `partial` |
+| sol-extrude-from-object | Extrude: start from object (`FromEntityStartDefinition`) | - | yes | part | `solid.extrude` `from` | `partial` |
+| sol-extrude-taper-angle | Extrude: taper angle | - | yes | yes | `solid.extrude` `taper`, `taper2` | `done` |
+| sol-extrude-thin | Extrude: thin | - | yes | part | `solid.extrude` `thin`, `thickness`, `side` | `partial` |
+| sol-extrude-surface | Extrude: surface (`isSolid` false) | - | yes | part | `surface.extrude` | `partial` |
+| sol-extrude-new-component | Extrude: operation New Component | - | yes | part | `solid.extrude` in the new component | `partial` |
+| sol-extrude-multi-sketch | Extrude: profiles of more than one sketch | - | yes | part | one `solid.extrude` for each sketch | `partial` |
 | sol-extrude-text | Extrude: a sketch text as the profile | 2 / 1 + 0 + n/c | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
 | sol-revolve | Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 4 | yes | yes | `solid.revolve` | `partial` |
 | sol-sweep | Sweep: path, guide rail, orientation, twist, taper | - | no | no | `solid.sweep` | `no-export` |
@@ -159,8 +159,23 @@ Each of them already has a row. Together the three designs add counts and no new
 
 Notes:
 
-- **Extrude.** The add-in writes the class name of a to-object or from-object extent, but not the entity it goes to.
-  A thin extrude has its wall thickness and no wall location (`ThinExtrudeWallLocation`: side 1, center, side 2).
+- **Extrude.** The add-in records the targets of a to-object extent and of a from-object start, their offsets, the taper
+  angles, and the wall location and thickness of a thin extrude. The bundles `extrude_to`, `extrude_taper`, `extrude_thin` and
+  `extrude_other` prove the options that convert. These cases fall back:
+  - To and from: an extent to a body, an extent to the far side of an entity (U25), and an offset from a target that is not flat.
+  - Thin: two sides with two walls (U24), a one-sided wall on a profile with holes (U23), and a thin extrude of faces or text.
+  - Surface: join, cut and intersect, through all, a second target, a taper on two sides,
+    and a start or a target that is a plane or a face (U27).
+  - New Component: a design in which SolidCraft lacks the component of the result bodies.
+  - Several sketches: an intersect, a new body that does not lie over the profiles of one sketch, sketches that face opposite
+    ways, and a one-sided thin wall on open curves.
+  An extrude that mixes a sketch text with other profiles gives one `solid.extrude` for the text and one for the rest,
+  because SolidCraft takes one kind in each call (U26). A join or cut converts this way when the shape check passes. A new
+  body falls back, because the bodies of the two calls cannot be named. No fixture and no Minipolis item proves the text part.
+  The add-in records no flip or orientation for a sketch text. The mapper extrudes a text against the normal of its sketch,
+  as in the police design. A text that the Fusion API makes extrudes along the normal, so it fails the check (items 22 and 26
+  of `extrude_other`).
+  Fusion measures an offset along the normal of the target. The mapper takes the sign of the SolidCraft offset from that normal.
   The text extrudes (items 209 and 210) pick a sketch text. The mapper sends `profiles: {type: text_regions, links}` with the
   link that `sketch.text` gave. Item 210 converts and passes the shape check (a separate compare measured at most 0.0016 mm).
   Item 209 cuts `Body`, and SolidCraft refuses it because `Body` already fails SMLib's check after item 112 (`docs/acceptance-v1.md`).
@@ -502,8 +517,9 @@ Three designs have a count in the tables above. Their results on SolidCraft 0.68
   13 bodies are hidden in Fusion.
 - **Chassis (v26).** 73 timeline items: 41 converted, 22 fallback, 10 sketches. The final compare passes. Of the fallbacks,
   6 are picks that do not resolve, 7 are SolidCraft refusals (Chamfer4 is one of them), 5 fail because the body Chassis
-  already fails SMLib's check before the feature (items 22, 51, 52, 57 and 61), and 3 have no mapping (rounded Shell, a text
-  mixed with other profiles, a sketch curve that is not extended). Chamfer3 (item 43) falls back because Fusion reports no edges
+  already fails SMLib's check before the feature (items 22, 51, 52, 57 and 61), 2 have no mapping (rounded Shell, a sketch
+  curve that is not extended), and Extrude4 (item 48) falls back because
+  Sketch4 does not build. Chamfer3 (item 43) falls back because Fusion reports no edges
   for its two edge sets, with the marker before the item or after it. The add-in lists such an edge set as unreadable,
   and the fallback message names it. The two faces that the feature created are the only trace of the edges.
   The 5 items depend on one refusal. SolidCraft cannot cut Extrude10 natively: two of its four tool faces have edges 3e-5 mm

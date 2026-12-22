@@ -101,14 +101,12 @@ def test_extrude_new_body_several_bodies(make_bundle):
     ({"operation": None}, "operation"),
     ({"extent_type": None}, "extent type"),
     ({"extent_one": None}, "extent"),
-    ({"taper_angle_one": {"expression": "5 deg", "value": 0.087}}, "taper"),
     ({"taper_angle_one": None}, "taper"),
     ({"extent_one": {"type": "ToEntityExtentDefinition"}}, "ToEntityExtentDefinition"),
     ({"start_extent": {"type": "FromEntityStartDefinition"}}, "start"),
     ({"start_extent": None}, "start"),
     ({"is_thin_extrude": True}, "thin"),
     ({"is_thin_extrude": None}, "thin"),
-    ({"is_solid": False}, "surface"),
 ])
 def test_extrude_options_that_do_not_map(make_bundle, change, reason):
     feature = extrude_feature(1, "Extrude1", **change)
