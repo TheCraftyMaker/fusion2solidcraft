@@ -9,7 +9,7 @@ from .check import CheckOutcome, check_result
 from .context import FeatureContext, type_key
 from .conversion_state import ConversionState
 from .cut_overshoot import lengthened_note, longer_cut_steps
-from .fallback import FallbackError, apply_fallback
+from .fallback import apply_fallback
 from .feature_steps import FeatureFailed, feature_ids, mapped_steps, run_steps, suggestion
 from .item_component import enter_component, expected_in_world
 from .mcp_client import McpError, McpServerExited, McpTimeout
@@ -40,7 +40,8 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
     """Build the bundle's design in the session, one timeline item at a time, then compare it with export.step.
 
     Each item goes into `report`. `progress(index, total, label)` is called once per timeline item.
-    Raises ConversionError when the SolidCraft server stops or hangs, or a fallback cannot import Fusion's bodies.
+    Raises ConversionError when the SolidCraft server stops or hangs, or SolidCraft fails a command that the
+    conversion cannot go on without.
     """
     try:
         params = write_parameters(bundle, session)
@@ -53,7 +54,7 @@ def convert(bundle, session, report: Report, progress: Progress) -> None:
     for item in bundle.timeline:
         try:
             status, losses = _convert_item(state, item)
-        except (McpError, FallbackError) as err:
+        except McpError as err:
             raise ConversionError(item.index, item.name, err) from err
         except Exception as err:
             raise ConversionError(item.index, item.name, f"{type(err).__name__}: {err}") from err

@@ -1,10 +1,11 @@
-"""What a mapper sees of one timeline item, and the map from Fusion bodies to SolidCraft bodies."""
+"""What a mapper sees of one timeline item."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+from .body_map import BodyMap
 from .mcp_client import McpError, McpServerExited, McpTimeout
 from .params import ParamMap
 from .report import Loss
@@ -36,67 +37,6 @@ def ensure_complete(ctx: "FeatureContext", kind: str) -> None:
     if props.get("read_errors"):
         raise NotMapped(f"the add-in could not read {', '.join(props['read_errors'])} of the {kind}",
                         "the same feature in SolidCraft")
-
-
-class BodyMap:
-    """Fusion native body tokens to SolidCraft body names.
-
-    Body tokens stay the same over the timeline (docs/spike.md), so a token found in a pick names the body that the
-    last feature changing it reported. The component and name of each body are kept for bodies that no feature
-    reports, such as a derived body.
-    """
-
-    def __init__(self) -> None:
-        self._names: Dict[str, str] = {}
-        self._fusion: Dict[str, Tuple[Optional[str], str]] = {}
-        self._saved: Dict[str, Tuple[dict, dict]] = {}
-
-    def has(self, token: str) -> bool:
-        return token in self._names
-
-    def sc_name(self, token: str) -> str:
-        """The SolidCraft name of the body. Raises KeyError for a token that is not in the map."""
-        return self._names[token]
-
-    def bind(self, token: str, fusion_name: str, component: Optional[str] = None) -> str:
-        """Give the token a SolidCraft name that no other token has: the Fusion name, or the Fusion name with ` (2)`,
-        ` (3)` and so on when Fusion has that name in more than one component."""
-        current = self._names.get(token)
-        taken = set(self._names.values()) - {current}
-        name, n = fusion_name, 2
-        while name in taken:
-            name, n = f"{fusion_name} ({n})", n + 1
-        self._names[token] = name
-        self._fusion[token] = (component, fusion_name)
-        return name
-
-    def assign(self, token: str, sc_name: str, fusion_name: str, component: Optional[str] = None) -> None:
-        """Point the token at a SolidCraft body that exists already, for example a piece that a cut split off."""
-        for other in [t for t, n in self._names.items() if n == sc_name and t != token]:
-            self.drop(other)
-        self._names[token] = sc_name
-        self._fusion[token] = (component, fusion_name)
-
-    def drop(self, token: str) -> None:
-        self._names.pop(token, None)
-        self._fusion.pop(token, None)
-
-    def find(self, component: Optional[str], fusion_name: str) -> Optional[str]:
-        """The token of the body with this component and Fusion name, or None."""
-        for token, (comp, name) in self._fusion.items():
-            if name == fusion_name and (component is None or comp is None or comp == component):
-                return token
-        return None
-
-    def items(self) -> List[Tuple[str, str]]:
-        return list(self._names.items())
-
-    def checkpoint(self, name: str) -> None:
-        self._saved[name] = (dict(self._names), dict(self._fusion))
-
-    def restore(self, name: str) -> None:
-        names, fusion = self._saved[name]
-        self._names, self._fusion = dict(names), dict(fusion)
 
 
 @dataclass

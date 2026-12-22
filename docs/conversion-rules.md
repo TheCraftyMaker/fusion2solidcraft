@@ -37,7 +37,8 @@ The report is a JSON file. It holds these keys:
   Each entry has its losses. A loss has a code, a message, and a suggestion.
 - `counts`, `efficiency`, and `solid_efficiency`: the number of items for each status, and the share of items that converted.
 - `final_check`: the compare with `export.step`, with `ok`, `reasons`, and `notes`.
-- `warnings`: the conversion rules that the converter turned off, and the items where the fallback imported nothing.
+- `warnings`: the conversion rules that the converter turned off, and the items where the fallback imported nothing, left out a body
+  or made more than one body from a Fusion body.
   It also holds the face and edge count differences of each feature that passed the shape compare, and each sketch,
   fallback body or derived body that has a different name in SolidCraft.
 - `error`: the reason, when the conversion stopped.
@@ -137,6 +138,17 @@ The import feature takes the name of the Fusion timeline item. When a feature, a
 the feature gets `<name> (2)`, `(3)` and so on, as a body does.
 A body of the Fusion root design, and a body of a derive, go to the root.
 When SolidCraft refuses the move, which it does for a component that has more than one placement, the import stays in its own component.
+
+SolidCraft does not always make one body for each body of the result. A Fusion body with more than one lump comes in as one body for
+each lump, and SolidCraft skips a solid that it cannot read. The converter then identifies each body by its volume, area and bounding
+box:
+
+- The lumps of one Fusion body take its name, such as `Body1` and `Body1 (2)`.
+- A body that the converter cannot identify with certainty stays out.
+- The converter removes an imported body that it cannot identify as a body of the result.
+- A later Remove, Combine or Move takes every lump of a body.
+
+The loss of the item names these bodies, and the conversion goes on. The final compare with `export.step` fails when a body is missing.
 
 ## Results on the Minipolis designs
 

@@ -111,7 +111,7 @@ class SolidCraftSession:
         """Make a component the active one, by name. 0 is the root. New bodies, sketches and imports go into it."""
         self._command(CMD_ACTIVATE, {"component": component})
 
-    def import_step(self, data, names, component=0, feature_name=None, body_index=None):
+    def import_step(self, data, names, component=0, feature_name=None, body_index=None, pick=None):
         """Import STEP bytes as bodies into a component (the root by default) and rename them, in order, to `names`.
         Returns the final names. SolidCraft puts an import in a new component of the active component, named after the
         file, so the component is activated first. The import feature then moves into `component` itself, and the new
@@ -120,6 +120,10 @@ class SolidCraftSession:
         feature, a sketch or a component has that name. SolidCraft allows repeated names, so the converter avoids them.
         A refused rename keeps the name that SolidCraft gave. With `body_index` only that STEP body (zero-based, in the
         reader's order) is imported, and `names` holds one name.
+
+        `pick(created, warnings)` sees the imported bodies before they are renamed, with the warnings of the STEP reader.
+        It returns None to name them in order, or one name for each body in `created`, where None removes that body. The
+        returned list then has None for a removed body. An exception from `pick` undoes the import.
 
         On any failure the design goes back to its state before the call.
         """
@@ -131,15 +135,22 @@ class SolidCraftSession:
         try:
             reply = self._insert(data, component, body_index)
             created = reply.get("created_bodies", [])
-            if len(created) != len(names):
-                raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")
+            chosen = pick(created, (reply.get("step_import") or {}).get("warnings") or []) if pick else None
+            if chosen is None:
+                if len(created) != len(names):
+                    raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")
+                chosen = names
             self._move_import(reply, component)
             if feature_name and reply.get("feature") is not None:
                 self._name_feature(reply["feature"], feature_name)
             # Two phases through unique temporary names, so a swap such as [A, B] -> [B, A] cannot collide.
             temps = [f"__f2s_tmp_{self._import_count}_{i}" for i in range(len(created))]
             self.batch([{"command": CMD_RENAME, "params": {"body": o, "name": t}} for o, t in zip(created, temps)])
-            final = self._rename_to_free_names(temps, names)
+            unwanted = [t for t, name in zip(temps, chosen) if name is None]
+            if unwanted:
+                self.remove_bodies(unwanted)
+            kept = [(t, name) for t, name in zip(temps, chosen) if name is not None]
+            final = self._rename_to_free_names([t for t, _ in kept], [name for _, name in kept])
             present = self.body_names()
             missing = [n for n in final if n not in present]
             if missing:
@@ -153,7 +164,8 @@ class SolidCraftSession:
                 raise ImportRefused(str(err)) from err
             raise
         self._command(CMD_RESTORE, {"checkpoint": guard, "forget": True})
-        return final
+        taken = iter(final)
+        return [None if name is None else next(taken) for name in chosen]
 
     def _rename_to_free_names(self, temps, names):
         """Rename each temporary body to its wanted name. SolidCraft keeps the name of a body that a feature removed

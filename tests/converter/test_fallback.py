@@ -1,6 +1,4 @@
-import pytest
-
-from fusion2solidcraft.fallback import FallbackError, apply_fallback
+from fusion2solidcraft.fallback import apply_fallback
 from fusion2solidcraft.report import FEATURE_NOT_SUPPORTED
 from fusion2solidcraft.session import ImportRefused
 from scshapes import Box, box_mm
@@ -57,12 +55,6 @@ def test_fallback_without_result_bodies_only_removes(make_bundle):
     apply_fallback(ctx, "item-4", loss())
     assert session.calls("import_step") == []
     assert sorted(session.bodies) == ["A", "Other"]
-
-
-def test_fallback_without_step_data_is_an_error(make_bundle):
-    ctx, _, _ = setup(make_bundle, step=None)
-    with pytest.raises(FallbackError):
-        apply_fallback(ctx, "item-4", loss())
 
 
 def test_fallback_keeps_bodies_that_the_result_does_not_list(make_bundle):
