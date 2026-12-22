@@ -109,6 +109,14 @@ The report keeps each difference in `warnings`.
 A projected edge that repeats a curve already in the sketch is drawn once. An edge is projected only when its ends match
 the recorded curve. An offset chain whose open end Fusion moved onto another curve is drawn as Fusion recorded it.
 
+## Threads
+
+Fusion changes the diameter of a threaded face, also for a cosmetic thread. An external face gets the major diameter and a
+bore gets the minor diameter. A cosmetic `solid.thread` leaves the face as it is, so the converter changes the diameter first.
+It moves the face with `solid.offset_face`. It drills a bore that ends in a drill point again with `solid.hole`.
+A cosmetic thread adds no shape of its own, so the shape check cannot judge it. The converter runs the steps, reads each
+thread from SolidCraft and undoes them. A thread that differs from Fusion's makes the feature a fallback.
+
 ## Fallback bodies and components
 
 The converter keeps the Fusion component of each body. When a feature falls back, it imports Fusion's result bodies from
