@@ -70,9 +70,9 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 2.17 | Sketch entities, constraints and dimensions | sonnet | 2.1, Gate F | other 2.x | Not Started |
 | 2.18 | Chassis fallbacks: cone picks and SMLib-invalid bodies | sonnet | 1.1, 1.8 | other 2.x | Completed |
 | 2.19 | Add-in hang on Box Sketch26 (index 82) | sonnet | 1.2 | other 2.x | Not Started |
-| 2.20 | Edge sets that export no edges (Chassis Chamfer3) | sonnet | 2.5, Gate F | other 2.x | Not Started |
-| 2.21 | Fixture runner: always the add-in of its own worktree | sonnet | none | other 2.x | Not Started |
-| 2.22 | Shape comparison in the step check of every feature type | sonnet | 2.5, 2.6, 2.14 | other 2.x | Not Started |
+| 2.20 | Edge sets that export no edges (Chassis Chamfer3) | sonnet | 2.5, Gate F | other 2.x | Completed |
+| 2.21 | Fixture runner: always the add-in of its own worktree | sonnet | none | other 2.x | Completed |
+| 2.22 | Shape comparison in the step check of every feature type | sonnet | 2.5, 2.6, 2.14 | other 2.x | Completed |
 | 3.1 | Parameters: comments, text, names | sonnet | 1.5, 2.1 | 3.2, 3.6, 3.7 | Not Started |
 | 3.2 | Timeline groups and the marker | sonnet | 1.6, 2.1 | 3.1, 3.3 | Not Started |
 | 3.3 | Nested components and new-component operations | sonnet | 2.1 | 3.1, 3.2, 3.6 | Not Started |

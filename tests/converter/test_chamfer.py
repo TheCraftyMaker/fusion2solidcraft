@@ -175,3 +175,9 @@ def test_a_refused_chamfer_is_not_marked_as_proven(make_bundle):
     ctx.session.fail["solid.chamfer"] = lambda params: True
     MAPPERS["Chamfer"](ctx)
     assert not ctx.shape_proven
+
+
+def test_an_edge_set_with_no_edges_names_the_cause(make_bundle):
+    record = chamfer_feature(picks=[], unreadable_picks=["EqualDistanceChamferEdgeSet with no edges"])
+    with pytest.raises(NotMapped, match="EqualDistanceChamferEdgeSet with no edges"):
+        MAPPERS["Chamfer"](context(make_bundle, record))
