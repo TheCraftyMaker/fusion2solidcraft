@@ -20,7 +20,7 @@ You can convert on Windows, macOS and Linux. You need:
 
 - Autodesk Fusion on Windows or macOS, to export the design. Fusion does not run on Linux. There, export the design on another computer
   and copy the bundle.
-- [SolidCraft](https://github.com/tangency-labs/solidcraft/blob/HEAD/docs/downloads.md) 0.60.1 or later. The tests use 0.68.0.
+- [SolidCraft](https://github.com/tangency-labs/solidcraft/blob/HEAD/docs/downloads.md) 0.60.1 or later. The tests use 0.69.1.
 - `solidcraft-cli`, the command-line program of SolidCraft. If your installation does not have it, get the `solidcraft-cli` archive for
   your system from the [releases page](https://github.com/tangency-labs/solidcraft/releases). Put it on your `PATH`, or give its
   location with `--cli`.
