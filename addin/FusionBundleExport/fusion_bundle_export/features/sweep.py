@@ -1,7 +1,7 @@
 """Sweep: the path, the guide rail, the orientation, the twist, the taper and the distances along the path.
 
-A taper is an offset of the profile, and SolidCraft has only a scale. The two agree for a circle on a straight path, so
-the record holds a one-circle profile and a one-line path where the sweep has them."""
+A taper is an offset of the profile, and SolidCraft has only a scale. The two agree for a circle on a straight path.
+For this case, the record holds the circle of the profile and the line of the path."""
 from ..common import iterate, point, short_type
 from ..export_picks import PICK_ERRORS
 from ..feature_reading import OPERATION, enum_of, expr

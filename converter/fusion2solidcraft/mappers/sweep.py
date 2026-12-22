@@ -1,12 +1,12 @@
 """Sweep to solid.sweep.
 
-The record is the add-in's Sweep record, pinned by schema/features/sweep.schema.json. The picks with the role `profile` are
-sketch regions or one planar face. The picks with the role `participant` are the target bodies of a join, cut or
-intersect. The record holds the curves of the path and of the guide rail in order.
+The record is the add-in's Sweep record, and schema/features/sweep.schema.json gives its form. The picks with the role
+`profile` are sketch regions or one planar face. The picks with the role `participant` are the target bodies of a join, cut
+or intersect. The record holds the curves of the path and of the guide rail in order.
 
-SolidCraft has no guide surface, no distance along the path and no taper angle, so these fall back. A taper of a circle on
-a straight path is the one case that a scale reproduces. A guide rail sets the profile's turn and size, so Fusion ignores
-the orientation, twist and taper beside it.
+SolidCraft has no guide surface, no distance along the path and no taper angle, so these fall back. A scale can reproduce
+one taper: a circle on a straight path. A guide rail sets the turn and size of the profile, and Fusion then ignores the
+orientation, twist and taper.
 """
 
 from __future__ import annotations

@@ -182,12 +182,13 @@ Notes:
     finds the wrong angle.
   A surface body has no volume in SolidCraft, so the check reads it as the 0 that Fusion records. The 4 revolves
   of Chassis convert.
-- **Sweep.** The add-in records the operation, the orientation, the twist, the taper, the two distances, the curves of the path
-  and of the guide rail, and the picks of the profile and the participant bodies. The mapper sends `solid.sweep` with a path of
-  sketch curves (of one or more sketches) or of the edges of one body, a sketch profile or one planar face, both orientations,
-  the twist and a guide rail that scales or stretches the profile. A taper of a circle at the end of a straight path becomes a
-  `scale`, which does not follow a parameter. The bundles `sweep`, `sweep_path` and `sweep_rail` prove these options. A wrong
-  twist sign, taper or orientation fails the shape check. The row stays `partial` for these cases, which fall back:
+- **Sweep.** The add-in records the operation, the orientation, the twist, the taper and the two distances. It also records the
+  curves of the path and of the guide rail, and the picks of the profile and the participant bodies.
+  The mapper sends `solid.sweep`. The path is sketch curves of one or more sketches, or edges of one body. The profile is a
+  sketch profile or one planar face. Both orientations, the twist and a guide rail that scales or stretches the profile convert.
+  A taper of a circle at the end of a straight path becomes a `scale`. This `scale` does not follow a parameter.
+  The bundles `sweep`, `sweep_path` and `sweep_rail` prove these options. A wrong twist sign, taper or orientation fails the
+  shape check. The row stays `partial` for these cases, which fall back:
   - A sweep over part of its path (`solid.sweep` has no distance along the path).
   - A taper of any other profile or path (`solid.sweep` has no taper angle), and a twist or taper on both sides of the profile.
   - A taper that needs a `scale` below 0.01 or above 100.
