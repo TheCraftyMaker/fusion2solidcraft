@@ -70,6 +70,9 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 2.17 | Sketch entities, constraints and dimensions | sonnet | 2.1, Gate F | other 2.x | Not Started |
 | 2.18 | Chassis fallbacks: cone picks and SMLib-invalid bodies | sonnet | 1.1, 1.8 | other 2.x | Completed |
 | 2.19 | Add-in hang on Box Sketch26 (index 82) | sonnet | 1.2 | other 2.x | Not Started |
+| 2.20 | Edge sets that export no edges (Chassis Chamfer3) | sonnet | 2.5, Gate F | other 2.x | Not Started |
+| 2.21 | Fixture runner: always the add-in of its own worktree | sonnet | none | other 2.x | Not Started |
+| 2.22 | Shape comparison in the step check of every feature type | sonnet | 2.5, 2.6, 2.14 | other 2.x | Not Started |
 | 3.1 | Parameters: comments, text, names | sonnet | 1.5, 2.1 | 3.2, 3.6, 3.7 | Not Started |
 | 3.2 | Timeline groups and the marker | sonnet | 1.6, 2.1 | 3.1, 3.3 | Not Started |
 | 3.3 | Nested components and new-component operations | sonnet | 2.1 | 3.1, 3.2, 3.6 | Not Started |
@@ -302,6 +305,15 @@ The own lines of each task:
   1000 curves kept Fusion busy for more than 40 minutes (CPU time still rising, no answer). So the cost grows much
   faster than the curve count, and the likely cause is a very slow read of thousands of projected lines, not an endless
   loop. Time one step at a time on 50 curves first: `curves.item(i)`, `entityToken`, `end_points`, `curve_record`.
+- **2.20** The export of Chassis (v26) item 43, Chamfer3, has two edge sets and no edge picks, and `unreadable_picks` is empty.
+  Find what `edgeSet.edges` returns with the marker before the item (a read-only script). Record the edges or faces. If Fusion
+  gives none, the add-in must report the feature as incomplete.
+- **2.21** `_runner.py` can come from the scripts folder of another worktree that is still on `sys.path` in Fusion, and it then
+  exports with the add-in of that worktree. Load the runner and the add-in by path in `export_all.py`, and stop when one of
+  them comes from another folder.
+- **2.22** The step check compares the shape only when the counts, the volume or the area differ, except for patterns and
+  mirrors (`SHAPE_CHECKED`). A mirrored or swapped result can pass. Chamfer and Fillet have their own probe. Measure what a
+  shape comparison of every item costs on the police design, then use it for the types that can turn or swap.
 
 ## Phase 3: parameters and project structure
 
