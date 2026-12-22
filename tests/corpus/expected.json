@@ -848,6 +848,106 @@
     "sol-pattern-circ": [11, 14, 17, 25, 30],
     "sol-pattern-on-path": [37, 40, 51]
    }
+  },
+  "sweep": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Sketch2", "status": "sketch"},
+    {"index": 2, "name": "Sweep1", "status": "converted"},
+    {"index": 3, "name": "Sketch3", "status": "sketch"},
+    {"index": 4, "name": "Sketch4", "status": "sketch"},
+    {"index": 5, "name": "Sweep2", "status": "converted"},
+    {"index": 6, "name": "Sketch5", "status": "sketch"},
+    {"index": 7, "name": "Sketch6", "status": "sketch"},
+    {"index": 8, "name": "Sweep3", "status": "converted"},
+    {"index": 9, "name": "Sketch7", "status": "sketch"},
+    {"index": 10, "name": "Sketch8", "status": "sketch"},
+    {"index": 11, "name": "Sweep4", "status": "converted"},
+    {"index": 12, "name": "Sketch9", "status": "sketch"},
+    {"index": 13, "name": "Sketch10", "status": "sketch"},
+    {"index": 14, "name": "Sweep5", "status": "converted"},
+    {"index": 15, "name": "Sketch11", "status": "sketch"},
+    {"index": 16, "name": "Sketch12", "status": "sketch"},
+    {"index": 17, "name": "Sweep6", "status": "converted"},
+    {"index": 18, "name": "Sketch13", "status": "sketch"},
+    {"index": 19, "name": "Sketch14", "status": "sketch"},
+    {"index": 20, "name": "Sweep7", "status": "converted"},
+    {"index": 21, "name": "Sketch15", "status": "sketch"},
+    {"index": 22, "name": "Sketch16", "status": "sketch"},
+    {"index": 23, "name": "Sweep8", "status": "converted"}
+   ],
+   "proves": {
+    "sol-sweep": [2, 5, 8, 11, 14, 17, 20, 23]
+   }
+  },
+  "sweep_path": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Sketch2", "status": "sketch"},
+    {"index": 2, "name": "Sweep1", "status": "converted"},
+    {"index": 3, "name": "Sketch3", "status": "sketch"},
+    {"index": 4, "name": "Sketch4", "status": "sketch"},
+    {"index": 5, "name": "Sketch5", "status": "sketch"},
+    {"index": 6, "name": "Sweep2", "status": "converted"},
+    {"index": 7, "name": "Sketch6", "status": "sketch"},
+    {"index": 8, "name": "Extrude1", "status": "converted"},
+    {"index": 9, "name": "Sketch7", "status": "sketch"},
+    {"index": 10, "name": "Sweep3", "status": "converted"},
+    {"index": 11, "name": "Sketch8", "status": "sketch"},
+    {"index": 12, "name": "Sketch9", "status": "sketch"},
+    {"index": 13, "name": "Sweep4", "status": "converted"},
+    {"index": 14, "name": "Sketch10", "status": "sketch"},
+    {"index": 15, "name": "Sweep5", "status": "converted"}
+   ],
+   "proves": {
+    "sol-sweep": [2, 6, 10, 13, 15]
+   }
+  },
+  "sweep_rail": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Sketch2", "status": "sketch"},
+    {"index": 2, "name": "Sketch3", "status": "sketch"},
+    {"index": 3, "name": "Sweep1", "status": "converted"},
+    {"index": 4, "name": "Sketch4", "status": "sketch"},
+    {"index": 5, "name": "Sketch5", "status": "sketch"},
+    {"index": 6, "name": "Sketch6", "status": "sketch"},
+    {"index": 7, "name": "Sweep2", "status": "converted"},
+    {"index": 8, "name": "Sketch7", "status": "sketch"},
+    {"index": 9, "name": "Sketch8", "status": "sketch"},
+    {"index": 10, "name": "Sketch9", "status": "sketch"},
+    {"index": 11, "name": "Sweep3", "status": "fallback"}
+   ],
+   "proves": {
+    "sol-sweep": [3, 7]
+   }
+  },
+  "sweep_fallback": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Sketch2", "status": "sketch"},
+    {"index": 2, "name": "Sweep1", "status": "fallback"},
+    {"index": 3, "name": "Sketch3", "status": "sketch"},
+    {"index": 4, "name": "Sketch4", "status": "sketch"},
+    {"index": 5, "name": "Sweep2", "status": "fallback"},
+    {"index": 6, "name": "Sketch5", "status": "sketch"},
+    {"index": 7, "name": "Sketch6", "status": "sketch"},
+    {"index": 8, "name": "Sweep3", "status": "fallback"}
+   ]
+  },
+  "sweep_guide": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Sketch3", "status": "sketch"},
+    {"index": 4, "name": "Sweep1", "status": "fallback"}
+   ]
   }
  },
  "refused": {

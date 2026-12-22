@@ -97,7 +97,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-extrude-multi-sketch | Extrude: profiles of more than one sketch | - | yes | part | one `solid.extrude` for each sketch | `partial` |
 | sol-extrude-text | Extrude: a sketch text as the profile | 2 / 1 + 0 + n/c | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
 | sol-revolve | Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 4 | yes | yes | `solid.revolve` | `partial` |
-| sol-sweep | Sweep: path, guide rail, orientation, twist, taper | - | no | no | `solid.sweep` | `no-export` |
+| sol-sweep | Sweep: path, guide rail, orientation, twist, taper | - | yes | yes | `solid.sweep` | `partial` |
 | sol-sweep-guide-surface | Sweep: guide surface | - | no | no | none found | `no-sc` |
 | sol-loft | Loft: sections, rails, centerline, end conditions | - | no | no | `solid.loft` | `no-export` |
 | sol-rib | Rib | - | no | no | `solid.rib` | `no-export` |
@@ -207,6 +207,18 @@ Notes:
   - A modeled thread: SolidCraft's thread has another form (bundle `hole_modeled`, U31).
   - A target that is a body, an offset from the target, and a thread offset (U28, U29).
   A taper tapped hole takes SolidCraft's drill. No bundle holds one, and a unit test covers it.
+- **Sweep.** The add-in records the operation, the orientation, the twist, the taper and the two distances. It also records the
+  curves of the path and of the guide rail, and the picks of the profile and the participant bodies.
+  The mapper sends `solid.sweep`. The path is sketch curves of one or more sketches, or edges of one body. The profile is a
+  sketch profile or one planar face. Both orientations, the twist and a guide rail that scales or stretches the profile convert.
+  A taper of a circle at the end of a straight path becomes a `scale`. This `scale` does not follow a parameter.
+  The bundles `sweep`, `sweep_path` and `sweep_rail` prove these options. A wrong twist sign, taper or orientation fails the
+  shape check. The row stays `partial` for these cases, which fall back:
+  - A sweep over part of its path (`solid.sweep` has no distance along the path).
+  - A taper of any other profile or path (`solid.sweep` has no taper angle), and a twist or taper on both sides of the profile.
+  - A taper that needs a `scale` below 0.01 or above 100.
+  - A guide rail with no profile scaling, and a guide rail of body edges.
+  - A surface sweep, an operation that makes a new component, and a guide surface (row `sol-sweep-guide-surface`).
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.
   All 10 police embosses fall back: SolidCraft refuses each one with "the text is not fitting the selected target face",

@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Dict, List
 
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
-from ..picks import resolve_edge
+from .path_curves import curve_refs, edge_path
 from .pattern_input import (count_text, elements_of, input_params, instance_count, length_text, props, skipped_instances,
                             step)
 from .pattern_layout import clean
@@ -20,19 +20,10 @@ def _path_params(ctx: FeatureContext, curves: List[dict]) -> Dict[str, object]:
     if kinds == {"sketch_curve"}:
         if len({c["sketch_index"] for c in curves}) != 1:
             raise NotMapped("the path curves are in more than one sketch", COMMAND)
-        refs = []
-        for c in curves:
-            ref = ctx.sketch_ref(c["sketch_index"], c["curve_id"])
-            if ref is None:
-                raise NotMapped(f"the path curve {c['curve_id']} of sketch {c['sketch_index']} did not build in SolidCraft or "
-                                "has no known curve id", COMMAND)
-            refs.append(ref)
+        refs = curve_refs(ctx, curves, "path", COMMAND)
         return {"path_sketch": refs[0][0], "path": [r[1] for r in refs]}
     if kinds == {"edge"}:
-        if len({c.get("body_token") for c in curves}) != 1:
-            raise NotMapped("the path edges belong to more than one body", COMMAND)
-        points = [resolve_edge(ctx, c) for c in curves]
-        return {"path_body": ctx.bodies.sc_name(curves[0]["body_token"]), "path_edges": points}
+        return edge_path(ctx, curves, "path", COMMAND)
     raise NotMapped("the path is not all sketch curves or all edges of one body", COMMAND)
 
 

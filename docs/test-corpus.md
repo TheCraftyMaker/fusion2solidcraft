@@ -30,7 +30,11 @@ Each row is one script. "Rows" names the rows of `docs/coverage.md` that the des
 | Script | Contents | Rows |
 | --- | --- | --- |
 | `make_revolve` | Revolves: one side, two sides, symmetric, full, to a plane; axis from a sketch line, an edge, an origin axis | Revolve |
-| `make_sweep` | Sweeps: one path, a path and a guide rail, perpendicular and parallel orientation, twist, taper | Sweep |
+| `make_sweep` | Sweeps: both orientations, twist, taper | Sweep |
+| `make_sweep_path` | Sweeps along a path of two sketches, of a body edge or on both sides of the profile; a face profile; a cut | Sweep |
+| `make_sweep_rail` | Sweeps with a guide rail: scale, stretch and no scaling | Sweep |
+| `make_sweep_fallback` | Sweeps over part of the path, with a taper of a square, and as a surface | Sweep |
+| `make_sweep_guide` | A sweep with a guide surface | Sweep |
 | `make_loft` | Lofts: two and three sections, rails, a centerline, a point section, tangent end conditions | Loft |
 | `make_hole` | Holes: simple, counterbore, countersink; blind, flat, through all, to a plane and to a face | Hole |
 | `make_hole_place` | Holes at sketch points, a circle centre, an edge, offsets from edges, and with a turned direction | Hole |

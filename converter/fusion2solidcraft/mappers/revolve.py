@@ -16,9 +16,10 @@ import math
 from typing import Dict, List
 
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
-from ..picks import resolve_body, resolve_edge, resolve_face
+from ..picks import resolve_edge, resolve_face
 from ..profile_regions import sketch_regions
 from .extent_fields import angle_field, to_target
+from .feature_bodies import feature_bodies
 
 SUGGESTION = "solid.revolve"
 OPERATIONS = {"NewBody": "new", "Join": "join", "Cut": "cut", "Intersect": "intersect"}
@@ -93,18 +94,6 @@ def _extent(ctx: FeatureContext, extent: dict, solid: bool) -> Dict[str, object]
     raise NotMapped(f"the extent {kind} has no mapping", SUGGESTION if solid else "surface.revolve with an angle")
 
 
-def _bodies(ctx: FeatureContext, op: str) -> Dict[str, object]:
-    """The bodies that a join, cut or intersect changes, or the names of the bodies that a new-body revolve makes."""
-    targets = [resolve_body(ctx, p) for p in _picks(ctx, "participant")]
-    if op != "new":
-        return {"targets": targets} if targets else {"all_bodies_touched": True}
-    names = [ctx.bodies.bind(b["token"], b["name"], b.get("component")) for b in ctx.result_bodies()
-             if not ctx.bodies.has(b["token"])]
-    if len(names) == 1:
-        return {"body_name": names[0]}
-    return {"body_names": names} if names else {}
-
-
 def map_revolve(ctx: FeatureContext) -> List[dict]:
     props = ctx.feature.get("properties", {})
     ensure_complete(ctx, "revolve")
@@ -123,7 +112,8 @@ def map_revolve(ctx: FeatureContext) -> List[dict]:
     if solid:
         params["operation"] = op
     params.update(_extent(ctx, _required(props, "extent", "extent"), solid))
-    params.update(_bodies(ctx, op) if solid else {k: v for k, v in _bodies(ctx, op).items() if k.startswith("body")})
+    bodies = feature_bodies(ctx, op)
+    params.update(bodies if solid else {k: v for k, v in bodies.items() if k.startswith("body")})
     return [{"command": "solid.revolve" if solid else "surface.revolve", "params": params}]
 
 

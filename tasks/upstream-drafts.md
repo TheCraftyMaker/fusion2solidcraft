@@ -65,6 +65,9 @@ The study read only the short form for some commands. "Seen" says which form was
 | U29 | Hole up to a body, or with an offset from the target | `solid.hole` `to` takes a face, a point or a plane, and no offset | `detail: true` |
 | U30 | Hole up to an object, with a drill point | `solid.hole` `to` ends the hole flat and does not apply `tip_angle`; Fusion puts the point past the object | A 4 mm hole to a plane, 118 deg |
 | U31 | Tapped hole, modeled thread | The `modeled` thread has a different volume and area from Fusion's modeled thread | M6x1 6H, 3 mm deep |
+| U32 | Sweep over part of the path (distance) | `solid.sweep` has no distance along the path | `detail: true` |
+| U33 | Sweep with a taper angle | `solid.sweep` has a linear `scale` only, no offset of the profile | `detail: true` |
+| U34 | Sweep with a guide rail, no profile scaling | `rail_fit` is `scale` or `stretch`; both change the profile's size | `detail: true` |
 
 The text of each draft, when it is sent, follows this form:
 
