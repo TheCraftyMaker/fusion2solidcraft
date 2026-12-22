@@ -51,7 +51,14 @@ def test_distance_and_angle_chamfer(make_bundle):
 def test_distance_and_angle_without_an_expression_gives_degrees(make_bundle):
     record = chamfer_feature([edge_set(ANGLE, distance=("2 mm", 0.2), angle=("", 0.5235987755982988), is_flipped=False)])
     _, (p,) = mapped(make_bundle, record, "P")
-    assert p["angle"] == "30 deg"
+    assert p["angle"] == "30.0 deg"
+
+
+def test_an_angle_of_numbers_only_has_the_unit_that_fusion_read(make_bundle):
+    """0.5 in a design with radians is 28.6 degrees. SolidCraft reads a bare 0.5 as degrees."""
+    record = chamfer_feature([edge_set(ANGLE, distance=("2 mm", 0.2), angle=("0.5", 0.5), is_flipped=False)])
+    _, (p,) = mapped(make_bundle, record, "P")
+    assert p["angle"] == "28.647889757 deg"
 
 
 def test_distance_and_angle_flipped_chamfer_sets_flip(make_bundle):

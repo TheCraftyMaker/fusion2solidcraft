@@ -10,7 +10,6 @@ A method with no mapping, a definition that did not read, or a wrong number of e
 
 from __future__ import annotations
 
-import math
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ..context import FeatureContext, NotMapped
@@ -18,6 +17,7 @@ from ..picks import Unresolved, curve_kind, resolve_edge, resolve_face
 from ..topology import POINT_TOL_MM
 from ..units import point_mm
 from ..vectors import dot, norm, sub
+from .extent_fields import angle_field
 
 ORIGIN_PLANES = {"XY": (0.0, 0.0, 1.0), "XZ": (0.0, 1.0, 0.0), "YZ": (1.0, 0.0, 0.0)}  # SolidCraft's normals
 ORDINALS = ("One", "Two", "Three")
@@ -98,13 +98,6 @@ def _expression(definition: dict, what: str, *keys: str) -> dict:
     return chosen
 
 
-def _angle(ctx: FeatureContext, expression: dict) -> str:
-    text = (expression.get("expression") or "").strip()
-    if text:
-        return ctx.params.convert(text)
-    return f"{math.degrees(expression['value'])} deg"
-
-
 def _fraction(definition: dict) -> float:
     value = _expression(definition, "distance", "distance")["value"]
     if not 0.0 <= value <= 1.0:
@@ -132,7 +125,7 @@ def _offset(ctx, d, picks):
 def _plane_at_angle(ctx, d, picks):
     (line,) = _expect(_by_kind(picks, LINES), 1, "plane at an angle")
     (base,) = _expect(_by_kind(picks, PLANES), 1, "plane at an angle")
-    angle = _angle(ctx, _expression(d, "angle", "angle"))
+    angle = angle_field(ctx, _expression(d, "angle", "angle"))
     return "construct.plane.at_angle", {"angle": angle, "axis": _ref(ctx, line), "base": _ref(ctx, base)}
 
 
@@ -153,7 +146,7 @@ def _tangent(ctx, d, picks):
         params["reference"] = _ref(ctx, others[0])
     angle = d.get("expressions", {}).get("angle")
     if angle and abs(angle["value"]) > 1e-12:
-        params["angle"] = _angle(ctx, angle)
+        params["angle"] = angle_field(ctx, angle)
     return "construct.plane.tangent", params
 
 
