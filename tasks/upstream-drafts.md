@@ -30,7 +30,7 @@ Drafts U8 to U18 come from the coverage study (`docs/coverage.md`).
   `body.repair` cannot clear it, and every later operation on the body is refused. Ask for: an operation that accepts such
   an input, or a repair. Needs: the sketch as a repro (`results/112.step` and the Sketch25 curves).
 - **U7. `solid.fillet` parameter `edge_radii` has no description.** The full parameter notes (`detail: true`) still do not
-  explain it. The converter uses it with `tangent_chain: false` (README, "Fillets with several edge sets").
+  explain it. The converter uses it with `tangent_chain: false` (`docs/conversion-rules.md`, "Fillets with several edge sets").
 - **U19. Delete Face grows the chain too far.** For items 137 and 139, `face.delete` asks for the whole tangent chain of
   rounds. The chain that it removes is far larger than the three faces that Fusion removes. Needs: a repro.
 

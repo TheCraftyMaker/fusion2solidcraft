@@ -1,205 +1,142 @@
 # fusion2solidcraft
 
-A Fusion add-in that exports a design as a `fusion-bundle/1` file, and a Python converter that rebuilds it in SolidCraft.
+## What it does
 
-## Layout
+fusion2solidcraft moves a design from Autodesk Fusion to SolidCraft and keeps its feature history. You get sketches, parameters and
+features that you can still edit, not one fixed solid.
 
-- `addin/FusionBundleExport/` - the Fusion add-in (runs in Fusion's Python).
-- `converter/fusion2solidcraft/` - the converter. It uses only the Python standard library.
-- `tests/` - the test suite.
-- `docs/specs/` - the bundle design. `docs/research/` - the options study.
-- `tasks/` - the task plan and lessons.
+It has two parts:
 
-## Install the add-in in Fusion
+- A Fusion add-in exports the open design to a `.fusion-bundle` file.
+- A command-line converter builds the design again in SolidCraft, one timeline item at a time, and saves a `.sc` file.
 
-1. Open Fusion. Press Shift+S to open Scripts and Add-Ins.
-2. Open the Add-Ins tab. Click the green plus icon and choose "Script or add-in from device".
-3. Select the folder `addin/FusionBundleExport`.
-4. Select the add-in in the list and click Run. Select "Run on Startup" to load it each time Fusion starts.
+The converter compares each rebuilt feature with the result in Fusion. When it cannot rebuild a feature, it imports the bodies that
+Fusion made at that point. This is a fallback: the shape is there, but you cannot edit that feature in SolidCraft. A report lists what
+happened to each timeline item.
 
-The command "Export Fusion bundle" is now in the Scripts and Add-Ins panel of the Design workspace.
+## Prerequisites
 
-## Export a bundle from Fusion
+- Autodesk Fusion, to export the design.
+- [SolidCraft](https://github.com/tangency-labs/solidcraft) 0.60.1 or later. The tests use 0.68.0. The converter starts `solidcraft-cli`,
+  which must be on your `PATH`.
+- Python 3.9 or later. The converter needs no other Python packages.
+- Windows. The project is not tested on macOS or Linux.
 
-1. Open the design. Fix each timeline item that shows an error or a warning. The add-in refuses a design with a broken item.
-2. Run "Export Fusion bundle".
-3. Choose a file name. The file ends with `.fusion-bundle`.
-4. Wait for the progress dialog to close. Click Cancel to stop. A stopped export is incomplete, and the converter refuses it.
+## How to use it
 
-After an export, Fusion shows the design as modified, because the add-in moved the timeline marker.
-Close the design and click "Don't save".
+### Install
 
-## Convert a bundle
+1. Download or clone this repository.
+2. Open PowerShell in the repository folder and install the converter:
 
-```powershell
-python -m fusion2solidcraft convert <bundle> <out.sc> --report <report.json>
-```
+   ```powershell
+   python -m pip install .
+   ```
 
-Run the command from the `converter` folder, or add that folder to `PYTHONPATH`. The default report is `<out>.report.json`.
-The converter starts a headless `solidcraft-cli`. Use `--cli <program>` to name a different program.
-The converter needs SolidCraft 0.60.1 or later and refuses an older `solidcraft-cli`. The acceptance runs use 0.68.0.
+3. In Fusion, press Shift+S to open Scripts and Add-Ins.
+4. On the Add-Ins tab, click the green plus icon and choose "Script or add-in from device".
+5. Select the folder `addin/FusionBundleExport`.
+6. Select the add-in in the list and click Run. To load it each time Fusion starts, select "Run on Startup".
 
-To use the running SolidCraft app, set `SOLIDCRAFT_CONNECT` to the host and port of the app, then add `--connect`:
+### In Fusion: export the design
 
-```powershell
-$env:SOLIDCRAFT_CONNECT = "localhost:<port>"
-python -m fusion2solidcraft convert <bundle> <out.sc> --connect
-```
+1. Open the design.
+2. Fix each timeline item that shows an error or a warning. The add-in refuses a design with a broken item.
+3. In the Design workspace, open the Scripts and Add-Ins panel and click "Export Fusion bundle".
+4. Choose a file name and wait until the progress dialog closes. If you click Cancel, the bundle is incomplete and the converter
+   refuses it.
+5. Close the design without saving. Fusion shows it as changed because the add-in moved the timeline marker.
 
-If the app needs a token, set `SOLIDCRAFT_TOKEN`. The converter passes the token to `solidcraft-cli` as `--token`.
-Other processes on the computer can read a `--token` value on a command line. Use the variable on a computer that you trust.
+### In PowerShell: convert the bundle
 
-### Join with several profiles
-
-Fusion makes a separate body of each profile group of a Join extrude that touches nothing. SolidCraft's join keeps such a
-piece inside the target body, and its `touching` options do not change that. The converter joins the profiles that touch a
-target, or that meet a profile that does, and builds each other profile with `operation: new`. It finds the touching profiles
-with a probe: it joins the profiles in a checkpoint, counts the shells of the design, and goes back. When the shells cannot
-be read or SolidCraft refuses the probe, the extrude stays one join and the usual check decides whether it converts.
-
-### Extrudes with several sketches and thin walls
-
-SolidCraft takes one sketch, or one kind of profile, in each extrude call. A join or cut that has several becomes one call for
-each. A new body does the same when each result body lies over the profiles of only one call. Sketches that face opposite
-ways fall back, and so does a one-sided thin wall on open curves of several sketches.
-
-For a thin extrude of an open curve, SolidCraft and Fusion can use opposite sides of the curve. The converter tries both sides
-and keeps the one that has the shape of Fusion's result.
-
-### Fillets with several edge sets
-
-Fusion blends all edge sets of a fillet together. The converter sends one `solid.fillet` with the edges of every set and
-gives each edge the radius of its set in `edge_radii`. SolidCraft takes `edge_radii` only with `tangent_chain: false`, so the
-converter does not grow the chain: it uses the edges that the add-in recorded. An edge that Fusion added to the chain and
-the add-in did not record stays sharp. The check after the step (volume, area and bounding box) can miss a very short edge.
-A fillet with one set keeps the plain `radius`. SolidCraft refuses a radius that takes the whole of a face
-it rolls on, and a fillet that it refuses stays a fallback.
-
-### Sketch text
-
-The bundle records a text with its words, height, angle and font, and no position. The converter finds the construction text
-box that Fusion draws around the text and draws the text centred on the middle of that box. It then moves the text so that its
-ink is centred there. A sketch with a text is built turned over (its frame turns 180 degrees about its x axis), because that
-is the frame in which SolidCraft draws the letters that Fusion extrudes. An extrude that picks the text uses
-`profiles: {type: text_regions}`. A text with no text box is not drawn, and the features that use it fall back.
-
-### Face picks
-
-A face pick is a world point that SolidCraft snaps to the nearest face. The converter sends the point only when it is on no
-other face. It accepts a Fusion NURBS face that matches one analytic face at the point (areas within 1 %). It replaces a point
-on the edge between two faces with the centroid of the matching face. A pick that stays unclear makes the feature fall back.
-
-### Derive and hidden bodies
-
-A Derive imports its bodies from the STEP data. When that data holds more bodies than the record lists, the converter imports
-only the derived body, found by its name. A Move of a hidden body works on the imported body.
-
-### Construction geometry
-
-Construction planes, axes and points convert for the methods that the add-in records. The other methods fall back.
-`docs/coverage.md` lists each method.
-
-### Dimension formulas
-
-A dimension that names parameters or units goes to SolidCraft as an expression, so it stays linked to the parameter. A formula
-of numbers only takes the unit that makes it equal the recorded value. When no unit fits, or SolidCraft refuses the
-expression, the dimension gets the recorded value and a loss.
-
-### Suppressed items
-
-A suppressed feature or sketch is built at its place in the timeline and then suppressed with `timeline.suppress`, so that you
-can turn it on later. A design with components keeps the old result: the item falls back and changes nothing.
-
-### Results on the Minipolis designs
-
-On SolidCraft 0.68.0 the police station "Body" gives 121 converted items, 67 fallbacks and 48 sketches. The gas station "Body"
-gives 108, 48 and 37. Chassis gives 41, 22 and 10. Each final compare with `export.step` agrees.
-`docs/acceptance-v1.md` has the details, and `docs/coverage.md` lists what converts.
-
-### The shape check
-
-After a feature, the converter compares the bodies with Fusion's result: face and edge counts, volume, area and bounding box.
-Then it compares the shape with `inspect.compare` for every feature that has a Fusion result. A mirrored result, or a result
-with two values swapped, can have the same counts, volume, area and box as Fusion's result, and only the surfaces show it.
-A feature whose mapper already compared the shape of its steps (a chamfer or fillet with an orientation probe) is not
-compared a second time, unless the counts differ.
-The feature passes when the surface deviation is 0.01 mm or less in both directions and the bounding box agrees to 0.01 mm.
-The report keeps each difference in `warnings`.
-
-### Sketch regions
-
-A projected edge that repeats a curve already in the sketch is drawn once. An edge is projected only when its ends match
-the recorded curve. An offset chain whose open end Fusion moved onto another curve is drawn as Fusion recorded it.
-
-### Fallback bodies and components
-
-The converter keeps the Fusion component of each body. When a feature falls back, it imports Fusion's result bodies from
-`results/<index>.step`. `file.insert_step` puts an import in a new component named after the file. The converter makes the
-import an independent copy (`link: false`), moves the import feature into the Fusion component with
-`component.move_features`, and deletes the empty import component. The bodies then sit directly in their component, and
-the geometry stays where it is in the world.
-The import feature takes the name of the Fusion timeline item. When a feature, a sketch or a component already has that name,
-the feature gets `<name> (2)`, `(3)` and so on, as a body does.
-A body of the Fusion root design, and a body of a derive, go to the root.
-When SolidCraft refuses the move, which it does for a component that has more than one placement, the import stays in its own component.
-
-### Exit codes
-
-- 0: done. The code is also 0 when the final compare with `export.step` differs. The console and the report show the difference.
-- 2: the converter refused the bundle (a broken item, an incomplete export, an unknown format, or an invalid file).
-- 1: any other error. The converter writes no `<out.sc>` file in this case.
-
-### The report
-
-The report is a JSON file. It holds these keys:
-
-- `items`: one entry for each timeline item, with its index, name, and status (`converted`, `fallback`, `sketch`, or `suppressed`).
-  Each entry has its losses. A loss has a code, a message, and a suggestion.
-- `counts`, `efficiency`, and `solid_efficiency`: the number of items for each status, and the share of items that converted.
-- `final_check`: the compare with `export.step`, with `ok`, `reasons`, and `notes`.
-- `warnings`: the conversion rules that the converter turned off, and the items where the fallback imported nothing.
-  It also holds the face and edge count differences of each feature that passed the shape compare, and each sketch,
-  fallback body or derived body that has a different name in SolidCraft.
-- `error`: the reason, when the conversion stopped.
-
-## Add a feature type
-
-Each feature type has its own files in the add-in, the schema and the mappers. A new type does not change a shared file.
-
-1. In the add-in, create `addin/FusionBundleExport/fusion_bundle_export/features/<type>.py`. Write a function
-   `register(readers)`. Call `readers.add("<Type>", read=..., picks=[...])`. The function `read(reader, feature)` returns the
-   properties record. Each pick is an `(attribute, role)` pair. Both arguments are optional. The add-in finds the new module
-   by itself. A module name that starts with `_` is not registered.
-2. In the converter, create `converter/fusion2solidcraft/schema/features/<type>.schema.json`. The file has the keys
-   `feature_type`, `properties` (the schema of the properties record) and, if needed, `definitions`.
-   `json_schema.load_schema("feature")` joins the file with `schema/feature.schema.json`. The shared definitions `expression`,
-   `linked_feature` and `construction_definition` are in that base file.
-3. In the converter, create a mapper module in `converter/fusion2solidcraft/mappers/` with a function `register(mappers)`.
-   The function sets `mappers["<Type>"]` to the mapper. The converter finds the new module by itself. A module without
-   `register` is a helper and is not registered. A type that two modules register stops the converter at import.
-4. Add tests for each step. The suite then shows that the three parts agree.
-
-## Tests
-
-Run from the repository root. No install is needed. The file `pyproject.toml` sets the import paths.
+Run the converter with the bundle and the name of the new SolidCraft file:
 
 ```powershell
-python -m pip install pytest
-python -m pytest
+fusion2solidcraft convert my-design.fusion-bundle my-design.sc
 ```
 
-Tests marked `fusion` need Fusion and run only when `F2S_FUSION=1`. Tests marked `solidcraft` need `solidcraft-cli` on the PATH.
+The converter prints each timeline item, then a summary. It writes two files:
 
-## Lint
+- `my-design.sc` is the SolidCraft design.
+- `my-design.sc.report.json` is the report.
 
-Pylint checks the converter and the add-in. The rules are in `pyproject.toml`, and `.github/workflows/lint.yml` runs the same
-command on GitHub. Dependabot (`.github/dependabot.yml`) looks each week for new versions of Pylint and of the GitHub actions.
+These options are available:
 
-```powershell
-python -m pip install ".[lint]"
-pylint converter/fusion2solidcraft addin/FusionBundleExport/fusion_bundle_export addin/FusionBundleExport/FusionBundleExport.py
-```
+| Option | Use |
+| --- | --- |
+| `--report <file>` | Write the report to a different file. |
+| `--cli <program>` | Use a `solidcraft-cli` that is not on your `PATH`. |
+| `--connect` | Build the design in the SolidCraft app that is open. See [Use the open app](docs/conversion-rules.md#use-the-open-app). |
 
-## License
+### In SolidCraft: check the result
 
-MIT.
+1. Open `my-design.sc`.
+2. Look at the end of the converter output. "final compare with export.step: agrees" means that the bodies match the ones in Fusion.
+   "differs" means that a body is missing or has another shape, and the converter prints the reason.
+3. Read the warnings, and find the items with the status `fallback` in the report. In SolidCraft, a fallback is an import with the name
+   of the Fusion timeline item.
+4. If you need to edit a fallback, model that feature again in SolidCraft.
+
+[Conversion rules](docs/conversion-rules.md) explains the report, the exit codes and how the converter treats each kind of feature.
+
+## Not supported yet
+
+These features become a fallback. SolidCraft can refuse a fallback import. The body is then missing, and the converter tells you.
+
+- Solid features: rib, web, thread, box, cylinder, sphere, torus, coil, pipe, draft, scale, split face, replace face, thicken,
+  boundary fill, plastic boss and rule fillet.
+- Surface features, except some surface extrudes.
+- Sheet metal.
+- Form (T-spline), mesh and volumetric features. There is no plan to convert these.
+
+These features convert, but some of their options fall back:
+
+- Hole: modeled threads.
+- Sweep: partial paths, most tapers and guide surfaces.
+- Loft: rails, closed lofts, and tangent or direction end conditions.
+- Fillet: full round, G2, setback corners, and a variable radius with points between the ends.
+- Shell: rounded, or a different thickness inside and outside.
+- Emboss: a simple emboss converts, but the ones in larger designs often fall back.
+
+These parts of a design are left out:
+
+- Joints, rigid groups, motion links and contact sets.
+- Materials and appearances.
+- Configurations.
+- Timeline groups, text parameters and driven dimensions.
+- The nesting of components inside components, and external components that are not a Derive.
+
+A design without a timeline (direct design) is not supported. Fusion can also stop responding during the export of a very large sketch.
+
+[Coverage](docs/coverage.md) lists every feature and option with its status.
+
+## Contributing
+
+Bug reports and pull requests are welcome. In a bug report, give the Fusion feature, the message from the report and, if you can share
+it, a small bundle that shows the problem.
+
+To change the code:
+
+1. Create a branch.
+2. Write a test that fails, then make the change. To add a feature, follow [Add a feature type](docs/add-a-feature-type.md).
+3. Run the tests from the repository folder:
+
+   ```powershell
+   python -m pip install pytest
+   python -m pytest
+   ```
+
+   Tests that need `solidcraft-cli` run only when it is on your `PATH`. Tests that need Fusion run only when `F2S_FUSION` is `1`.
+
+4. Run Pylint, which also runs on GitHub:
+
+   ```powershell
+   python -m pip install ".[lint]"
+   pylint converter/fusion2solidcraft addin/FusionBundleExport/fusion_bundle_export addin/FusionBundleExport/FusionBundleExport.py
+   ```
+
+5. If a feature or an option now converts, update [Coverage](docs/coverage.md). [Test corpus](docs/test-corpus.md) explains how to add a
+   test design.
+6. Open a pull request.
+
+The add-in is in `addin/`, the converter in `converter/` and the tests in `tests/`. The project has the [MIT license](LICENSE).
