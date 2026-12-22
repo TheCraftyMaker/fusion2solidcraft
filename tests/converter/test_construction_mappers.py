@@ -107,6 +107,13 @@ def test_angle_plane_about_a_construction_axis_with_an_angle_parameter(make_bund
     assert p["axis"] == "Axis1" and p["angle"] == "tilt" and p["base"] == "XZ"
 
 
+def test_angle_plane_with_an_angle_of_numbers_only(make_bundle):
+    record = plane_record("AtAngle", [axis("linearEntity", "Axis1"), plane("planarEntity", "XY")],
+                          {"angle": expr("0.5", 0.5)})
+    (_, p), = steps(make_bundle, record)
+    assert p["angle"] == "28.647889757 deg"
+
+
 def test_midplane_of_two_planes(make_bundle):
     record = plane_record("Midplane", [plane("planarEntityOne", "XY"), plane("planarEntityTwo", "Plane1")])
     assert steps(make_bundle, record) == [("construct.plane.midplane",

@@ -24,7 +24,9 @@ def norm_type(name: str) -> str:
 
 
 def xy(p) -> List[float]:
-    return point_mm(list(p)[:2])
+    """A sketch point in mm, with 12 decimals. SolidCraft treats two lines as parallel only within about 1e-9 rad, and the
+    9 decimals of `point_mm` can tilt a short line by more than that."""
+    return [round(c * 10.0, 12) + 0.0 for c in list(p)[:2]]
 
 
 _FULL_TURN_TOL = 1e-6  # rad: a sweep this close to 2 pi is a full ellipse that the recorded angles rounded
