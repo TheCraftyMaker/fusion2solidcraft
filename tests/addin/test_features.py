@@ -89,6 +89,21 @@ def _fillet():
                   edgeSets=fx.Coll([es]))
 
 
+def _chamfer_sets():
+    b = fx.body()
+    equal = fx.Obj("EqualDistanceChamferEdgeSet", distance=param("cham_d", 0.1), isTangentChain=False,
+                   edges=fx.Coll([fx.edge(b)]))
+    two = fx.Obj("TwoDistancesChamferEdgeSet", distanceOne=param("1 mm", 0.1), distanceTwo=param("3 mm", 0.3),
+                 isFlipped=True, isTangentChain=True, edges=fx.Coll([fx.edge(b), fx.edge(b)]))
+    angled = fx.Obj("DistanceAndAngleChamferEdgeSet", distance=param("2 mm", 0.2), angle=param("30 deg", 0.5236),
+                    isFlipped=False, isTangentChain=False, edges=fx.Coll([fx.edge(b)]))
+    return fx.Coll([equal, two, angled])
+
+
+def _chamfer():
+    return fx.Obj("ChamferFeature", cornerType=1, edgeSets=_chamfer_sets())
+
+
 PER_TYPE = [
     ("Fillet", _fillet, {"fillet_feature_type": "Standard", "is_g2": False, "is_tangent_chain": True}, 2),
     ("Shell", lambda: fx.Obj("ShellFeature", shellType=0, insideThickness=param("body_wall_thickness", 0.2),
@@ -114,6 +129,7 @@ PER_TYPE = [
                               profiles=fx.Coll([fs.profile()])),
      {"depth": {"expression": "0.5 mm", "value": 0.05}}, 2),
     ("CopyPasteBody", lambda: fx.Obj("CopyPasteBody", sourceBody=fx.body("A")), {}, 1),
+    ("Chamfer", _chamfer, {"corner_type": "Miter"}, 4),
 ]
 
 
@@ -136,6 +152,19 @@ def test_move_transform_and_fillet_edges_and_body_picks():
     assert [p["role"] for p in fil["picks"]] == ["edges.0", "edges.0"]
     assert fil["properties"]["edge_sets"] == [{"type": "ConstantRadiusFilletEdgeSet", "continuity": "Tangent",
                                                "radius": {"expression": "1 mm", "value": 0.1}}]
+
+
+def test_chamfer_records_each_edge_set_with_its_own_values_and_picks():
+    rec = read_feature(3, "Chamfer1", "Chamfer", _chamfer())
+    check_schema(rec)
+    equal, two, angled = rec["properties"]["edge_sets"]
+    assert equal == {"type": "EqualDistanceChamferEdgeSet", "distance": {"expression": "cham_d", "value": 0.1},
+                     "distance_two": None, "angle": None, "is_flipped": None, "is_tangent_chain": False}
+    assert two["type"] == "TwoDistancesChamferEdgeSet" and two["is_flipped"] is True and two["is_tangent_chain"] is True
+    assert two["distance"] == {"expression": "1 mm", "value": 0.1}
+    assert two["distance_two"] == {"expression": "3 mm", "value": 0.3} and two["angle"] is None
+    assert angled["angle"] == {"expression": "30 deg", "value": 0.5236} and angled["distance_two"] is None
+    assert [p["role"] for p in rec["picks"]] == ["edges.0", "edges.1", "edges.1", "edges.2"]
 
 
 def test_a_failed_property_read_is_recorded_not_raised():

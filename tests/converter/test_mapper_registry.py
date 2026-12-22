@@ -10,7 +10,7 @@ from fusion2solidcraft.mappers import MAPPERS, build
 
 def test_registry_holds_every_mapper_type():
     assert sorted(MAPPERS) == sorted([
-        "Combine", "ConstructionAxis", "ConstructionPlane", "ConstructionPoint", "CopyPasteBody", "DeleteFace",
+        "Chamfer", "Combine", "ConstructionAxis", "ConstructionPlane", "ConstructionPoint", "CopyPasteBody", "DeleteFace",
         "Derive", "Emboss", "Extrude", "Fillet", "Move", "Occurrence", "OffsetFaces", "Remove", "Shell", "SplitBody",
     ])
 

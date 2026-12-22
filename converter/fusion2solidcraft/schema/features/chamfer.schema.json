@@ -1,0 +1,117 @@
+{
+  "$comment": "Feature type Chamfer: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Chamfer",
+  "properties": {
+    "$comment": "The properties of a Chamfer feature, as features/chamfer.py writes them. corner_type is the name of",
+    "$comment2": "Fusion's ChamferCornerTypes value, or its number when the name is not in the add-in's table. Each edge",
+    "$comment3": "set has its class name. distance is the only distance of an equal-distance set and the first of a",
+    "$comment4": "two-distances set. A member that the set type does not have is null.",
+    "type": "object",
+    "properties": {
+      "corner_type": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Chamfer",
+                  "Miter",
+                  "Blend"
+                ]
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        ]
+      },
+      "edge_sets": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "type",
+            "distance",
+            "distance_two",
+            "angle",
+            "is_flipped",
+            "is_tangent_chain"
+          ],
+          "properties": {
+            "type": {
+              "type": "string"
+            },
+            "distance": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/expression"
+                }
+              ]
+            },
+            "distance_two": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/expression"
+                }
+              ]
+            },
+            "angle": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/expression"
+                }
+              ]
+            },
+            "is_flipped": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "is_tangent_chain": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "$comment5": "No key is required: a bundle of an older add-in has a Chamfer with no properties, and the mapper makes it a fallback."
+  }
+}

@@ -14,6 +14,7 @@ EXPECTED_PICK_FIELDS = {
     "Remove": [("itemToRemove", "item")],
     "Combine": [("targetBody", "target"), ("toolBodies", "tools")],
     "Fillet": [("edgeSets", "edges")],
+    "Chamfer": [("edgeSets", "edges")],
     "Shell": [("inputEntities", "inputs")],
     "DeleteFace": [("deletedFaces", "faces")],
     "Move": [("inputEntities", "inputs")],
@@ -21,7 +22,7 @@ EXPECTED_PICK_FIELDS = {
     "Emboss": [("inputFaces", "faces"), ("profiles", "profiles")],
     "CopyPasteBody": [("sourceBody", "source")],
 }
-EXPECTED_READERS = {"Extrude", "Fillet", "Shell", "Emboss", "SplitBody", "Combine", "OffsetFaces", "Move"}
+EXPECTED_READERS = {"Extrude", "Fillet", "Chamfer", "Shell", "Emboss", "SplitBody", "Combine", "OffsetFaces", "Move"}
 
 
 def test_registry_builds_the_pick_fields_of_every_type():

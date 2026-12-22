@@ -9,7 +9,7 @@ from fusion2solidcraft.json_schema import join_feature_schema, load_schema
 SCHEMA_DIR = Path(fusion2solidcraft.__file__).parent / "schema"
 TYPES = [
     "Extrude", "Fillet", "Shell", "OffsetFaces", "DeleteFace", "SplitBody", "Combine", "Move", "Remove",
-    "CopyPasteBody", "Emboss", "Derive", "Occurrence", "ConstructionPlane", "ConstructionAxis", "ConstructionPoint",
+    "CopyPasteBody", "Emboss", "Chamfer", "Derive", "Occurrence", "ConstructionPlane", "ConstructionAxis", "ConstructionPoint",
 ]
 BASE = {
     "type": "object",

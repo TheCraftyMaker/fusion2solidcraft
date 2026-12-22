@@ -138,14 +138,14 @@ def pick_reader(kind):
 
 
 def read_picks(feature, fields):
-    """Returns (picks, unreadable). fields is a list of (attribute, role). A fillet edge set gives its edges.
+    """Returns (picks, unreadable). fields is a list of (attribute, role). A fillet or chamfer edge set gives its edges.
 
     unreadable lists the type names of picked entities that have no record kind, so the converter can report them."""
     picks, unreadable = [], []
     for attr, role in fields:
         for n, entity in enumerate(as_list(getattr(feature, attr))):
             kind = short_type(entity)
-            if kind.endswith("FilletEdgeSet"):
+            if kind.endswith("EdgeSet"):
                 picks.extend(edge_pick(e, "%s.%d" % (role, n)) for e in as_list(entity.edges))
             elif kind in _READERS:
                 try:

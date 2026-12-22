@@ -8,10 +8,10 @@ from fusion2solidcraft.bundle import BundleRefused, load_bundle
 BUNDLES = Path(__file__).resolve().parents[1] / "fixtures" / "bundles"
 
 HEALTHY = [
-    "sketch", "extrude", "split_body", "remove", "combine", "fillet", "fillet_asymmetric", "fillet_chord", "fillet_g2",
-    "fillet_orientation",
-    "fillet_variable", "shell", "shell_both", "delete_face", "move", "offset_faces", "emboss", "copy_paste_body",
-    "components", "construction_plane", "timeline", "construction",
+    "sketch", "extrude", "split_body", "remove", "combine", "fillet", "fillet_asymmetric", "fillet_chord",
+    "fillet_g2", "fillet_orientation", "fillet_variable", "shell", "shell_both", "delete_face", "move",
+    "offset_faces", "emboss", "copy_paste_body", "components", "construction_plane", "timeline", "construction",
+    "chamfer", "chamfer_two_distances", "chamfer_angle", "chamfer_sets", "chamfer_corner", "chamfer_orientation",
 ]
 
 
