@@ -567,22 +567,23 @@ an appearance or a folder.
 
 ## Minipolis designs
 
-Three designs have a count in the tables above. Their results on SolidCraft 0.68.0:
+Three designs have a count in the tables above. Their results on SolidCraft 0.69.1:
 
 - **Police station "Body".** 236 timeline items: 122 converted, 66 fallback, 48 sketches. The final compare passes.
 - **Gas station "Body" (v58).** 193 timeline items: 108 converted, 48 fallback, 37 sketches. The final compare passes.
   13 bodies are hidden in Fusion.
-- **Chassis (v26).** 73 timeline items: 41 converted, 22 fallback, 10 sketches. The final compare passes. Of the fallbacks,
-  6 are picks that do not resolve, 7 are SolidCraft refusals (Chamfer4 is one of them), 5 fail because the body Chassis
-  already fails SMLib's check before the feature (items 22, 51, 52, 57 and 61), 2 have no mapping (rounded Shell, a sketch
+- **Chassis (v26).** 73 timeline items: 43 converted, 20 fallback, 10 sketches. The final compare passes. Of the fallbacks,
+  6 are picks that do not resolve, 7 are SolidCraft refusals (Chamfer4 is one of them), 3 fail because the body Chassis
+  already fails SMLib's check before the feature (items 22, 57 and 61), 2 have no mapping (rounded Shell, a sketch
   curve that is not extended), and Extrude4 (item 48) falls back because
   the mapper does not draw the text of Sketch4. SolidCraft also refuses all booleans on the body Chassis at that item.
   Chamfer3 (item 43) falls back because Fusion reports no edges
   for its two edge sets, with the marker before the item or after it. The add-in lists such an edge set as unreadable,
   and the fallback message names it. The two faces that the feature created are the only trace of the edges.
-  The 5 items depend on one refusal. SolidCraft cannot cut Extrude10 natively: two of its four tool faces have edges 3e-5 mm
+  Item 22 depends on one refusal. SolidCraft cannot cut Extrude10 natively: two of its four tool faces have edges 3e-5 mm
   from edges of the body, and SMLib cannot relate them. The fallback then imports Fusion's body, which holds edges shorter
-  than 0.005 mm, so SMLib's check fails it. `body.repair` cannot fix this.
+  than 0.005 mm, so SMLib's check fails it. `body.repair` cannot fix this,
+  and a second import at a finer tolerance does not help this body. That import does repair the body for items 51 and 52.
 
 Three designs have no count:
 

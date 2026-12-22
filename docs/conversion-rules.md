@@ -156,6 +156,6 @@ The loss of the item names these bodies, and the conversion goes on. The final c
 
 ## Results on the Minipolis designs
 
-On SolidCraft 0.68.0 the police station "Body" gives 122 converted items, 66 fallbacks and 48 sketches. The gas station "Body"
-gives 108, 48 and 37. Chassis gives 41, 22 and 10. Each final compare with `export.step` agrees.
+On SolidCraft 0.69.1 the police station "Body" gives 122 converted items, 66 fallbacks and 48 sketches. The gas station "Body"
+gives 108, 48 and 37. Chassis gives 43, 20 and 10. Each final compare with `export.step` agrees.
 [Acceptance results](acceptance-v1.md) has the details, and [Coverage](coverage.md) lists what converts.
