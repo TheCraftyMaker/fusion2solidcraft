@@ -1,7 +1,7 @@
 """Body operations: Remove, Combine, Move and Copy/Paste Body. Split Body is in split_body.py.
 
 The records are the add-in's records, pinned by combine_properties, move_properties, remove_properties and
-copy_paste_body_properties in schema/features/copy_paste_body.schema.json. Bodies are found by their native token (picks.resolve_body).
+copy_paste_body_properties in schema/features/copy_paste_body.schema.json. Bodies are found by their native token (picks.resolve_bodies).
 A record that the add-in could not read, or that has a picked entity with no record kind (`unreadable_picks`), makes
 the feature fall back: the selection is not complete.
 """
@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional
 
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
-from ..picks import resolve_body
+from ..picks import resolve_bodies, resolve_body
 from ..units import cm_to_mm
 
 COMBINE_OPERATIONS = {"Join": "join", "Cut": "cut", "Intersect": "intersect"}
@@ -33,7 +33,7 @@ def map_remove(ctx: FeatureContext) -> List[dict]:
     picks = ctx.body_picks("item")
     if not picks:
         raise NotMapped("the remove records no body", "solid.remove")
-    names = [resolve_body(ctx, p) for p in picks]
+    names = resolve_bodies(ctx, picks)
     for pick in picks:
         token = _token(ctx, pick)
         if token:
@@ -57,7 +57,7 @@ def map_combine(ctx: FeatureContext) -> List[dict]:
         raise NotMapped(f"the combine records {len(targets)} target bodies and {len(tools)} tool bodies, "
                         "not one target and at least one tool", "solid.combine")
     params: Dict[str, object] = {"name": ctx.feature["name"], "target": resolve_body(ctx, targets[0]),
-                                 "tools": [resolve_body(ctx, p) for p in tools], "operation": operation}
+                                 "tools": resolve_bodies(ctx, tools), "operation": operation}
     if props["is_keep_tool_bodies"]:
         params["keep_tools"] = True
     return [{"command": "solid.combine", "params": params}]
@@ -71,7 +71,7 @@ def map_move(ctx: FeatureContext) -> List[dict]:
     picks = ctx.feature.get("picks", [])
     if not picks or any(p.get("kind") != "body" for p in picks):
         raise NotMapped("the move picks something other than bodies", "solid.move on faces or sketches")
-    params: Dict[str, object] = {"name": ctx.feature["name"], "bodies": [resolve_body(ctx, p) for p in picks]}
+    params: Dict[str, object] = {"name": ctx.feature["name"], "bodies": resolve_bodies(ctx, picks)}
     shift = [cm_to_mm(m[3]), cm_to_mm(m[7]), cm_to_mm(m[11])]
     rotation = m[0:3] + m[4:7] + m[8:11]
     if all(abs(a - b) < 1e-12 for a, b in zip(rotation, [1, 0, 0, 0, 1, 0, 0, 0, 1])):

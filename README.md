@@ -16,22 +16,42 @@ happened to each timeline item.
 
 ## Prerequisites
 
-- Autodesk Fusion, to export the design.
-- [SolidCraft](https://github.com/tangency-labs/solidcraft) 0.60.1 or later. The tests use 0.68.0. The converter starts `solidcraft-cli`,
-  which must be on your `PATH`.
+You can convert on Windows, macOS and Linux. You need:
+
+- Autodesk Fusion on Windows or macOS, to export the design. Fusion does not run on Linux. There, export the design on another computer
+  and copy the bundle.
+- [SolidCraft](https://github.com/tangency-labs/solidcraft/blob/HEAD/docs/downloads.md) 0.60.1 or later. The tests use 0.68.0.
+- `solidcraft-cli`, the command-line program of SolidCraft. If your installation does not have it, get the `solidcraft-cli` archive for
+  your system from the [releases page](https://github.com/tangency-labs/solidcraft/releases). Put it on your `PATH`, or give its
+  location with `--cli`.
 - Python 3.9 or later. The converter needs no other Python packages.
-- Windows. The project is not tested on macOS or Linux.
+
+Complete conversions are tested on Windows only.
 
 ## How to use it
 
 ### Install
 
 1. Download or clone this repository.
-2. Open PowerShell in the repository folder and install the converter:
+2. Open a terminal in the repository folder and install the converter.
+
+   On Windows, in PowerShell:
 
    ```powershell
    python -m pip install .
    ```
+
+   On macOS and Linux, in a virtual environment:
+
+   ```sh
+   python3 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install --upgrade pip
+   python -m pip install .
+   ```
+
+   Some older versions of pip install an empty package, so do not skip the upgrade. On Debian and Ubuntu, first install the package
+   `python3-venv`. In each new terminal, run the `source` line again before you use the converter.
 
 3. In Fusion, press Shift+S to open Scripts and Add-Ins.
 4. On the Add-Ins tab, click the green plus icon and choose "Script or add-in from device".
@@ -47,11 +67,11 @@ happened to each timeline item.
    refuses it.
 5. Close the design without saving. Fusion shows it as changed because the add-in moved the timeline marker.
 
-### In PowerShell: convert the bundle
+### In a terminal: convert the bundle
 
-Run the converter with the bundle and the name of the new SolidCraft file:
+Run the converter with the bundle and the name of the new SolidCraft file. The command is the same on each system:
 
-```powershell
+```sh
 fusion2solidcraft convert my-design.fusion-bundle my-design.sc
 ```
 
@@ -83,7 +103,7 @@ These options are available:
 
 These features become a fallback. SolidCraft can refuse a fallback import. The body is then missing, and the converter tells you.
 
-- Solid features: rib, web, thread, box, cylinder, sphere, torus, coil, pipe, draft, scale, split face, replace face, thicken,
+- Solid features: rib, web, box, cylinder, sphere, torus, coil, pipe, draft, scale, split face, replace face, thicken,
   boundary fill, plastic boss and rule fillet.
 - Surface features, except some surface extrudes.
 - Sheet metal.
@@ -91,7 +111,7 @@ These features become a fallback. SolidCraft can refuse a fallback import. The b
 
 These features convert, but some of their options fall back:
 
-- Hole: modeled threads.
+- Hole and thread: modeled threads.
 - Sweep: partial paths, most tapers and guide surfaces.
 - Loft: rails, closed lofts, and tangent or direction end conditions.
 - Fillet: full round, G2, setback corners, and a variable radius with points between the ends.
@@ -115,22 +135,23 @@ A design without a timeline (direct design) is not supported. Fusion can also st
 Bug reports and pull requests are welcome. In a bug report, give the Fusion feature, the message from the report and, if you can share
 it, a small bundle that shows the problem.
 
-To change the code:
+The commands are the same on each system. On macOS and Linux, activate the virtual environment first. To change the code:
 
 1. Create a branch.
 2. Write a test that fails, then make the change. To add a feature, follow [Add a feature type](docs/add-a-feature-type.md).
 3. Run the tests from the repository folder:
 
-   ```powershell
-   python -m pip install pytest
+   ```sh
+   python -m pip install ".[test]"
    python -m pytest
    ```
 
    Tests that need `solidcraft-cli` run only when it is on your `PATH`. Tests that need Fusion run only when `F2S_FUSION` is `1`.
+   GitHub runs the other tests on each pull request, on Linux with Python 3.9 and 3.12.
 
 4. Run Pylint, which also runs on GitHub:
 
-   ```powershell
+   ```sh
    python -m pip install ".[lint]"
    pylint converter/fusion2solidcraft addin/FusionBundleExport/fusion_bundle_export addin/FusionBundleExport/FusionBundleExport.py
    ```

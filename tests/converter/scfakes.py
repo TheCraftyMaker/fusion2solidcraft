@@ -4,6 +4,7 @@ import copy
 
 from fusion2solidcraft.mcp_client import McpError, McpServerExited
 from fusion2solidcraft.session import StepFailed
+from scimport import import_bodies
 
 
 class FakeSession:
@@ -27,6 +28,7 @@ class FakeSession:
         self.hide_error = None
         self.deviations = {}
         self.import_names = None
+        self.step_warnings = []
         self.feature_names = []
         self.held_names = set()
         self._snapshots = {}
@@ -133,7 +135,8 @@ class FakeSession:
     def activate(self, component):
         self.log.append(("activate", component))
 
-    def import_step(self, data, names, component=0, feature_name=None, body_index=None):
+    def import_step(self, data, names, component=0, feature_name=None, body_index=None, pick=None):
+        """The imported bodies are step:<n> while `pick` looks at them, as in SolidCraft."""
         self.feature_names.append(feature_name)
         self.log.append(("import_step", data, list(names)) + (() if component == 0 else (component,))
                         + (() if body_index is None else ({"body_index": body_index},)))
@@ -142,18 +145,7 @@ class FakeSession:
         made = self.step_bodies[data]
         if body_index is not None:
             made = made[body_index:body_index + 1]
-        if len(made) != len(names):
-            raise ValueError("the STEP data holds %d bodies but %d names were given" % (len(made), len(names)))
-        if set(names) & set(self.bodies):
-            raise ValueError("body names already in use")
-        final = []
-        for name, body in zip(names, made):
-            wanted, n = name, 2
-            while name in self.held_names:
-                name, n = f"{wanted} ({n})", n + 1
-            self.bodies[name] = copy.deepcopy(body)
-            final.append(name)
-        return final
+        return import_bodies(self, made, names, pick)
 
     def insert_step(self, data, component=0):
         """The bodies take the names step:<n>, as SolidCraft gives its own names to imported bodies."""

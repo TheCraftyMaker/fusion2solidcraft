@@ -13,9 +13,14 @@ dependencies = []
 
 [project.optional-dependencies]
 lint = ["pylint==3.3.9"]
+test = ["pytest==8.4.2"]
 
 [project.scripts]
 fusion2solidcraft = "fusion2solidcraft.cli:main"
+
+# The test and lint groups hold development tools, which the code does not import.
+[tool.deptry]
+optional_dependencies_dev_groups = ["lint", "test"]
 
 [tool.setuptools]
 package-dir = {"" = "converter"}

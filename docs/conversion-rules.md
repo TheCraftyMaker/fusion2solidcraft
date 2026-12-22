@@ -6,8 +6,17 @@ This page explains how the converter rebuilds a design in SolidCraft, and how to
 
 To use the running SolidCraft app, set `SOLIDCRAFT_CONNECT` to the host and port of the app, then add `--connect`:
 
+On Windows, in PowerShell:
+
 ```powershell
 $env:SOLIDCRAFT_CONNECT = "localhost:<port>"
+fusion2solidcraft convert <bundle> <out.sc> --connect
+```
+
+On macOS and Linux:
+
+```sh
+export SOLIDCRAFT_CONNECT="localhost:<port>"
 fusion2solidcraft convert <bundle> <out.sc> --connect
 ```
 
@@ -28,7 +37,8 @@ The report is a JSON file. It holds these keys:
   Each entry has its losses. A loss has a code, a message, and a suggestion.
 - `counts`, `efficiency`, and `solid_efficiency`: the number of items for each status, and the share of items that converted.
 - `final_check`: the compare with `export.step`, with `ok`, `reasons`, and `notes`.
-- `warnings`: the conversion rules that the converter turned off, and the items where the fallback imported nothing.
+- `warnings`: the conversion rules that the converter turned off, and the items where the fallback imported nothing, left out a body
+  or made more than one body from a Fusion body.
   It also holds the face and edge count differences of each feature that passed the shape compare, and each sketch,
   fallback body or derived body that has a different name in SolidCraft.
 - `error`: the reason, when the conversion stopped.
@@ -109,6 +119,14 @@ The report keeps each difference in `warnings`.
 A projected edge that repeats a curve already in the sketch is drawn once. An edge is projected only when its ends match
 the recorded curve. An offset chain whose open end Fusion moved onto another curve is drawn as Fusion recorded it.
 
+## Threads
+
+Fusion changes the diameter of a threaded face, also for a cosmetic thread. An external face gets the major diameter and a
+bore gets the minor diameter. A cosmetic `solid.thread` leaves the face as it is, so the converter changes the diameter first.
+It moves the face with `solid.offset_face`. It drills a bore that ends in a drill point again with `solid.hole`.
+A cosmetic thread adds no shape of its own, so the shape check cannot judge it. The converter runs the steps, reads each
+thread from SolidCraft and undoes them. A thread that differs from Fusion's makes the feature a fallback.
+
 ## Fallback bodies and components
 
 The converter keeps the Fusion component of each body. When a feature falls back, it imports Fusion's result bodies from
@@ -121,8 +139,19 @@ the feature gets `<name> (2)`, `(3)` and so on, as a body does.
 A body of the Fusion root design, and a body of a derive, go to the root.
 When SolidCraft refuses the move, which it does for a component that has more than one placement, the import stays in its own component.
 
+SolidCraft does not always make one body for each body of the result. A Fusion body with more than one lump comes in as one body for
+each lump, and SolidCraft skips a solid that it cannot read. The converter then identifies each body by its volume, area and bounding
+box:
+
+- The lumps of one Fusion body take its name, such as `Body1` and `Body1 (2)`.
+- A body that the converter cannot identify with certainty stays out.
+- The converter removes an imported body that it cannot identify as a body of the result.
+- A later Remove, Combine or Move takes every lump of a body.
+
+The loss of the item names these bodies, and the conversion goes on. The final compare with `export.step` fails when a body is missing.
+
 ## Results on the Minipolis designs
 
-On SolidCraft 0.68.0 the police station "Body" gives 121 converted items, 67 fallbacks and 48 sketches. The gas station "Body"
+On SolidCraft 0.68.0 the police station "Body" gives 122 converted items, 66 fallbacks and 48 sketches. The gas station "Body"
 gives 108, 48 and 37. Chassis gives 41, 22 and 10. Each final compare with `export.step` agrees.
 [Acceptance results](acceptance-v1.md) has the details, and [Coverage](coverage.md) lists what converts.

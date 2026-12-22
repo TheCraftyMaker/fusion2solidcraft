@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import copy
 import itertools
-import math
 from typing import Dict, List, Optional
 
 from ..context import FeatureContext, NotMapped, sc_component
@@ -26,6 +25,7 @@ from ..mcp_client import McpError, McpServerExited, McpTimeout
 from ..picks import resolve_edge
 from ..session import StepFailed
 from ..shape import TOLERANCE_MM, Undecided, deviation
+from .extent_fields import angle_field
 from .face_ops import one_body, props_of
 
 SUGGESTION = "solid.chamfer"
@@ -60,12 +60,9 @@ def _corner(props: dict) -> None:
 
 
 def _angle(ctx: FeatureContext, value: dict) -> str:
-    text = (value.get("expression") or "").strip()
-    if text:
-        return ctx.params.convert(text)
-    if "value" not in value:
+    if not (value.get("expression") or "").strip() and "value" not in value:
         raise NotMapped("Fusion gave no value for the angle of an edge set", SUGGESTION)
-    return f"{round(math.degrees(value['value']), 9):g} deg"
+    return angle_field(ctx, value)
 
 
 def _set_params(ctx: FeatureContext, edge_set: dict) -> dict:

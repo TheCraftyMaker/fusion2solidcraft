@@ -40,7 +40,10 @@ Each row is one script. "Rows" names the rows of `docs/coverage.md` that the des
 | `make_hole_place` | Holes at sketch points, a circle centre, an edge, offsets from edges, and with a turned direction | Hole |
 | `make_hole_tap` | Tapped holes: metric and inch, a shorter thread, left hand; a clearance hole | Hole |
 | `make_hole_modeled` | A tapped hole with a modeled thread | Hole |
-| `make_thread` | Threads: cosmetic and modeled, full length and a length, metric and inch | Thread |
+| `make_thread` | Cosmetic external threads: full length and a length from each end, metric, inch and BSP, two faces | Thread |
+| `make_thread_internal` | Cosmetic internal threads: a through bore and blind bores with a length | Thread |
+| `make_thread_modeled` | A modeled external thread | Thread |
+| `make_thread_modeled_bore` | A modeled internal thread | Thread |
 | `make_chamfer` | Chamfers: equal distance, two distances, distance and angle, a tangent chain | Chamfer |
 | `make_pattern` | Rectangular, circular and path patterns of features and of bodies; a skipped instance | Patterns |
 | `make_pattern_options` | Negative, symmetric and partial patterns; a path with a flip, a start point or a turn | Patterns |

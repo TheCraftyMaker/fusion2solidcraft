@@ -18,6 +18,7 @@ from ..picks import resolve_body
 from ..units import cm_to_mm
 from .extent_fields import angle_field, to_target
 from .hole_placement import SUGGESTION, placements
+from .thread import thread_basics
 
 HOLE_TYPES = {"Simple": "simple", "Counterbore": "counterbore", "Countersink": "countersink"}
 TAP_TYPES = ("Simple", "Clearance", "Tapped", "TaperTapped")
@@ -77,19 +78,9 @@ def _extent(ctx: FeatureContext, props: dict) -> Dict[str, object]:
 
 def _thread(ctx: FeatureContext, props: dict) -> Dict[str, object]:
     thread = props.get("thread")
-    if not thread or not thread.get("designation"):
-        raise NotMapped("Fusion did not give the thread of the tapped hole", SUGGESTION)
-    if thread.get("is_modeled") is None or thread.get("is_full_length") is None:
-        raise NotMapped("Fusion did not give the thread settings of the tapped hole (modeled and length)", SUGGESTION)
-    params: Dict[str, object] = {"thread": thread["designation"].strip()}
-    if thread.get("class"):
-        params["thread_class"] = thread["class"]
-    if thread.get("is_right_handed") is False:
-        params["hand"] = "left"
-    if thread.get("is_modeled"):
-        params["modeled"] = True
-        ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature['name']}): SolidCraft cuts a modeled thread in its "
-                            "own form, which can differ from Fusion's")
+    names = {"designation": "thread", "class": "thread_class"}
+    basics = thread_basics(ctx, thread, "the tapped hole", SUGGESTION)
+    params: Dict[str, object] = {names.get(key, key): value for key, value in basics.items()}
     if thread.get("is_full_length") is False:
         offset = thread.get("offset")
         if offset and abs(offset["value"]) > ZERO_CM:

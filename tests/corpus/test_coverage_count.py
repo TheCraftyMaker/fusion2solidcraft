@@ -9,6 +9,11 @@ import pytest
 
 CORPUS = Path(__file__).resolve().parent
 COVERAGE = CORPUS.parents[1] / "docs" / "coverage.md"
+# `done` rows that no corpus item proves. Remove an id when a bundle proves its row; do not add one.
+UNPROVED = {
+    "sol-extrude-through-all", "sol-extrude-start-offset", "sol-extrude-face-profile", "sol-extrude-join-profiles",
+    "ske-fixed-spline", "cst-fix", "dim-offset", "dim-formula", "cmp-fallback-bodies", "tl-body-visibility",
+}
 
 TABLE = """\
 ## Summary
@@ -149,8 +154,16 @@ def test_real_coverage_ids_are_complete_and_the_summary_matches():
     assert len({r["id"] for r in parsed}) == 182
 
 
-def test_real_expected_json_proves_only_known_rows():
+def real_problems():
     data = json.loads((CORPUS / "expected.json").read_text(encoding="utf-8"))
     text = COVERAGE.read_text(encoding="utf-8")
-    found = [p for p in cc.problems(cc.parse_rows(text), data, text) if "no corpus item proves" not in p]
-    assert found == []
+    return cc.problems(cc.parse_rows(text), data, text)
+
+
+def test_real_expected_json_proves_only_known_rows():
+    assert [p for p in real_problems() if "no corpus item proves" not in p] == []
+
+
+def test_no_new_done_row_lacks_a_corpus_proof():
+    unproved = {p.split()[0] for p in real_problems() if "no corpus item proves" in p}
+    assert unproved - UNPROVED == set()

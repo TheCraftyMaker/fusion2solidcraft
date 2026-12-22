@@ -83,7 +83,7 @@ def hidden_names(bundle, bodies, session) -> List[str]:
     """The SolidCraft bodies that stand for a body that Fusion hides. `bodies` is the BodyMap of the conversion."""
     present = set(session.body_names())
     tokens = bundle.hidden_body_tokens()
-    return sorted({bodies.sc_name(t) for t in tokens if bodies.has(t)} & present)
+    return sorted({n for t in tokens if bodies.has(t) for n in bodies.sc_names(t)} & present)
 
 
 def hide_in_design(session, names: List[str], check: dict) -> None:
