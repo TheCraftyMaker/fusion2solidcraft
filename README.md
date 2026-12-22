@@ -181,19 +181,32 @@ Each feature type has its own files in the add-in, the schema and the mappers. A
 
 ## Tests
 
-Run from the repository root. No install is needed. The file `pyproject.toml` sets the import paths.
+Run the commands from the repository root. The tests do not need an installed package, because `pyproject.toml` sets the import
+paths.
 
 ```powershell
-python -m pip install pytest
+python -m pip install ".[test]"
 python -m pytest
 ```
 
 Tests marked `fusion` need Fusion and run only when `F2S_FUSION=1`. Tests marked `solidcraft` need `solidcraft-cli` on the PATH.
 
+On GitHub, `.github/workflows/test.yml` runs the tests on Ubuntu with Python 3.9 and 3.12, on each push to `main` and each pull
+request. The runner has no Fusion and no SolidCraft, so it leaves out the tests with these two markers:
+
+```powershell
+python -m pytest -m "not fusion and not solidcraft"
+python tests/corpus/coverage_count.py
+```
+
+`coverage_count.py` checks `docs/coverage.md` against the corpus. Its step only reports, because some `done` rows have no proof.
+`tests/corpus/test_coverage_count.py` lists these rows. The tests fail for a `done` row without proof that is not on the list,
+and for each other problem that the script finds.
+
 ## Lint
 
 Pylint checks the converter and the add-in. The rules are in `pyproject.toml`, and `.github/workflows/lint.yml` runs the same
-command on GitHub. Dependabot (`.github/dependabot.yml`) looks each week for new versions of Pylint and of the GitHub actions.
+command on GitHub. Dependabot (`.github/dependabot.yml`) looks each week for new versions of Pylint, pytest and the GitHub actions.
 
 ```powershell
 python -m pip install ".[lint]"
