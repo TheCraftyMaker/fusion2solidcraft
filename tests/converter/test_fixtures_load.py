@@ -14,6 +14,7 @@ HEALTHY = [
     "chamfer", "chamfer_two_distances", "chamfer_angle", "chamfer_sets", "chamfer_corner", "chamfer_orientation",
     "revolve", "revolve_surface",
     "pattern", "pattern_options", "mirror",
+    "sweep", "sweep_path", "sweep_rail", "sweep_fallback", "sweep_guide",
 ]
 
 
