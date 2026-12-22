@@ -66,15 +66,15 @@ not "wrong geometry".
 
 | Status | Rows |
 | --- | --- |
-| `done` | 47 |
+| `done` | 51 |
 | `partial` | 20 |
-| `no-export` | 75 |
-| `no-mapper` | 20 |
-| `no-sc` | 9 |
+| `no-export` | 74 |
+| `no-mapper` | 18 |
+| `no-sc` | 12 |
 | `out` | 7 |
-| Total | 178 |
+| Total | 182 |
 
-The counts come from the tables below. The police design uses 51 of the 178 rows. The other 127 rows are not tested by it.
+The counts come from the tables below. The police design uses 51 of the 182 rows. The other 131 rows are not tested by it.
 The gas station "Body" uses no row that the police design does not use. Chassis uses 7 rows that the police design does not:
 Revolve, Chamfer, Mirror, rounded Shell, a split tool that is not extended, fitted splines and angular dimensions.
 Each of them already has a row. Together the three designs add counts and no new row.
@@ -110,15 +110,19 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-pipe | Pipe | - | no | no | `solid.pipe` | `no-export` |
 | sol-emboss | Emboss | 10 / 0 + 10 / 0 + 0 | part | part | `solid.emboss` | `partial` |
 | sol-fillet-constant | Fillet: constant radius, one or more edge sets | 11 / 4 + 8 / 4 + 3 / 1 | yes | yes | `solid.fillet` `edge_radii` | `done` |
-| sol-fillet-variable | Fillet: variable radius, chord length | - | no | no | `solid.fillet` `type: variable`, `chord` | `no-export` |
-| sol-fillet-setback | Fillet: setback corner | - | no | no | `solid.fillet` `setbacks` | `no-export` |
-| sol-fillet-g2 | Fillet: G2 | - | yes | no | `solid.fillet` `type: curvature` | `no-mapper` |
+| sol-fillet-variable | Fillet: variable radius, start and end radius | - | yes | yes | `solid.fillet` `type: variable`, `start` | `done` |
+| sol-fillet-variable-mid | Fillet: variable radius with mid radii | - | yes | no | `solid.fillet` `mid` | `no-sc` |
+| sol-fillet-chord | Fillet: chord length | - | yes | yes | `solid.fillet` `type: chord` | `done` |
+| sol-fillet-asymmetric | Fillet: asymmetric, two distances | - | yes | yes | `solid.fillet` `type: two_distance` | `done` |
+| sol-fillet-setback | Fillet: setback corner | - | no | part | `solid.fillet` `setbacks` | `no-export` |
+| sol-fillet-g2 | Fillet: G2 (curvature continuity) | - | yes | no | `solid.fillet` `type: curvature` (other shape) | `no-sc` |
 | sol-fillet-full-round | Fillet: full round | - | part | no | none found | `no-sc` |
 | sol-rule-fillet | Rule Fillet (`RuleFilletFeature`) | - | no | no | none found | `no-sc` |
 | sol-chamfer | Chamfer: equal distance, two distances, distance and angle | 0 + 0 + 2 / 0 | no | no | `solid.chamfer` | `no-export` |
 | sol-chamfer-corner-type | Chamfer: corner type miter or blend | - | no | no | none found | `no-sc` |
 | sol-shell | Shell: sharp, inside or outside thickness | 2 / 0 + 2 / 0 + 0 | yes | yes | `solid.shell` | `done` |
-| sol-shell-both | Shell: inside and outside thickness together | - | yes | no | `solid.shell` `direction: both` | `no-mapper` |
+| sol-shell-both | Shell: equal inside and outside thickness | - | yes | yes | `solid.shell` `direction: both` | `done` |
+| sol-shell-both-unequal | Shell: unequal inside and outside thickness | - | yes | no | `solid.shell` (one thickness only) | `no-sc` |
 | sol-shell-rounded | Shell: rounded | 0 + 0 + 1 / 0 | yes | no | none found | `no-sc` |
 | sol-draft-fixed-plane | Draft: fixed plane, one side | - | no | no | `solid.draft` | `no-export` |
 | sol-draft-parting-line | Draft: parting line, two sides, symmetric | - | no | no | `solid.parting_draft` (all walls, `exclude`) | `no-export` |
@@ -169,8 +173,17 @@ Notes:
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.
   All 10 police embosses fall back: SolidCraft refuses each one with "the text is not fitting the selected target face",
   or the profile does not build.
-- **Fillet.** The add-in records a radius only for a constant-radius edge set. A setback corner and the radii of a variable
-  set are not recorded. See also "Known defects" for the fillet type names.
+- **Fillet.** The add-in records each edge set by kind: constant radius, chord length, variable radius (start radius, end
+  radius, mid radii, the start vertex of the edge) and asymmetric (two distances, flip), with the continuity of the set.
+  Several edge sets convert only when every set has a constant radius and the same continuity. A fillet with a setback
+  corner falls back: Fusion's API gives no setback distances, except for a fillet of one edge, which has no corner.
+  A variable fillet converts with its start and end radius; a mid radius falls back, because the curve between the radii
+  differs from SolidCraft's by 0.1 % of the volume. A G2 fillet falls back: SolidCraft's curvature section differs from
+  Fusion's by 0.12 mm (fixture `fillet_g2`). An asymmetric fillet converts although Fusion marks it as G2.
+  Two swapped distances or end radii leave the volume, area and counts as they were. So the mapper builds an asymmetric
+  or a tapered fillet both ways, keeps the one that has the shape of Fusion's result, and falls back when neither does. A shell with equal
+  inside and outside thickness converts as `direction: both`; unequal thicknesses fall back.
+  See also "Known defects" for the fillet type names.
 - **Delete Face.** The mapper does not grow the pick. SolidCraft asks for the whole tangent chain of rounds, and its chain grows
   far beyond the faces that Fusion removes (items 137 and 139).
 - **Draft.** A Fusion parting-line draft drafts the faces that the user picks. `solid.parting_draft` drafts all walls of
@@ -480,11 +493,10 @@ Three designs have no count:
 
 These are findings of this study, not features. Each one has a task in the plan.
 
-1. **Fillet type names.** `_FILLET_TYPE` in `features/fillet.py` maps 0 to "Rule" and 1 to "Constant". The API enum
-   `FilletFeatureTypes` lists `FilletFeatureType`, `RuleFilletFeatureType` and `FullRoundFilletFeatureType`, in that order.
-   So a plain fillet is written as "Rule", and the mapper accepts "Rule" for that reason. The add-in can write a rule fillet
-   as "Constant", and the mapper then maps it as a plain fillet. It can write a full round as "Chord". The order of the
-   stubs suggests 0, 1, 2. The stubs do not give the numbers. Task 2.14 confirms the numbers in Fusion before it changes the names.
+1. **Fillet type names.** Fusion's `FilletFeatureTypes` numbers a plain fillet 0, a rule fillet 1 and a full round 2. The
+   add-in writes them as `Standard`, `RuleFillet` and `FullRound`. Bundles of an older add-in wrote 0 as `Rule` and 1 as
+   `Constant`, so the mapper still reads `Rule` and `Constant` as a plain fillet. A rule fillet has no edge sets, so an old
+   bundle that holds one falls back.
 2. **Some suppressed items are not built.** See section 11.
 3. **Text parameters are dropped without a loss.** `read_parameters` puts them in `read_errors`. The converter reports no
    loss for them.

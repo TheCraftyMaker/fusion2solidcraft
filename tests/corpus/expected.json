@@ -1,285 +1,1119 @@
 {
- "version": 1,
- "bundles": {
-  "sketch": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Lines", "status": "sketch"},
-    {"index": 1, "name": "Curves", "status": "sketch"},
-    {"index": 2, "name": "Block", "status": "sketch"},
-    {"index": 3, "name": "Extrude1", "status": "converted"},
-    {"index": 4, "name": "Projected", "status": "sketch"},
-    {"index": 5, "name": "OnFace", "status": "sketch"}
-   ],
-   "proves": {
-    "ske-line": [0],
-    "ske-arc": [1],
-    "ske-circle": [1, 5],
-    "ske-ellipse": [1],
-    "ske-elliptical-arc": [1],
-    "ske-control-point-spline": [1],
-    "ske-fitted-spline": [1],
-    "ske-point": [1],
-    "ske-text": [1],
-    "ske-projected": [4],
-    "ske-construction-flag": [1],
-    "ske-on-face": [5],
-    "cst-coincident": [0],
-    "cst-perpendicular": [0],
-    "cst-parallel": [0],
-    "cst-horizontal-vertical": [0, 1],
-    "cst-midpoint": [1],
-    "cst-collinear": [1],
-    "cst-concentric": [1],
-    "cst-equal": [1],
-    "cst-symmetry": [1],
-    "cst-tangent": [1],
-    "cst-offset": [4],
-    "dim-linear": [0],
-    "dim-diameter-radial": [1],
-    "dim-angular": [1],
-    "dim-offset-curves": [4],
-    "par-user": [0]
-   }
+  "version": 1,
+  "bundles": {
+    "combine": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Sketch2",
+          "status": "sketch"
+        },
+        {
+          "index": 3,
+          "name": "Extrude2",
+          "status": "converted"
+        },
+        {
+          "index": 4,
+          "name": "Combine1",
+          "status": "converted"
+        },
+        {
+          "index": 5,
+          "name": "Sketch3",
+          "status": "sketch"
+        },
+        {
+          "index": 6,
+          "name": "Extrude3",
+          "status": "converted"
+        },
+        {
+          "index": 7,
+          "name": "Combine2",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-combine": [
+          4,
+          7
+        ]
+      }
+    },
+    "components": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": " Support:1",
+          "status": "converted"
+        },
+        {
+          "index": 1,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 2,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 3,
+          "name": "CopyPaste Support:2",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "cmp-occurrence": [
+          0,
+          3
+        ]
+      }
+    },
+    "construction": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Sketch2",
+          "status": "sketch"
+        },
+        {
+          "index": 3,
+          "name": "Extrude2",
+          "status": "converted"
+        },
+        {
+          "index": 4,
+          "name": "Plane1",
+          "status": "converted"
+        },
+        {
+          "index": 5,
+          "name": "Sketch3",
+          "status": "sketch"
+        },
+        {
+          "index": 6,
+          "name": "Plane2",
+          "status": "converted"
+        },
+        {
+          "index": 7,
+          "name": "Sketch4",
+          "status": "sketch"
+        },
+        {
+          "index": 8,
+          "name": "Plane3",
+          "status": "converted"
+        },
+        {
+          "index": 9,
+          "name": "Sketch5",
+          "status": "sketch"
+        },
+        {
+          "index": 10,
+          "name": "Plane4",
+          "status": "fallback",
+          "note": "offset from a face: row con-plane-offset-face"
+        },
+        {
+          "index": 11,
+          "name": "Sketch6",
+          "status": "sketch"
+        },
+        {
+          "index": 12,
+          "name": "Plane5",
+          "status": "fallback",
+          "note": "offset from a face: row con-plane-offset-face"
+        },
+        {
+          "index": 13,
+          "name": "Sketch7",
+          "status": "sketch"
+        },
+        {
+          "index": 14,
+          "name": "Plane6",
+          "status": "converted"
+        },
+        {
+          "index": 15,
+          "name": "Sketch8",
+          "status": "sketch"
+        },
+        {
+          "index": 16,
+          "name": "Plane7",
+          "status": "converted"
+        },
+        {
+          "index": 17,
+          "name": "Sketch9",
+          "status": "sketch"
+        },
+        {
+          "index": 18,
+          "name": "Plane8",
+          "status": "converted"
+        },
+        {
+          "index": 19,
+          "name": "Sketch10",
+          "status": "sketch"
+        },
+        {
+          "index": 20,
+          "name": "Plane9",
+          "status": "converted"
+        },
+        {
+          "index": 21,
+          "name": "Sketch11",
+          "status": "sketch"
+        },
+        {
+          "index": 22,
+          "name": "Plane10",
+          "status": "converted"
+        },
+        {
+          "index": 23,
+          "name": "Sketch12",
+          "status": "sketch"
+        },
+        {
+          "index": 24,
+          "name": "Plane11",
+          "status": "fallback",
+          "note": "path plane, the add-in cannot read the path: row con-plane-by-plane-path"
+        },
+        {
+          "index": 25,
+          "name": "Sketch13",
+          "status": "sketch"
+        },
+        {
+          "index": 26,
+          "name": "Plane12",
+          "status": "fallback",
+          "note": "TangentAtPoint has no mapper: row con-plane-tangent-point"
+        },
+        {
+          "index": 27,
+          "name": "Sketch14",
+          "status": "sketch"
+        },
+        {
+          "index": 28,
+          "name": "Axis1",
+          "status": "converted"
+        },
+        {
+          "index": 29,
+          "name": "Axis2",
+          "status": "converted"
+        },
+        {
+          "index": 30,
+          "name": "Axis3",
+          "status": "converted"
+        },
+        {
+          "index": 31,
+          "name": "Axis4",
+          "status": "converted"
+        },
+        {
+          "index": 32,
+          "name": "Axis5",
+          "status": "converted"
+        },
+        {
+          "index": 33,
+          "name": "Axis6",
+          "status": "converted"
+        },
+        {
+          "index": 34,
+          "name": "Point1",
+          "status": "converted"
+        },
+        {
+          "index": 35,
+          "name": "Point2",
+          "status": "converted"
+        },
+        {
+          "index": 36,
+          "name": "Point3",
+          "status": "converted"
+        },
+        {
+          "index": 37,
+          "name": "Point4",
+          "status": "converted"
+        },
+        {
+          "index": 38,
+          "name": "Point5",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "con-plane-offset-origin": [
+          4,
+          6,
+          8
+        ],
+        "con-plane-offset-point": [
+          22
+        ],
+        "con-plane-angle-mid-edges-points": [
+          14,
+          16,
+          18,
+          20
+        ],
+        "con-axis-edge-face-points-planes": [
+          28,
+          29,
+          30,
+          31,
+          33
+        ],
+        "con-point-edges-planes": [
+          34,
+          35,
+          36,
+          37,
+          38
+        ]
+      }
+    },
+    "construction_plane": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Plane1",
+          "status": "converted"
+        },
+        {
+          "index": 1,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 2,
+          "name": "Extrude1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "con-plane-offset-origin": [
+          0
+        ]
+      }
+    },
+    "copy_paste_body": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "CopyPasteBodies1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-copy-paste": [
+          2
+        ]
+      }
+    },
+    "delete_face": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Sketch2",
+          "status": "sketch"
+        },
+        {
+          "index": 3,
+          "name": "Extrude2",
+          "status": "converted"
+        },
+        {
+          "index": 4,
+          "name": "DeleteFace1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-delete-face": [
+          4
+        ]
+      }
+    },
+    "emboss": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Plane1",
+          "status": "converted"
+        },
+        {
+          "index": 3,
+          "name": "Sketch2",
+          "status": "sketch"
+        },
+        {
+          "index": 4,
+          "name": "Emboss1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-emboss": [
+          4
+        ]
+      }
+    },
+    "extrude": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Sketch2",
+          "status": "sketch"
+        },
+        {
+          "index": 3,
+          "name": "Extrude2",
+          "status": "converted"
+        },
+        {
+          "index": 4,
+          "name": "Sketch3",
+          "status": "sketch"
+        },
+        {
+          "index": 5,
+          "name": "Extrude3",
+          "status": "converted"
+        },
+        {
+          "index": 6,
+          "name": "Sketch4",
+          "status": "sketch"
+        },
+        {
+          "index": 7,
+          "name": "Extrude4",
+          "status": "converted"
+        },
+        {
+          "index": 8,
+          "name": "Sketch5",
+          "status": "sketch"
+        },
+        {
+          "index": 9,
+          "name": "Extrude5",
+          "status": "converted"
+        },
+        {
+          "index": 10,
+          "name": "Sketch6",
+          "status": "sketch"
+        },
+        {
+          "index": 11,
+          "name": "Extrude6",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-extrude-distance": [
+          1,
+          3,
+          5,
+          7,
+          9,
+          11
+        ],
+        "tl-order-names": [
+          "final"
+        ]
+      }
+    },
+    "fillet": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Fillet1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-fillet-constant": [
+          2
+        ]
+      }
+    },
+    "fillet_asymmetric": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Fillet1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-fillet-asymmetric": [
+          2
+        ]
+      }
+    },
+    "fillet_chord": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Fillet1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-fillet-chord": [
+          2
+        ]
+      }
+    },
+    "fillet_g2": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Fillet1",
+          "status": "fallback"
+        }
+      ],
+      "proves": {}
+    },
+    "fillet_orientation": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Fillet1",
+          "status": "converted"
+        },
+        {
+          "index": 3,
+          "name": "Sketch2",
+          "status": "sketch"
+        },
+        {
+          "index": 4,
+          "name": "Extrude2",
+          "status": "converted"
+        },
+        {
+          "index": 5,
+          "name": "Fillet2",
+          "status": "converted"
+        },
+        {
+          "index": 6,
+          "name": "Sketch3",
+          "status": "sketch"
+        },
+        {
+          "index": 7,
+          "name": "Extrude3",
+          "status": "converted"
+        },
+        {
+          "index": 8,
+          "name": "Fillet3",
+          "status": "converted"
+        },
+        {
+          "index": 9,
+          "name": "Sketch4",
+          "status": "sketch"
+        },
+        {
+          "index": 10,
+          "name": "Extrude4",
+          "status": "converted"
+        },
+        {
+          "index": 11,
+          "name": "Fillet4",
+          "status": "converted"
+        },
+        {
+          "index": 12,
+          "name": "Sketch5",
+          "status": "sketch"
+        },
+        {
+          "index": 13,
+          "name": "Extrude5",
+          "status": "converted"
+        },
+        {
+          "index": 14,
+          "name": "Fillet5",
+          "status": "converted"
+        },
+        {
+          "index": 15,
+          "name": "Sketch6",
+          "status": "sketch"
+        },
+        {
+          "index": 16,
+          "name": "Extrude6",
+          "status": "converted"
+        },
+        {
+          "index": 17,
+          "name": "Fillet6",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-fillet-asymmetric": [
+          2,
+          5,
+          8,
+          11
+        ],
+        "sol-fillet-variable": [
+          14,
+          17
+        ]
+      }
+    },
+    "fillet_variable": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Fillet1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-fillet-variable": [
+          2
+        ]
+      }
+    },
+    "move": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Move1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-move-bodies": [
+          2
+        ]
+      }
+    },
+    "offset_faces": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "OffsetFaces1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-offset-faces": [
+          2
+        ]
+      }
+    },
+    "remove": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Sketch2",
+          "status": "sketch"
+        },
+        {
+          "index": 3,
+          "name": "Extrude2",
+          "status": "converted"
+        },
+        {
+          "index": 4,
+          "name": "RemoveBody-Body2",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-remove": [
+          4
+        ]
+      }
+    },
+    "shell": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Shell1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-shell": [
+          2
+        ]
+      }
+    },
+    "shell_both": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Shell1",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-shell-both": [
+          2
+        ]
+      }
+    },
+    "sketch": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Lines",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Curves",
+          "status": "sketch"
+        },
+        {
+          "index": 2,
+          "name": "Block",
+          "status": "sketch"
+        },
+        {
+          "index": 3,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 4,
+          "name": "Projected",
+          "status": "sketch"
+        },
+        {
+          "index": 5,
+          "name": "OnFace",
+          "status": "sketch"
+        }
+      ],
+      "proves": {
+        "ske-line": [
+          0
+        ],
+        "ske-arc": [
+          1
+        ],
+        "ske-circle": [
+          1,
+          5
+        ],
+        "ske-ellipse": [
+          1
+        ],
+        "ske-elliptical-arc": [
+          1
+        ],
+        "ske-control-point-spline": [
+          1
+        ],
+        "ske-fitted-spline": [
+          1
+        ],
+        "ske-point": [
+          1
+        ],
+        "ske-text": [
+          1
+        ],
+        "ske-projected": [
+          4
+        ],
+        "ske-construction-flag": [
+          1
+        ],
+        "ske-on-face": [
+          5
+        ],
+        "cst-coincident": [
+          0
+        ],
+        "cst-perpendicular": [
+          0
+        ],
+        "cst-parallel": [
+          0
+        ],
+        "cst-horizontal-vertical": [
+          0,
+          1
+        ],
+        "cst-midpoint": [
+          1
+        ],
+        "cst-collinear": [
+          1
+        ],
+        "cst-concentric": [
+          1
+        ],
+        "cst-equal": [
+          1
+        ],
+        "cst-symmetry": [
+          1
+        ],
+        "cst-tangent": [
+          1
+        ],
+        "cst-offset": [
+          4
+        ],
+        "dim-linear": [
+          0
+        ],
+        "dim-diameter-radial": [
+          1
+        ],
+        "dim-angular": [
+          1
+        ],
+        "dim-offset-curves": [
+          4
+        ],
+        "par-user": [
+          0
+        ]
+      }
+    },
+    "split_body": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Sketch2",
+          "status": "sketch"
+        },
+        {
+          "index": 3,
+          "name": "Extrude2",
+          "status": "converted"
+        },
+        {
+          "index": 4,
+          "name": "Split1",
+          "status": "converted"
+        },
+        {
+          "index": 5,
+          "name": "Sketch3",
+          "status": "sketch"
+        },
+        {
+          "index": 6,
+          "name": "Extrude3",
+          "status": "converted"
+        },
+        {
+          "index": 7,
+          "name": "Sketch4",
+          "status": "sketch"
+        },
+        {
+          "index": 8,
+          "name": "Split2",
+          "status": "converted"
+        }
+      ],
+      "proves": {
+        "sol-split-body": [
+          4,
+          8
+        ]
+      }
+    },
+    "timeline": {
+      "final_check_ok": true,
+      "items": [
+        {
+          "index": 0,
+          "name": "Sketch1",
+          "status": "sketch"
+        },
+        {
+          "index": 1,
+          "name": "Extrude1",
+          "status": "converted"
+        },
+        {
+          "index": 2,
+          "name": "Sketch2",
+          "status": "sketch"
+        },
+        {
+          "index": 3,
+          "name": "Suppressed join",
+          "status": "suppressed"
+        },
+        {
+          "index": 4,
+          "name": "Suppressed sketch",
+          "status": "suppressed"
+        },
+        {
+          "index": 5,
+          "name": "Sketch of a suppressed join",
+          "status": "suppressed"
+        },
+        {
+          "index": 6,
+          "name": "Join on a suppressed sketch",
+          "status": "suppressed"
+        }
+      ],
+      "proves": {
+        "tl-suppressed-feature": [
+          3,
+          6
+        ],
+        "tl-suppressed-sketch": [
+          4,
+          5
+        ]
+      }
+    }
   },
-  "extrude": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "Sketch2", "status": "sketch"},
-    {"index": 3, "name": "Extrude2", "status": "converted"},
-    {"index": 4, "name": "Sketch3", "status": "sketch"},
-    {"index": 5, "name": "Extrude3", "status": "converted"},
-    {"index": 6, "name": "Sketch4", "status": "sketch"},
-    {"index": 7, "name": "Extrude4", "status": "converted"},
-    {"index": 8, "name": "Sketch5", "status": "sketch"},
-    {"index": 9, "name": "Extrude5", "status": "converted"},
-    {"index": 10, "name": "Sketch6", "status": "sketch"},
-    {"index": 11, "name": "Extrude6", "status": "converted"}
-   ],
-   "proves": {
-    "sol-extrude-distance": [1, 3, 5, 7, 9, 11],
-    "tl-order-names": ["final"]
-   }
-  },
-  "split_body": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "Sketch2", "status": "sketch"},
-    {"index": 3, "name": "Extrude2", "status": "converted"},
-    {"index": 4, "name": "Split1", "status": "converted"},
-    {"index": 5, "name": "Sketch3", "status": "sketch"},
-    {"index": 6, "name": "Extrude3", "status": "converted"},
-    {"index": 7, "name": "Sketch4", "status": "sketch"},
-    {"index": 8, "name": "Split2", "status": "converted"}
-   ],
-   "proves": {
-    "sol-split-body": [4, 8]
-   }
-  },
-  "remove": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "Sketch2", "status": "sketch"},
-    {"index": 3, "name": "Extrude2", "status": "converted"},
-    {"index": 4, "name": "RemoveBody-Body2", "status": "converted"}
-   ],
-   "proves": {
-    "sol-remove": [4]
-   }
-  },
-  "combine": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "Sketch2", "status": "sketch"},
-    {"index": 3, "name": "Extrude2", "status": "converted"},
-    {"index": 4, "name": "Combine1", "status": "converted"},
-    {"index": 5, "name": "Sketch3", "status": "sketch"},
-    {"index": 6, "name": "Extrude3", "status": "converted"},
-    {"index": 7, "name": "Combine2", "status": "converted"}
-   ],
-   "proves": {
-    "sol-combine": [4, 7]
-   }
-  },
-  "fillet": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "Fillet1", "status": "converted"}
-   ],
-   "proves": {
-    "sol-fillet-constant": [2]
-   }
-  },
-  "shell": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "Shell1", "status": "converted"}
-   ],
-   "proves": {
-    "sol-shell": [2]
-   }
-  },
-  "delete_face": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "Sketch2", "status": "sketch"},
-    {"index": 3, "name": "Extrude2", "status": "converted"},
-    {"index": 4, "name": "DeleteFace1", "status": "converted"}
-   ],
-   "proves": {
-    "sol-delete-face": [4]
-   }
-  },
-  "move": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "Move1", "status": "converted"}
-   ],
-   "proves": {
-    "sol-move-bodies": [2]
-   }
-  },
-  "offset_faces": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "OffsetFaces1", "status": "converted"}
-   ],
-   "proves": {
-    "sol-offset-faces": [2]
-   }
-  },
-  "emboss": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "Plane1", "status": "converted"},
-    {"index": 3, "name": "Sketch2", "status": "sketch"},
-    {"index": 4, "name": "Emboss1", "status": "converted"}
-   ],
-   "proves": {
-    "sol-emboss": [4]
-   }
-  },
-  "copy_paste_body": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "CopyPasteBodies1", "status": "converted"}
-   ],
-   "proves": {
-    "sol-copy-paste": [2]
-   }
-  },
-  "components": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": " Support:1", "status": "converted"},
-    {"index": 1, "name": "Sketch1", "status": "sketch"},
-    {"index": 2, "name": "Extrude1", "status": "converted"},
-    {"index": 3, "name": "CopyPaste Support:2", "status": "converted"}
-   ],
-   "proves": {
-    "cmp-occurrence": [0, 3]
-   }
-  },
-  "construction_plane": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Plane1", "status": "converted"},
-    {"index": 1, "name": "Sketch1", "status": "sketch"},
-    {"index": 2, "name": "Extrude1", "status": "converted"}
-   ],
-   "proves": {
-    "con-plane-offset-origin": [0]
-   }
-  },
-  "timeline": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "Sketch2", "status": "sketch"},
-    {"index": 3, "name": "Suppressed join", "status": "suppressed"},
-    {"index": 4, "name": "Suppressed sketch", "status": "suppressed"},
-    {"index": 5, "name": "Sketch of a suppressed join", "status": "suppressed"},
-    {"index": 6, "name": "Join on a suppressed sketch", "status": "suppressed"}
-   ],
-   "proves": {
-    "tl-suppressed-feature": [3, 6],
-    "tl-suppressed-sketch": [4, 5]
-   }
-  },
-  "construction": {
-   "final_check_ok": true,
-   "items": [
-    {"index": 0, "name": "Sketch1", "status": "sketch"},
-    {"index": 1, "name": "Extrude1", "status": "converted"},
-    {"index": 2, "name": "Sketch2", "status": "sketch"},
-    {"index": 3, "name": "Extrude2", "status": "converted"},
-    {"index": 4, "name": "Plane1", "status": "converted"},
-    {"index": 5, "name": "Sketch3", "status": "sketch"},
-    {"index": 6, "name": "Plane2", "status": "converted"},
-    {"index": 7, "name": "Sketch4", "status": "sketch"},
-    {"index": 8, "name": "Plane3", "status": "converted"},
-    {"index": 9, "name": "Sketch5", "status": "sketch"},
-    {"index": 10, "name": "Plane4", "status": "fallback", "note": "offset from a face: row con-plane-offset-face"},
-    {"index": 11, "name": "Sketch6", "status": "sketch"},
-    {"index": 12, "name": "Plane5", "status": "fallback", "note": "offset from a face: row con-plane-offset-face"},
-    {"index": 13, "name": "Sketch7", "status": "sketch"},
-    {"index": 14, "name": "Plane6", "status": "converted"},
-    {"index": 15, "name": "Sketch8", "status": "sketch"},
-    {"index": 16, "name": "Plane7", "status": "converted"},
-    {"index": 17, "name": "Sketch9", "status": "sketch"},
-    {"index": 18, "name": "Plane8", "status": "converted"},
-    {"index": 19, "name": "Sketch10", "status": "sketch"},
-    {"index": 20, "name": "Plane9", "status": "converted"},
-    {"index": 21, "name": "Sketch11", "status": "sketch"},
-    {"index": 22, "name": "Plane10", "status": "converted"},
-    {"index": 23, "name": "Sketch12", "status": "sketch"},
-    {"index": 24, "name": "Plane11", "status": "fallback", "note": "path plane, the add-in cannot read the path: row con-plane-by-plane-path"},
-    {"index": 25, "name": "Sketch13", "status": "sketch"},
-    {"index": 26, "name": "Plane12", "status": "fallback", "note": "TangentAtPoint has no mapper: row con-plane-tangent-point"},
-    {"index": 27, "name": "Sketch14", "status": "sketch"},
-    {"index": 28, "name": "Axis1", "status": "converted"},
-    {"index": 29, "name": "Axis2", "status": "converted"},
-    {"index": 30, "name": "Axis3", "status": "converted"},
-    {"index": 31, "name": "Axis4", "status": "converted"},
-    {"index": 32, "name": "Axis5", "status": "converted"},
-    {"index": 33, "name": "Axis6", "status": "converted"},
-    {"index": 34, "name": "Point1", "status": "converted"},
-    {"index": 35, "name": "Point2", "status": "converted"},
-    {"index": 36, "name": "Point3", "status": "converted"},
-    {"index": 37, "name": "Point4", "status": "converted"},
-    {"index": 38, "name": "Point5", "status": "converted"}
-   ],
-   "proves": {
-    "con-plane-offset-origin": [4, 6, 8],
-    "con-plane-offset-point": [22],
-    "con-plane-angle-mid-edges-points": [14, 16, 18, 20],
-    "con-axis-edge-face-points-planes": [28, 29, 30, 31, 33],
-    "con-point-edges-planes": [34, 35, 36, 37, 38]
-   }
+  "refused": {
+    "broken": {
+      "code": "fusion/bundle.unhealthy",
+      "proves": [
+        "tl-health-gate"
+      ]
+    }
   }
- },
- "refused": {"broken": {"code": "fusion/bundle.unhealthy", "proves": ["tl-health-gate"]}}
 }

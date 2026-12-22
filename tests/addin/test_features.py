@@ -83,13 +83,14 @@ def test_extrude_one_sided_reads_taper_angle_and_no_second_extent():
 
 def _fillet():
     b = fx.body()
-    es = fx.Obj("ConstantRadiusFilletEdgeSet", radius=param("1 mm", 0.1), edges=fx.Coll([fx.edge(b), fx.edge(b)]))
-    return fx.Obj("FilletFeature", filletFeatureType=1, isG2=False, isRollingBallCorner=True, isTangentChain=True,
+    es = fx.Obj("ConstantRadiusFilletEdgeSet", radius=param("1 mm", 0.1), continuity=1,
+                edges=fx.Coll([fx.edge(b), fx.edge(b)]))
+    return fx.Obj("FilletFeature", filletFeatureType=0, isG2=False, isRollingBallCorner=True, isTangentChain=True,
                   edgeSets=fx.Coll([es]))
 
 
 PER_TYPE = [
-    ("Fillet", _fillet, {"fillet_feature_type": "Constant", "is_g2": False, "is_tangent_chain": True}, 2),
+    ("Fillet", _fillet, {"fillet_feature_type": "Standard", "is_g2": False, "is_tangent_chain": True}, 2),
     ("Shell", lambda: fx.Obj("ShellFeature", shellType=0, insideThickness=param("body_wall_thickness", 0.2),
                              outsideThickness=param("0 mm", 0.0), isTangentChain=True,
                              inputEntities=fx.Coll([fx.face(fx.body())])),
@@ -133,7 +134,7 @@ def test_move_transform_and_fillet_edges_and_body_picks():
     assert rec["picks"][0]["kind"] == "body" and rec["picks"][0]["component"] == "Body"
     fil = read_feature(2, "Fillet1", "Fillet", _fillet())
     assert [p["role"] for p in fil["picks"]] == ["edges.0", "edges.0"]
-    assert fil["properties"]["edge_sets"] == [{"type": "ConstantRadiusFilletEdgeSet",
+    assert fil["properties"]["edge_sets"] == [{"type": "ConstantRadiusFilletEdgeSet", "continuity": "Tangent",
                                                "radius": {"expression": "1 mm", "value": 0.1}}]
 
 

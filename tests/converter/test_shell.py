@@ -33,8 +33,23 @@ def test_shell_of_a_body_has_no_open_face(make_bundle):
     assert p["faces"] == [] and p["body"] == "Body1"
 
 
+def test_shell_with_equal_inside_and_outside_thickness_is_a_two_sided_shell(make_bundle):
+    """SolidCraft's `both` takes the whole wall and puts half on each side, so the equal parts add up."""
+    ctx = context(make_bundle, shell_feature(inside=expr("wall", 0.2), outside=expr("2 mm", 0.2)),
+                  [distance_param("innerThickness", "wall"), distance_param("outerThickness", "2 mm")] + USER)
+    (p,) = steps_of(ctx, "Shell", ["solid.shell"])
+    assert (p["direction"], p["thickness"]) == ("both", "(wall) + (2 mm)")
+
+
+def test_shell_outside_thickness_uses_its_parameter(make_bundle):
+    ctx = context(make_bundle, shell_feature(inside=None, outside=expr("wall", 0.2)),
+                  [distance_param("outerThickness", "wall")] + USER)
+    (p,) = steps_of(ctx, "Shell", ["solid.shell"])
+    assert (p["direction"], p["thickness"]) == ("outside", "wall")
+
+
 @pytest.mark.parametrize("record, reason", [
-    (shell_feature(outside=expr("1 mm", 0.1)), "both"),
+    (shell_feature(outside=expr("1 mm", 0.1)), "unequal"),
     (shell_feature(shell_type="Rounded"), "rounded"),
     (shell_feature(inside=None), "thickness"),
     (shell_feature(inside=expr("0 mm", 0.0)), "thickness"),
