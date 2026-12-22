@@ -6,8 +6,17 @@ This page explains how the converter rebuilds a design in SolidCraft, and how to
 
 To use the running SolidCraft app, set `SOLIDCRAFT_CONNECT` to the host and port of the app, then add `--connect`:
 
+On Windows, in PowerShell:
+
 ```powershell
 $env:SOLIDCRAFT_CONNECT = "localhost:<port>"
+fusion2solidcraft convert <bundle> <out.sc> --connect
+```
+
+On macOS and Linux:
+
+```sh
+export SOLIDCRAFT_CONNECT="localhost:<port>"
 fusion2solidcraft convert <bundle> <out.sc> --connect
 ```
 
