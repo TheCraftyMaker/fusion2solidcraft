@@ -153,5 +153,9 @@ def _compare_with_export(bundle, session, current: List[dict]) -> dict:
                                          f"{', '.join(sorted(taken & set(created)))}"]}
     if len(created) != len(current):
         return {"ok": False, "reasons": [_count_reason(current, data, len(created))]}
+    solids = step_body_names(data)
+    if len(created) < len(solids):
+        return {"ok": False, "reasons": [f"SolidCraft imported {len(created)} of the {len(solids)} bodies in export.step "
+                                         f"({', '.join(solids)}), so not every body is compared"]}
     imported = session.measure(created)["bodies"]
     return final_check(session, [sc_body(b) for b in current], [sc_body(b) for b in imported])

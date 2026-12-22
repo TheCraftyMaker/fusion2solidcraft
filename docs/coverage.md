@@ -228,7 +228,8 @@ Notes:
   - A sharp point section.
   - A centerline that is an arc.
   The row stays `partial` for these cases, which fall back:
-  - A closed loft. `solid.loft` has no closed option (U35).
+  - A closed loft. `solid.loft` has no closed option (U35). SolidCraft also cannot import Fusion's body of the closed
+    loft in `loft_guides`, so that body is missing and the final compare fails.
   - A tangent point end and a direction end (U36, U38). A direction end of 0 degrees differs by 0.025 mm in the fixture.
   - A tangent or smooth end. Fusion gives them only to edge sections, and SolidCraft's `continuity` gives another shape (U38).
   - Rails. SolidCraft scales the whole section along a rail, and Fusion moves only the side of the rail (U39).

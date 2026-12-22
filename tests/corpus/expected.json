@@ -1022,7 +1022,7 @@
    ]
   },
   "loft_guides": {
-   "final_check_ok": true,
+   "final_check_ok": false,
    "items": [
     {"index": 0, "name": "Sketch1", "status": "sketch"},
     {"index": 1, "name": "Plane1", "status": "converted"},
