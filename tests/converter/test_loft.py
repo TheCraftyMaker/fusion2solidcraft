@@ -5,13 +5,7 @@ from fusion2solidcraft.context import NotMapped
 from fusion2solidcraft.mappers import MAPPERS
 from face_ops_support import BODY_TOKEN
 from loft_support import (FREE, RESULT, context, curve, face, loft_feature, mapped, participant, point, profile,
-                          section, weighted)
-
-
-
-def refused(make_bundle, feature, match, **kw):
-    with pytest.raises(NotMapped, match=match):
-        MAPPERS["Loft"](context(make_bundle, feature, **kw))
+                          refused, section, weighted)
 
 
 def test_two_profile_sections_keep_their_order(make_bundle):

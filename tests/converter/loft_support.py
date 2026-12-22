@@ -1,8 +1,10 @@
 """Loft records in a bundle, the context that the Loft mapper gets, and a fake solid.loft."""
 
+import pytest
+
 from face_ops_support import BODY_TOKEN
 from fusion2solidcraft.bundle import load_bundle
-from fusion2solidcraft.context import BodyMap
+from fusion2solidcraft.context import BodyMap, NotMapped
 from fusion2solidcraft.mappers import MAPPERS
 from mapper_support import feature_context
 from scbundles import profile_pick, rect_sketch, timeline_item
@@ -95,3 +97,8 @@ def mapped(ctx):
     steps = MAPPERS["Loft"](ctx)
     assert [s["command"] for s in steps] == ["solid.loft"]
     return steps[0]["params"]
+
+
+def refused(make_bundle, feature, match, **kw):
+    with pytest.raises(NotMapped, match=match):
+        MAPPERS["Loft"](context(make_bundle, feature, **kw))
