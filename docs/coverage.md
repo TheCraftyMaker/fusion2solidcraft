@@ -13,8 +13,8 @@ Each row is one Fusion item or one option group of an item. The columns are:
   `n/c` means not counted.
   The police bundle is `fusion2solidcraft-acceptance\rerun23-1-2-construct\police-body.fusion-bundle`.
   The gas station and Chassis bundles are `minipolis-gas-body\gas-body.fusion-bundle` and
-  `minipolis-chassis\chassis.fusion-bundle`. The counts come from the runs `phase1-police`, `phase1-gas-body` and
-  `phase1-chassis` on SolidCraft 0.68.0 (see `docs/acceptance-v1.md`).
+  `minipolis-chassis-2\chassis.fusion-bundle`. The counts come from the runs `phase1-police`, `phase1-gas-body` and
+  `minipolis-chassis-2` on SolidCraft 0.68.0.
   For a feature type, each count gives "used / converted natively".
   Box and the two scenes have no count: see "Minipolis designs".
 - **Export:** does the add-in record what a native build needs? `yes`, `part` or `no`.
@@ -83,7 +83,7 @@ Each of them already has a row. Together the three designs add counts and no new
 
 | Id | Item | Minipolis | Export | Mapper | SolidCraft | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| sol-extrude-distance | Extrude: distance, one side, two sides, symmetric | 77 / 57 + 59 / 51 + 14 / 3 | yes | yes | `solid.extrude` | `done` |
+| sol-extrude-distance | Extrude: distance, one side, two sides, symmetric | 77 / 57 + 59 / 51 + 14 / 4 | yes | yes | `solid.extrude` | `done` |
 | sol-extrude-through-all | Extrude: through all | - | yes | yes | `solid.extrude` `through_all` | `done` |
 | sol-extrude-start-offset | Extrude: start offset | - | yes | yes | `solid.extrude` `start_offset` | `done` |
 | sol-extrude-face-profile | Extrude: profile is a planar body face | 18 picks + 16 picks + 15 picks | yes | yes | `solid.extrude` `faces` | `done` |
@@ -96,7 +96,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-extrude-new-component | Extrude: operation New Component | - | yes | no | `solid.extrude` `new_component` | `no-mapper` |
 | sol-extrude-multi-sketch | Extrude: profiles of more than one sketch | - | yes | no | one `solid.extrude` for each sketch | `no-mapper` |
 | sol-extrude-text | Extrude: a sketch text as the profile | 2 / 1 + 0 + n/c | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
-| sol-revolve | Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 0 | yes | yes | `solid.revolve` | `partial` |
+| sol-revolve | Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 4 | yes | yes | `solid.revolve` | `partial` |
 | sol-sweep | Sweep: path, guide rail, orientation, twist, taper | - | no | no | `solid.sweep` | `no-export` |
 | sol-sweep-guide-surface | Sweep: guide surface | - | no | no | none found | `no-sc` |
 | sol-loft | Loft: sections, rails, centerline, end conditions | - | no | no | `solid.loft` | `no-export` |
@@ -129,7 +129,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-scale | Scale: uniform and non-uniform | - | no | no | `solid.scale` | `no-export` |
 | sol-combine | Combine: join, cut, intersect, keep tools | 7 / 4 + 2 / 2 + 2 / 1 | yes | yes | `solid.combine` | `done` |
 | sol-combine-new-component | Combine: into a new component | - | yes | no | not checked | `no-mapper` |
-| sol-split-body | Split Body: face, body, sketch curve, tool extended | 20 / 17 + 17 / 15 + 10 / 3 | yes | yes | `solid.split_body` | `done` |
+| sol-split-body | Split Body: face, body, sketch curve, tool extended | 20 / 17 + 17 / 15 + 10 / 8 | yes | yes | `solid.split_body` | `done` |
 | sol-split-body-open | Split Body: tool not extended | 0 + 0 + 1 / 0 | yes | part | `solid.split_body` `tool_sheet: faces` | `partial` |
 | sol-split-face | Split Face | - | no | no | `solid.split_face` | `no-export` |
 | sol-silhouette | Silhouette Split | - | no | no | none found | `no-sc` |
@@ -139,8 +139,8 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-remove | Remove | 24 / 24 + 24 / 24 + 18 / 18 | yes | yes | `solid.remove` | `done` |
 | sol-delete-face | Delete Face | 13 / 1 + 13 / 1 + 1 / 0 | yes | part | `face.delete` | `partial` |
 | sol-replace-face | Replace Face | - | no | no | `solid.replace_face` (planar targets) | `no-export` |
-| sol-offset-faces | Offset Faces (Press Pull) | 17 / 7 + 17 / 7 + 6 / 3 | yes | part | `solid.offset_face` | `partial` |
-| sol-mirror | Mirror: bodies, features, faces, components | 0 + 0 + 1 / 0 | yes | part | `solid.mirror`, `component.mirror` | `partial` |
+| sol-offset-faces | Offset Faces (Press Pull) | 17 / 7 + 17 / 7 + 6 / 4 | yes | part | `solid.offset_face` | `partial` |
+| sol-mirror | Mirror: bodies, features, faces, components | 0 + 0 + 1 / 1 | yes | part | `solid.mirror`, `component.mirror` | `partial` |
 | sol-pattern-rect | Rectangular Pattern | - | yes | part | `solid.pattern.rectangular` | `partial` |
 | sol-pattern-circ | Circular Pattern | - | yes | part | `solid.pattern.circular` | `partial` |
 | sol-pattern-on-path | Pattern on Path | - | yes | part | `solid.pattern.path` | `partial` |
@@ -180,8 +180,8 @@ Notes:
   - An extent to a face that lies behind the revolve. Fusion turns to the plane of the face, and SolidCraft turns until the face.
   - An extent to a face whose picked point also lies on another body. SolidCraft snaps the point to that body, and the check
     finds the wrong angle.
-  A surface body has no volume in SolidCraft, so the check reads it as the 0 that Fusion records. The Chassis bundle was
-  exported before the add-in had this reader, so its 4 revolves stay fallbacks until the design is exported again.
+  A surface body has no volume in SolidCraft, so the check reads it as the 0 that Fusion records. The 4 revolves
+  of Chassis convert.
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.
   All 10 police embosses fall back: SolidCraft refuses each one with "the text is not fitting the selected target face",
@@ -209,9 +209,8 @@ Notes:
   pattern with an even quantity falls back, and so does a pattern on a path with a start point inside the path. A turn along
   a curved path converts when the centre of the body is at the start of the path. The step check compares the surfaces of
   each copy with Fusion's result, so a copy on the wrong side falls back.
-  The compute option is recorded and not sent: the result check decides. The Chassis Mirror (item 3) was exported
-  before the add-in recorded mirrors, so it falls back until Chassis is exported again. The bundles `pattern`,
-  `pattern_options` and `mirror` prove the options that convert.
+  The compute option is recorded and not sent: the result check decides. The Mirror of Chassis (item 3)
+  converts. The bundles `pattern`, `pattern_options` and `mirror` prove the options that convert.
 - **Delete Face.** The mapper does not grow the pick. SolidCraft asks for the whole tangent chain of rounds, and its chain grows
   far beyond the faces that Fusion removes (items 137 and 139).
 - **Draft.** A Fusion parting-line draft drafts the faces that the user picks. `solid.parting_draft` drafts all walls of
@@ -496,15 +495,15 @@ an appearance or a folder.
 
 ## Minipolis designs
 
-Three designs have a count in the tables above. Their results on SolidCraft 0.68.0 (the runs are in `docs/acceptance-v1.md`):
+Three designs have a count in the tables above. Their results on SolidCraft 0.68.0:
 
 - **Police station "Body".** 236 timeline items: 121 converted, 67 fallback, 48 sketches. The final compare passes.
 - **Gas station "Body" (v58).** 193 timeline items: 108 converted, 48 fallback, 37 sketches. The final compare passes.
   13 bodies are hidden in Fusion.
-- **Chassis (v26).** 73 timeline items: 34 converted, 29 fallback, 10 sketches. The final compare passes. Of the fallbacks,
-  6 are picks that do not resolve, 8 are SolidCraft refusals, 5 fail because the body Chassis already fails SMLib's check
-  before the feature (items 22, 51, 52, 57 and 61), and 10 have no mapping (Revolve 4, Chamfer 2,
-  Mirror 1, rounded Shell 1, a text mixed with other profiles 1, a sketch curve that is not extended 1).
+- **Chassis (v26).** 73 timeline items: 41 converted, 22 fallback, 10 sketches. The final compare passes. Of the fallbacks,
+  6 are picks that do not resolve, 7 are SolidCraft refusals (Chamfer4 is one of them), 5 fail because the body Chassis already fails SMLib's check
+  before the feature (items 22, 51, 52, 57 and 61), and 3 have no mapping (rounded Shell, a text mixed with other profiles,
+  a sketch curve that is not extended). The export of Chamfer3 (item 43) has no edges and no warning (task 2.20).
   The 5 items depend on one refusal. SolidCraft cannot cut Extrude10 natively: two of its four tool faces have edges 3e-5 mm
   from edges of the body, and SMLib cannot relate them. The fallback then imports Fusion's body, which holds edges shorter
   than 0.005 mm, so SMLib's check fails it. `body.repair` cannot fix this.
