@@ -39,7 +39,7 @@ class McpClient:
         self._stderr_tail = deque(maxlen=20)
 
     def start(self):
-        self._proc = subprocess.Popen(
+        self._proc = subprocess.Popen(  # pylint: disable=consider-using-with
             self._argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0
         )
         threading.Thread(target=self._read_stdout, daemon=True).start()

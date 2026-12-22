@@ -16,10 +16,10 @@ _TYPES = {
 
 def load_schema(name):
     """The schema of a bundle member: schema/<name>.schema.json. The feature schema is joined with schema/features/."""
-    schema = _read_json(resources.files(__package__).joinpath("schema", "%s.schema.json" % name))
+    schema = _read_json(resources.files(__package__) / "schema" / ("%s.schema.json" % name))
     if name != "feature":
         return schema
-    folder = resources.files(__package__).joinpath("schema", "features")
+    folder = resources.files(__package__) / "schema" / "features"
     parts = [_read_json(f) for f in sorted(folder.iterdir(), key=lambda f: f.name) if f.name.endswith(".schema.json")]
     return join_feature_schema(schema, parts)
 

@@ -7,7 +7,8 @@ A rectangular pattern is proved before it goes to SolidCraft: the positions of t
 side and the alignment, and the options go out only when they give those positions again. The step check compares the
 surfaces of each pattern and mirror with Fusion's result. A suppressed element becomes a skipped instance. Features are
 copied by the SolidCraft feature ids of the items that built them. The bodies that Fusion made are named in `body_names`
-only when nothing is skipped. A record that the add-in could not read makes the feature fall back (ensure_complete), as does an option that SolidCraft has not.
+only when nothing is skipped. A record that the add-in could not read makes the feature fall back
+(ensure_complete), as does an option that SolidCraft has not.
 """
 
 from __future__ import annotations

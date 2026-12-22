@@ -20,10 +20,10 @@ class NotMapped(Exception):
         self.suggestion = suggestion
 
 
-def ensure_named(field: str, value, suggestion: Optional[str] = None) -> None:
+def ensure_named(what: str, value, suggestion: Optional[str] = None) -> None:
     """Raise NotMapped for a number where the add-in writes the name of a Fusion enum: its table did not know the value."""
     if isinstance(value, int) and not isinstance(value, bool):
-        raise NotMapped(f"unknown {field} value {value}", suggestion)
+        raise NotMapped(f"unknown {what} value {value}", suggestion)
 
 
 def ensure_complete(ctx: "FeatureContext", kind: str) -> None:

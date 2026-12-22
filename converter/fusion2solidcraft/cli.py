@@ -100,7 +100,7 @@ def _convert_and_save(bundle, session, report: Report, out: str, report_path: st
         os.replace(tmp, out)
     except (ConversionError, McpError, OSError) as err:
         _fail(report, report_path, tmp, err)
-    except Exception as err:
+    except Exception as err:  # pylint: disable=broad-exception-caught
         log.exception("Unexpected error in the conversion")
         _fail(report, report_path, tmp, err)
     except KeyboardInterrupt:

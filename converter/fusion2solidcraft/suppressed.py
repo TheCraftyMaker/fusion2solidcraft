@@ -83,7 +83,7 @@ def _feature(state, item) -> Tuple[str, List[Loss]]:
         return _undo(state, item, checkpoint, failed.message)
     except (McpServerExited, McpTimeout):
         raise
-    except Exception as err:
+    except Exception as err:  # pylint: disable=broad-exception-caught
         log.exception("timeline item %d (%s): the converter failed on this suppressed feature", item.index, item.name)
         return _undo(state, item, checkpoint, f"the converter failed on this feature: {type(err).__name__}: {err}")
     state.session.forget(checkpoint)

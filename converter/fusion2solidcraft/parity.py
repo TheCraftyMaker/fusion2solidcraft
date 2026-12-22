@@ -112,7 +112,7 @@ def compare_in_checkpoint(bundle, session, hidden) -> dict:
             # The first error is raised, so the restore error and its traceback go to the log.
             log.exception("The checkpoint could not be restored after an error in the final compare")
             if isinstance(first, FATAL_ERRORS) or not isinstance(first, Exception):
-                raise first  # the first error says more than a failed restore after it
+                raise first from err  # the first error says more than a failed restore after it
             raise ParityStopped(f"the design may hold the bodies of export.step: {first}; "
                                 f"the checkpoint could not be restored: {err}") from first
         raise

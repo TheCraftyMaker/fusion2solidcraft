@@ -69,4 +69,3 @@ def _add_pick(picks, unreadable, item, role):
         picks.append(read(item, role))
     except PICK_ERRORS:
         unreadable.append(kind)
-

@@ -25,7 +25,7 @@ class BundleWriter:
         self._expanded = 0
         self._path = path
         self._tmp = path + ".tmp"
-        self._zip = zipfile.ZipFile(self._tmp, "w", zipfile.ZIP_DEFLATED)
+        self._zip = zipfile.ZipFile(self._tmp, "w", zipfile.ZIP_DEFLATED)  # pylint: disable=consider-using-with
         self._members = {}
 
     def add_json(self, member, obj):

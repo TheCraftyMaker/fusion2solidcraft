@@ -130,7 +130,7 @@ def _close_after_failure(steps):
     goes to the log."""
     try:
         steps.close()
-    except Exception:
+    except Exception:  # pylint: disable=broad-exception-caught
         log.exception("The scratch document did not close after the export stopped")
 
 

@@ -164,7 +164,7 @@ def _derive_fallback(ctx) -> Optional[str]:
         return err.reason
     except (McpServerExited, McpTimeout):
         raise
-    except Exception as err:
+    except Exception as err:  # pylint: disable=broad-exception-caught
         # The derived bodies stay out and the reason goes into the loss, so the conversion goes on. The traceback goes
         # to the log.
         log.exception("timeline item %d: the derived bodies could not be moved to the Fusion transform", ctx.index)

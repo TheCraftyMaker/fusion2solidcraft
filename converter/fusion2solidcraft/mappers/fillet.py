@@ -89,6 +89,7 @@ def _single_set_params(ctx: FeatureContext, props: dict, edge_set: dict, kind: s
         params = {"type": "variable", "radius": ctx.length("StartRadius", first),
                   "radius2": ctx.length("EndRadius", last)}
         if edge_set.get("mid_points"):
+            # pylint: disable-next=raising-format-tuple
             raise NotMapped("a variable fillet with mid radii has no mapping: SolidCraft's curve between the radii differs "
                             "from Fusion's (0.1 % of the volume on a box edge)", suggestion)
         if first.get("value") != last.get("value"):
@@ -143,7 +144,7 @@ def map_fillet(ctx: FeatureContext) -> List[dict]:
     if sorted(groups) != list(range(len(sets))):
         raise NotMapped(f"the fillet has {len(sets)} edge sets but picks for the sets {sorted(groups)}", suggestion)
     picks = [p for n in sorted(groups) for p in groups[n]]
-    points = {n: [resolve_edge(ctx, p) for p in groups[n]] for n in groups}
+    points = {n: [resolve_edge(ctx, p) for p in group] for n, group in groups.items()}
     body = one_body(ctx, picks, suggestion)
     params = {"name": ctx.feature["name"], "body": body, "edges": [pt for n in sorted(groups) for pt in points[n]],
               "tangent_chain": chain}

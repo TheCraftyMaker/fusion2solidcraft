@@ -11,6 +11,9 @@ license = {text = "MIT"}
 requires-python = ">=3.9"
 dependencies = []
 
+[project.optional-dependencies]
+lint = ["pylint==3.3.9"]
+
 [project.scripts]
 fusion2solidcraft = "fusion2solidcraft.cli:main"
 
@@ -29,4 +32,30 @@ testpaths = ["tests"]
 markers = [
     "fusion: needs Fusion (set F2S_FUSION=1)",
     "solidcraft: needs the solidcraft-cli tool",
+]
+
+[tool.pylint.main]
+py-version = "3.9"
+jobs = 0
+# Only Fusion provides this module.
+ignored-modules = ["adsk"]
+
+[tool.pylint.format]
+max-line-length = 140
+
+[tool.pylint."messages control"]
+disable = [
+    "missing-docstring",
+    "consider-using-f-string",
+    "duplicate-code",
+    # Fusion loads adsk at run time, and a few imports break a cycle.
+    "import-outside-toplevel",
+    # Size limits. The mappers follow the many options of a CAD feature.
+    "design",
+    # Mappers and readers share one signature, and not every one needs each argument.
+    "unused-argument",
+    # The lambdas run inside the loop pass that makes them.
+    "cell-var-from-loop",
+    # Vector code passes points as (b, a) on purpose.
+    "arguments-out-of-order",
 ]
