@@ -20,7 +20,7 @@ def build(design):
     y = band["offset"]
     w.sweep(root, w.square_profile(root, y, half=0.3, shift=0.5), w.curves_path(w.bend(root, y)))
     y = band["parallel"]
-    w.sweep(root, w.square_profile(root, y), w.curves_path(w.bend(root, y)), w.Spec(parallel=True))
+    w.sweep(root, w.square_profile(root, y), w.curves_path(w.bend(root, y, turn=45.0)), w.Spec(parallel=True))
 
     y = band["twist"]
     w.sweep(root, w.square_profile(root, y), w.line_path(root, (0, y), (5, y)), w.Spec(twist="30 deg"))

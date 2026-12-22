@@ -16,7 +16,7 @@ Drafts U8 to U18 come from the coverage study (`docs/coverage.md`).
   Needs: a repro design for 191 and 216. For 112, see U6.
 - **U2. Offset curve end in a sketch.** Withdrawn. The converter now draws the curve as Fusion recorded it (`todo-v2.md`).
 - **U3. Fillet regression from 0.60.1 to 0.61.0.** Fillet1 (item 22) and Fillet9 (item 115) built on 0.60.1 and failed
-  on 0.61.0 with "`trim_leaks`". Item 22 now converts with `edge_radii`. Item 115 still fails.
+  on 0.61.0 with "trim_leaks". Item 22 now converts with `edge_radii`. Item 115 still fails.
   Needs: the body before item 115 as a repro, and a check that 0.60.1 builds it.
 - **U4. Offset faces and shell refusals.** The messages are these:
   "the body built is not a manifold solid" (24, 25, 176), "an edge tolerance over 1 mm in SMLib" (85, 172, 173),
@@ -58,7 +58,7 @@ The study read only the short form for some commands. "Seen" says which form was
 | U22 | Pattern on path, symmetric | `solid.pattern.path` has no symmetric option | full schema |
 | U23 | Sweep over part of the path (distance) | `solid.sweep` has no distance along the path | `detail: true` |
 | U24 | Sweep with a taper angle | `solid.sweep` has a linear `scale` only, no offset of the profile | `detail: true` |
-| U25 | Sweep with a guide rail and no profile scaling | `rail_fit` is `scale` or `stretch`, both change the profile's size | `detail: true` |
+| U25 | Sweep with a guide rail, no profile scaling | `rail_fit` is `scale` or `stretch`; both change the profile's size | `detail: true` |
 
 The text of each draft, when it is sent, follows this form:
 

@@ -1,5 +1,6 @@
 """Helpers of the sweep fixtures. A sweep starts on the YZ plane at x = 0 and runs along +X. Each one has its own band
 along Y, so that the bodies do not touch."""
+import math
 from typing import NamedTuple, Optional
 
 import _support as s
@@ -81,11 +82,14 @@ def curves_path(curves):
     return adsk.fusion.Path.create(s.collection(curves), adsk.fusion.ChainedCurveOptions.noChainedCurves)
 
 
-def bend(root, y, radius=1.5):
-    """A line of 3 cm along +X and a quarter arc tangent to it, in one sketch."""
+def bend(root, y, turn=90.0, radius=1.5):
+    """A line of 3 cm along +X and an arc of `turn` degrees tangent to it, in one sketch."""
     sk = root.sketches.add(root.xYConstructionPlane)
     line = sk.sketchCurves.sketchLines.addByTwoPoints(pt(0, y), pt(3, y))
-    half = radius * 0.5 ** 0.5
-    arc = sk.sketchCurves.sketchArcs.addByThreePoints(line.endSketchPoint, pt(3 + half, y + radius - half),
-                                                      pt(3 + radius, y + radius))
+
+    def on_arc(degrees):
+        a = math.radians(degrees)
+        return pt(3 + radius * math.sin(a), y + radius * (1 - math.cos(a)))
+
+    arc = sk.sketchCurves.sketchArcs.addByThreePoints(line.endSketchPoint, on_arc(turn / 2), on_arc(turn))
     return line, arc
