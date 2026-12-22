@@ -158,3 +158,9 @@ def test_a_chamfer_record_of_an_older_add_in_is_valid_and_falls_back(make_bundle
     assert validate(record, _load_schema("feature")) == []
     with pytest.raises(NotMapped, match="corner type"):
         MAPPERS["Chamfer"](context(make_bundle, record))
+
+
+def test_an_edge_set_with_no_edges_names_the_cause(make_bundle):
+    record = chamfer_feature(picks=[], unreadable_picks=["EqualDistanceChamferEdgeSet with no edges"])
+    with pytest.raises(NotMapped, match="EqualDistanceChamferEdgeSet with no edges"):
+        MAPPERS["Chamfer"](context(make_bundle, record))
