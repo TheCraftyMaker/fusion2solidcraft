@@ -73,6 +73,8 @@ The study read only the short form for some commands. "Seen" says which form was
 | U37 | Loft, rail along a body edge | `solid.loft` rails take sketch curves only | `detail: true` |
 | U38 | Loft, direction, tangent, smooth and tangent point ends with Fusion's shape | `leave`, `continuity` and `tip` give another shape | fixtures `loft_ends`, `loft` |
 | U39 | Loft, a rail that moves only its side of the section | A `solid.loft` rail scales the whole section | fixture `loft_guides` |
+| U40 | Thread, modeled | The `modeled` thread of `solid.thread` has another shape than Fusion's modeled thread | fixtures `thread_modeled`, `thread_modeled_bore` |
+| U41 | Offset the cone of a drill point | `solid.offset_face` refuses the face: "no certified bound" for how far its neighbours extend | A 4.917 mm hole, 8 deep, 118 deg; offset the cone by -0.03 mm |
 
 The text of each draft, when it is sent, follows this form:
 
