@@ -53,13 +53,13 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 2.0 | One module for each feature type (add-in, schema) | sonnet | none | 2.1 | Completed |
 | 2.1 | Corpus harness and coverage count | sonnet | none | 2.0 | Completed |
 | 2.2 | Revolve | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
-| 2.3 | Hole | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.3 | Hole | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.4 | Thread | sonnet | 2.3 | other 2.x | Not Started |
 | 2.5 | Chamfer | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.6 | Patterns and mirror | opus | 2.0, 2.1, Gate F | other 2.x | Completed |
-| 2.7 | Extrude options | sonnet | 2.0, 2.1, 1.2, Gate F | other 2.x | Not Started |
-| 2.8 | Sweep | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
-| 2.9 | Loft | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.7 | Extrude options | sonnet | 2.0, 2.1, 1.2, Gate F | other 2.x | Completed |
+| 2.8 | Sweep | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
+| 2.9 | Loft | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.10 | Primitives, coil, pipe | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.11 | Rib, web, boss | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.12 | Draft, scale, split face, replace face | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |

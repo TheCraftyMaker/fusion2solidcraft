@@ -11,10 +11,10 @@ ORIENTATION = {0: "Parallel", 1: "Perpendicular"}
 PROFILE_SCALING = {0: "Scale", 1: "Stretch", 2: "NoScaling"}
 
 
-def _or_none(read):
-    """The value of read(), or None when the sweep does not have it."""
+def _or_none(getter):
+    """The value of getter(), or None when the sweep does not have it."""
     try:
-        return read()
+        return getter()
     except PICK_ERRORS:
         return None
 
