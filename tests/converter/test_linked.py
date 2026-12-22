@@ -46,7 +46,7 @@ def test_one_linked_feature_maps_like_its_type(make_bundle):
     assert [i["status"] for i in report.items] == ["sketch", "converted"]
     assert report.items[1]["losses"] == []
     assert session.calls("import_step") == []
-    assert session.calls("insert_step") == [("insert_step", b"STEP-ALL")]
+    assert session.calls("insert_step")[-1:] == [("insert_step", b"STEP-ALL")]
 
 
 def test_several_linked_features_fall_back(make_bundle):

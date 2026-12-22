@@ -105,7 +105,7 @@ class FeatureContext:
     when the sketch could not be built. `sketch_refs` maps it to the feature id that SolidCraft gave the sketch and the map
     from Fusion curve ids to SolidCraft curve ids. `built` maps the timeline index of each item that converted to the SolidCraft
     feature ids that its steps made. Losses that a mapper records go to `losses`, notes for the whole report to
-    `warnings`."""
+    `warnings`. `shape_proven` is set by a mapper that compared the shape of its steps with Fusion's result."""
 
     bundle: Any
     index: int
@@ -119,6 +119,7 @@ class FeatureContext:
     losses: List[Loss] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     suppressed: bool = False
+    shape_proven: bool = False
     _topology: Dict[str, dict] = field(default_factory=dict, repr=False)
     _face_info: Dict[Tuple[str, int], Optional[dict]] = field(default_factory=dict, repr=False)
 

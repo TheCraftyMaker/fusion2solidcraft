@@ -45,6 +45,7 @@ def oriented(ctx: FeatureContext, step: dict, swapped: dict) -> dict:
         trial = dict(step, params=params)
         matches = _gives_fusions_shape(ctx, trial, data, component)
         if matches:
+            ctx.shape_proven = True
             return trial
         refused = refused and matches is None
     if refused:

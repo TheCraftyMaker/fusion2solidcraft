@@ -6,7 +6,7 @@ from fusion2solidcraft.report import (
 )
 from scbundles import timeline_item
 from scshapes import box_cm, box_mm
-from convert_support import PLATE, _failing, fake, plate_bundle, run
+from convert_support import PLATE, TALLER, _failing, fake, plate_bundle, run
 
 
 def counts_only(session, gap, edges=14):
@@ -182,8 +182,66 @@ def test_a_copy_with_the_right_numbers_and_another_shape_falls_back(make_bundle,
     assert "deviate by up to 0.5 mm" in report.items[0]["losses"][0].message
 
 
-def test_an_extrude_with_the_right_numbers_is_not_compared(make_bundle):
+def test_an_extrude_with_the_right_numbers_and_another_shape_falls_back(make_bundle):
+    """A mirrored or swapped result has the counts, volume, area and box of Fusion's result."""
+    session = counts_only(fake(), 0.5, edges=12)
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "fallback"
+    assert "deviate by up to 0.5 mm" in report.items[1]["losses"][0].message
+    assert session.bodies["Body1"]["shape"] == "fusion"
+
+
+def test_any_other_type_with_the_right_numbers_and_another_shape_falls_back(make_bundle, monkeypatch):
+    from fusion2solidcraft.mappers import MAPPERS
+
+    join = {"command": "solid.extrude", "params": {"body_name": "Body1", "operation": "join"}}
+    monkeypatch.setitem(MAPPERS, "Mystery", lambda ctx: [join])
+    session = counts_only(fake(), 0.0, edges=12)
+    build = session.effects["solid.extrude"]
+
+    def grow_with_shape(s, params):
+        result = build(s, params)
+        if params.get("operation") == "join":
+            s.bodies["Body1"] = dict(box_mm(TALLER), shape="sc")
+        return result
+
+    session.effects["solid.extrude"] = grow_with_shape
+    session.step_bodies[b"STEP-2"] = [dict(box_mm(TALLER), shape="fusion")]
+    session.deviations[("sc", "fusion")] = 0.5
+    report, _ = run(plate_bundle(make_bundle, second="Mystery"), session)
+    assert report.items[2]["status"] == "fallback"
+    assert "deviate by up to 0.5 mm" in report.items[2]["losses"][0].message
+
+
+def test_an_extrude_with_the_right_numbers_and_shape_converts_after_one_compare(make_bundle):
+    session = counts_only(fake(), 0.001, edges=12)
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "converted"
+    assert report.items[1]["losses"] == []
+    assert len(session.calls("compare")) == 1
+    assert ("restore", "shape") in session.log
+
+
+def _mapper_that_proves_the_shape(ctx):
+    ctx.shape_proven = True
+    return [{"command": "solid.extrude", "params": {"body_name": "Body1"}}]
+
+
+def test_a_feature_whose_mapper_proved_the_shape_is_not_compared_again(make_bundle, monkeypatch):
+    from fusion2solidcraft.mappers import MAPPERS
+
+    monkeypatch.setitem(MAPPERS, "Extrude", _mapper_that_proves_the_shape)
     session = counts_only(fake(), 0.5, edges=12)
     report, _ = run(plate_bundle(make_bundle), session)
     assert report.items[1]["status"] == "converted"
     assert session.calls("compare") == []
+
+
+def test_a_proven_shape_does_not_skip_the_compare_when_the_counts_differ(make_bundle, monkeypatch):
+    from fusion2solidcraft.mappers import MAPPERS
+
+    monkeypatch.setitem(MAPPERS, "Extrude", _mapper_that_proves_the_shape)
+    session = counts_only(fake(), 0.5, edges=14)
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "fallback"
+    assert len(session.calls("compare")) == 1
