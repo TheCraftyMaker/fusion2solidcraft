@@ -174,8 +174,8 @@ def test_a_failed_property_read_is_recorded_not_raised():
 
 
 def test_unknown_pick_type_is_listed():
-    rec = read_feature(0, "R", "Remove", fx.Obj("RemoveFeature", itemToRemove=fx.Obj("Occurrence")))
-    assert rec["picks"] == [] and rec["properties"]["unreadable_picks"] == ["Occurrence"]
+    rec = read_feature(0, "R", "Remove", fx.Obj("RemoveFeature", itemToRemove=fx.Obj("Joint")))
+    assert rec["picks"] == [] and rec["properties"]["unreadable_picks"] == ["Joint"]
 
 
 def test_offset_faces_reads_input_faces_after_rollback():

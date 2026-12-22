@@ -26,7 +26,7 @@ from ..mcp_client import McpError, McpServerExited, McpTimeout
 from ..picks import resolve_edge
 from ..session import StepFailed
 from ..shape import TOLERANCE_MM, Undecided, deviation
-from .face_ops import _one_body, _props
+from .face_ops import one_body, props_of
 
 SUGGESTION = "solid.chamfer"
 EQUAL = "EqualDistanceChamferEdgeSet"
@@ -144,7 +144,7 @@ def _oriented(ctx: FeatureContext, steps: List[dict], unequal: List[int]) -> Lis
 
 
 def map_chamfer(ctx: FeatureContext) -> List[dict]:
-    props = _props(ctx, "chamfer")
+    props = props_of(ctx, "chamfer")
     _corner(props)
     sets = props.get("edge_sets") or []
     if not sets:
@@ -155,7 +155,7 @@ def map_chamfer(ctx: FeatureContext) -> List[dict]:
         raise NotMapped("the chamfer records no edges", SUGGESTION)
     if sorted(groups) != list(range(len(sets))):
         raise NotMapped(f"the chamfer has {len(sets)} edge sets but picks for the sets {sorted(groups)}", SUGGESTION)
-    body = _one_body(ctx, [p for n in sorted(groups) for p in groups[n]], SUGGESTION)
+    body = one_body(ctx, [p for n in sorted(groups) for p in groups[n]], SUGGESTION)
 
     name = ctx.feature["name"]
     steps = []

@@ -3,20 +3,20 @@
 from __future__ import annotations
 
 import logging
-from typing import Callable, Optional, Set
+from typing import Callable, List, Optional, Set
 
 from .check import CheckOutcome, check_result
 from .context import FeatureContext, type_key
 from .conversion_state import ConversionState
 from .cut_overshoot import lengthened_note, longer_cut_steps
 from .fallback import FallbackError, apply_fallback
-from .feature_steps import FeatureFailed, mapped_steps, run_steps, suggestion
+from .feature_steps import FeatureFailed, feature_ids, mapped_steps, run_steps, suggestion
 from .item_component import enter_component, expected_in_world
 from .mcp_client import McpError, McpServerExited, McpTimeout
 from .parity import FATAL_ERRORS, compare_in_checkpoint, hidden_names, hide_in_design
 from .params import write_parameters
 from .report import CONVERTED, FALLBACK, FEATURE_GEOMETRY_DIFFERS, FEATURE_NOT_SUPPORTED, SKETCH, Loss, Report
-from .shape_check import check_shape
+from .shape_check import SHAPE_CHECKED, check_shape
 from .sketch_run import replay_sketch
 from .suppressed import convert_suppressed, suppress_sketches
 from .topology import seam_count
@@ -90,7 +90,7 @@ def _feature(state: ConversionState, item):
     state.session.checkpoint(checkpoint)
     state.bodies.checkpoint(checkpoint)
     try:
-        _build_and_check(ctx, item)
+        ids = _build_and_check(ctx, item)
     except FeatureFailed as failed:
         apply_fallback(ctx, checkpoint, Loss(failed.code, item.index, failed.message, failed.suggestion))
         return FALLBACK, ctx.losses
@@ -104,16 +104,18 @@ def _feature(state: ConversionState, item):
         apply_fallback(ctx, checkpoint, Loss(FEATURE_NOT_SUPPORTED, item.index, message, None))
         return FALLBACK, ctx.losses
     state.session.forget(checkpoint)
+    state.built[item.index] = ids
     return CONVERTED, ctx.losses
 
 
-def _build_and_check(ctx: FeatureContext, item) -> None:
-    """Map the feature, run its steps and check the result. Raises FeatureFailed with the loss of a feature that does not
-    convert."""
+def _build_and_check(ctx: FeatureContext, item) -> List[int]:
+    """Map the feature, run its steps and check the result. Returns the SolidCraft feature ids that the steps made. Raises
+    FeatureFailed with the loss of a feature that does not convert."""
     steps = mapped_steps(ctx, item)
     before = set(ctx.session.body_names())
     results, lengthened = _run_or_lengthen(ctx, steps)
     expected = ctx.bundle.result(item.index)
+    ids = feature_ids(steps, results)
     notes = []
     if expected is not None:
         outcome = _check(ctx, before, results, expected_in_world(ctx.bundle, item.index, expected))
@@ -123,6 +125,7 @@ def _build_and_check(ctx: FeatureContext, item) -> None:
     if lengthened:
         ctx.warnings.append(lengthened_note(item))
     ctx.warnings.extend(f"timeline item {item.index} ({item.name}): {note}" for note in notes)
+    return ids
 
 
 def _run_or_lengthen(ctx: FeatureContext, steps: list):
@@ -155,7 +158,7 @@ def _check(ctx: FeatureContext, before: Set[str], results: list, expected: dict)
     measured = ctx.session.measure(sorted(touched))["bodies"] if touched else []
     subset = [dict(b, edges=b["edges"] - seam_count(ctx.session, b)) for b in measured]
     outcome = check_result({"bodies": subset}, expected, mapped)
-    if not outcome.ok:
+    if not outcome.ok or type_key(ctx.feature["type"]) in SHAPE_CHECKED:
         outcome = check_shape(ctx, subset, expected, mapped, outcome)
     if outcome.ok:
         fusion = {b["token"]: b for b in expected["bodies"]}

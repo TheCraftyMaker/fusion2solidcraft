@@ -10,6 +10,7 @@ SCHEMA_DIR = Path(fusion2solidcraft.__file__).parent / "schema"
 TYPES = [
     "Extrude", "Fillet", "Shell", "OffsetFaces", "DeleteFace", "SplitBody", "Combine", "Move", "Remove",
     "CopyPasteBody", "Emboss", "Chamfer", "Derive", "Occurrence", "ConstructionPlane", "ConstructionAxis", "ConstructionPoint",
+    "RectangularPattern", "CircularPattern", "PathPattern", "Mirror",
 ]
 BASE = {
     "type": "object",

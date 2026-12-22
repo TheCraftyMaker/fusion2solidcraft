@@ -12,6 +12,7 @@ def test_registry_holds_every_mapper_type():
     assert set(MAPPERS) >= set([
         "Chamfer", "Combine", "ConstructionAxis", "ConstructionPlane", "ConstructionPoint", "CopyPasteBody", "DeleteFace",
         "Derive", "Emboss", "Extrude", "Fillet", "Move", "Occurrence", "OffsetFaces", "Remove", "Revolve", "Shell", "SplitBody",
+        "CircularPattern", "Mirror", "PathPattern", "RectangularPattern",
     ])
 
 

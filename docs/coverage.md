@@ -67,8 +67,8 @@ not "wrong geometry".
 | Status | Rows |
 | --- | --- |
 | `done` | 52 |
-| `partial` | 21 |
-| `no-export` | 72 |
+| `partial` | 25 |
+| `no-export` | 68 |
 | `no-mapper` | 18 |
 | `no-sc` | 12 |
 | `out` | 7 |
@@ -140,11 +140,11 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-delete-face | Delete Face | 13 / 1 + 13 / 1 + 1 / 0 | yes | part | `face.delete` | `partial` |
 | sol-replace-face | Replace Face | - | no | no | `solid.replace_face` (planar targets) | `no-export` |
 | sol-offset-faces | Offset Faces (Press Pull) | 17 / 7 + 17 / 7 + 6 / 3 | yes | part | `solid.offset_face` | `partial` |
-| sol-mirror | Mirror: bodies, features, faces, components | 0 + 0 + 1 / 0 | no | no | `solid.mirror`, `component.mirror` | `no-export` |
-| sol-pattern-rect | Rectangular Pattern | - | no | no | `solid.pattern.rectangular` | `no-export` |
-| sol-pattern-circ | Circular Pattern | - | no | no | `solid.pattern.circular` | `no-export` |
-| sol-pattern-on-path | Pattern on Path | - | no | no | `solid.pattern.path` | `no-export` |
-| sol-pattern-compute | Pattern compute option (optimized, identical, adjust) | - | no | no | none found | `no-sc` |
+| sol-mirror | Mirror: bodies, features, faces, components | 0 + 0 + 1 / 0 | yes | part | `solid.mirror`, `component.mirror` | `partial` |
+| sol-pattern-rect | Rectangular Pattern | - | yes | part | `solid.pattern.rectangular` | `partial` |
+| sol-pattern-circ | Circular Pattern | - | yes | part | `solid.pattern.circular` | `partial` |
+| sol-pattern-on-path | Pattern on Path | - | yes | part | `solid.pattern.path` | `partial` |
+| sol-pattern-compute | Pattern compute option (optimized, identical, adjust) | - | yes | no | none found | `no-sc` |
 | sol-thicken | Thicken | - | no | no | `surface.thicken` | `no-export` |
 | sol-boundary-fill | Boundary Fill | - | no | no | `solid.boundary_fill` | `no-export` |
 | sol-derive | Derive | 1 / 1 + 1 / 1 + 0 | yes | part | `file.insert_step` (no history) | `partial` |
@@ -194,15 +194,24 @@ Notes:
   differs from SolidCraft's by 0.1 % of the volume. A G2 fillet falls back: SolidCraft's curvature section differs from
   Fusion's by 0.12 mm (fixture `fillet_g2`). An asymmetric fillet converts although Fusion marks it as G2.
   Two swapped distances or end radii leave the volume, area and counts as they were. So the mapper builds an asymmetric
-  or a tapered fillet both ways, keeps the one that has the shape of Fusion's result, and falls back when neither does. A shell with equal
-  inside and outside thickness converts as `direction: both`; unequal thicknesses fall back.
+  or a tapered fillet both ways, keeps the one that has the shape of Fusion's result, and falls back when neither does.
   See also "Known defects" for the fillet type names.
+- **Shell.** A shell with equal inside and outside thickness converts as `direction: both`. Unequal thicknesses fall back.
 - **Chamfer.** The add-in records the corner type and, for each edge set, its type, distances, angle, flip flag and tangent
   chain flag. Each edge set becomes one `solid.chamfer`. SolidCraft puts the first distance on the face that faces up most and
   Fusion does not on every edge, so for a set with two values the mapper tries the flip settings and keeps the one whose shape
   matches Fusion's result. When no setting matches, the feature falls back. Fusion cuts all sets together and SolidCraft cuts
   them one after the other, so sets that meet at a vertex can give another corner. A miter or blend corner falls back (U10).
   Fusion has no vertex chamfer feature, so `solid.vertex_chamfer` has no source. A tangent chain is not proven by a fixture.
+- **Patterns and mirror.** `docs/patterns-mirror.md` gives the design. A pattern or mirror of features copies the
+  SolidCraft features of the input items, so each input item must convert first. A pattern or mirror of bodies converts.
+  Faces fall back (U21), components have no mapping yet, and a symmetric pattern on a path falls back (U22). A symmetric
+  pattern with an even quantity falls back, and so does a pattern on a path with a start point inside the path. A turn along
+  a curved path converts when the centre of the body is at the start of the path. The step check compares the surfaces of
+  each copy with Fusion's result, so a copy on the wrong side falls back.
+  The compute option is recorded and not sent: the result check decides. The Chassis Mirror (item 3) was exported
+  before the add-in recorded mirrors, so it falls back until Chassis is exported again. The bundles `pattern`,
+  `pattern_options` and `mirror` prove the options that convert.
 - **Delete Face.** The mapper does not grow the pick. SolidCraft asks for the whole tangent chain of rounds, and its chain grows
   far beyond the faces that Fusion removes (items 137 and 139).
 - **Draft.** A Fusion parting-line draft drafts the faces that the user picks. `solid.parting_draft` drafts all walls of

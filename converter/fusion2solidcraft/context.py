@@ -103,7 +103,8 @@ class BodyMap:
 class FeatureContext:
     """One timeline item for a mapper. `sketches` maps a sketch's timeline index to its SolidCraft name, or to None
     when the sketch could not be built. `sketch_refs` maps it to the feature id that SolidCraft gave the sketch and the map
-    from Fusion curve ids to SolidCraft curve ids. Losses that a mapper records go to `losses`, notes for the whole report to
+    from Fusion curve ids to SolidCraft curve ids. `built` maps the timeline index of each item that converted to the SolidCraft
+    feature ids that its steps made. Losses that a mapper records go to `losses`, notes for the whole report to
     `warnings`."""
 
     bundle: Any
@@ -114,6 +115,7 @@ class FeatureContext:
     session: Any
     sketches: Dict[int, Optional[str]] = field(default_factory=dict)
     sketch_refs: Dict[int, Tuple[int, Dict[str, str]]] = field(default_factory=dict)
+    built: Dict[int, List[int]] = field(default_factory=dict)
     losses: List[Loss] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     suppressed: bool = False

@@ -53,3 +53,16 @@ def suggestion(steps) -> Optional[str]:
     """The SolidCraft commands that the mapper tried: the nearest commands to build the feature by hand."""
     commands = sorted({s["command"] for s in steps})
     return ", ".join(commands) if commands else None
+
+
+def feature_ids(steps: list, results: list) -> List[int]:
+    """The feature ids that the steps made: `feature` of each result, and `sketch` of a sketch.create result."""
+    ids: List[int] = []
+    for step, result in zip(steps, results):
+        if not isinstance(result, dict):
+            continue
+        for key in ("feature", "sketch" if step["command"] == "sketch.create" else "feature"):
+            value = result.get(key)
+            if isinstance(value, int) and not isinstance(value, bool) and value not in ids:
+                ids.append(value)
+    return ids
