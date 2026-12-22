@@ -10,6 +10,7 @@ A method with no mapping, a definition that did not read, or a wrong number of e
 
 from __future__ import annotations
 
+import math
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ..context import FeatureContext, NotMapped
@@ -101,7 +102,6 @@ def _angle(ctx: FeatureContext, expression: dict) -> str:
     text = (expression.get("expression") or "").strip()
     if text:
         return ctx.params.convert(text)
-    import math
     return f"{math.degrees(expression['value'])} deg"
 
 

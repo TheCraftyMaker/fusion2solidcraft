@@ -1,0 +1,20 @@
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pylint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.9"
+      - run: pip install ".[lint]"
+      - run: pylint converter/fusion2solidcraft addin/FusionBundleExport/fusion_bundle_export addin/FusionBundleExport/FusionBundleExport.py

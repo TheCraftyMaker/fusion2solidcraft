@@ -101,7 +101,7 @@ def start():
                 def notify(self, eargs):
                     try:
                         _run_export(app, ui)
-                    except Exception:
+                    except Exception:  # pylint: disable=broad-exception-caught
                         log.exception("Export failed")
                         ui.messageBox("Export failed:\n" + traceback.format_exc())
 

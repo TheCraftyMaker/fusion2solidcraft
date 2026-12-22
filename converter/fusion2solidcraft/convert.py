@@ -96,7 +96,7 @@ def _feature(state: ConversionState, item):
         return FALLBACK, ctx.losses
     except (McpServerExited, McpTimeout):
         raise
-    except Exception as err:
+    except Exception as err:  # pylint: disable=broad-exception-caught
         # A mapper or check that breaks on unexpected data: this feature falls back, the conversion goes on, and the
         # traceback goes to the log.
         log.exception("timeline item %d (%s): the converter failed on this feature", item.index, item.name)
@@ -140,7 +140,7 @@ def _run_or_lengthen(ctx: FeatureContext, steps: list):
         try:
             results = run_steps(ctx.session, longer)
         except FeatureFailed:
-            raise failed
+            raise failed from None
         return results, True
 
 

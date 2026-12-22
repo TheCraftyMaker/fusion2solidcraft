@@ -28,7 +28,7 @@ def replay_sketch(state, item) -> List[Loss]:
     while True:
         try:
             run.build()
-        except Exception as err:
+        except Exception as err:  # pylint: disable=broad-exception-caught
             # The mapper broke on data it did not expect. Only this sketch is lost, and the traceback goes to the log.
             log.exception("timeline item %d (%s): the sketch mapper failed", item.index, item.name)
             return run.failed(f"{type(err).__name__}: {err}")

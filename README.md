@@ -181,6 +181,16 @@ python -m pytest
 
 Tests marked `fusion` need Fusion and run only when `F2S_FUSION=1`. Tests marked `solidcraft` need `solidcraft-cli` on the PATH.
 
+## Lint
+
+Pylint checks the converter and the add-in. The rules are in `pyproject.toml`, and `.github/workflows/lint.yml` runs the same
+command on GitHub. Dependabot (`.github/dependabot.yml`) looks each week for new versions of Pylint and of the GitHub actions.
+
+```powershell
+python -m pip install ".[lint]"
+pylint converter/fusion2solidcraft addin/FusionBundleExport/fusion_bundle_export addin/FusionBundleExport/FusionBundleExport.py
+```
+
 ## License
 
 MIT.

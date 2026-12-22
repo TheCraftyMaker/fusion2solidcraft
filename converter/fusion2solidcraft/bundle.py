@@ -57,7 +57,7 @@ def _read_members(path):
     try:
         z = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as exc:
-        raise BundleRefused("bundle.invalid", "Cannot read the bundle as a ZIP file: %s" % exc)
+        raise BundleRefused("bundle.invalid", "Cannot read the bundle as a ZIP file: %s" % exc) from exc
     with z:
         infos = z.infolist()
         if len(infos) > MAX_MEMBERS:
@@ -97,7 +97,7 @@ def _read_manifest(members):
     try:
         manifest = json.loads(members.pop("manifest.json"))
     except ValueError as exc:
-        raise BundleRefused("bundle.invalid", "manifest.json is not valid JSON: %s" % exc)
+        raise BundleRefused("bundle.invalid", "manifest.json is not valid JSON: %s" % exc) from exc
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
         found = manifest.get("format") if isinstance(manifest, dict) else None
         raise BundleRefused("bundle.format", "Unsupported bundle format %r. This converter reads %s." % (found, FORMAT))
@@ -120,7 +120,7 @@ def _check_members(manifest, members):
             try:
                 _check(json.loads(data), member, schema)
             except ValueError as exc:
-                raise BundleRefused("bundle.invalid", "%s is not valid JSON: %s" % (member, exc))
+                raise BundleRefused("bundle.invalid", "%s is not valid JSON: %s" % (member, exc)) from exc
     for required in ("designs/%s/timeline.json" % manifest["root_design_id"], "export.step"):
         if required not in members:
             raise BundleRefused("bundle.invalid", "The bundle has no %s." % required)

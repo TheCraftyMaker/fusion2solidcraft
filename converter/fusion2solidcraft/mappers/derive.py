@@ -2,9 +2,9 @@
 
 DeriveFeature.bodies is empty in the API, so the record lists the derived bodies by component and name. The bodies are
 imported in that order and take those names, or `<name> (2)` and so on where SolidCraft refuses a name.
-The API gives no transform, so a null transform means the identity; a recorded transform moves the bodies with solid.move. The import runs in the mapper, because the STEP file must be in
-the session's folder. The fallback of a Derive uses import_derived too. A Derive item has no results/<index>.json, so it has no
-feature check.
+The API gives no transform, so a null transform means the identity; a recorded transform moves the bodies with
+solid.move. The import runs in the mapper, because the STEP file must be in the session's folder. The fallback of a Derive
+uses import_derived too. A Derive item has no results/<index>.json, so it has no feature check.
 """
 
 from __future__ import annotations
@@ -49,14 +49,15 @@ def import_derived(ctx: FeatureContext) -> List[dict]:
     try:
         data = ctx.bundle.derived_step(source["design_id"])
     except KeyError as err:
-        raise NotMapped(f"the bundle has no STEP of the derive source: {err}", SUGGESTION)
+        raise NotMapped(f"the bundle has no STEP of the derive source: {err}", SUGGESTION) from err
     names = [ctx.bodies.bind(b["token"], b["name"], b.get("component")) for b in bodies]
     try:
         final = _import_bodies(ctx, data, bodies, names)
     except (ValueError, ImportRefused) as err:
         for b in bodies:
             ctx.bodies.drop(b["token"])
-        raise NotMapped(f"the derive source could not be imported as the recorded bodies: {err}", SUGGESTION)
+        raise NotMapped(f"the derive source could not be imported as the recorded bodies: {err}",
+                        SUGGESTION) from err
     for b, wanted, name in zip(bodies, names, final):
         if name != wanted:
             ctx.bodies.assign(b["token"], name, b["name"], b.get("component"))

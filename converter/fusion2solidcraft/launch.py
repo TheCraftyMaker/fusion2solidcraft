@@ -26,7 +26,7 @@ def check_version(text):
 def cli_version(cli):
     """The text that `<cli> --version` prints. Raises McpError when the CLI cannot run or exits with an error."""
     try:
-        done = subprocess.run([cli, "--version"], capture_output=True, text=True, timeout=60)
+        done = subprocess.run([cli, "--version"], capture_output=True, text=True, timeout=60, check=False)
     except (OSError, subprocess.SubprocessError) as err:
         raise McpError(f"{cli} --version failed: {err}") from err
     if done.returncode != 0:

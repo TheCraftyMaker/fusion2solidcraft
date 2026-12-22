@@ -16,7 +16,7 @@ from .session import StepFailed
 class FeatureFailed(Exception):
     """A feature that did not convert, with the loss to record."""
 
-    def __init__(self, code: str, message: str, suggestion: Optional[str] = None):
+    def __init__(self, code: str, message: str, suggestion: Optional[str] = None):  # pylint: disable=redefined-outer-name
         super().__init__(message)
         self.code, self.message, self.suggestion = code, message, suggestion
 
@@ -31,9 +31,9 @@ def mapped_steps(ctx: FeatureContext, item) -> List[dict]:
             raise NotMapped(f"linked feature in {len(linked)} components")
         return mapper(ctx)
     except NotMapped as err:
-        raise FeatureFailed(FEATURE_NOT_SUPPORTED, err.reason, err.suggestion)
+        raise FeatureFailed(FEATURE_NOT_SUPPORTED, err.reason, err.suggestion) from err
     except Unresolved as err:
-        raise FeatureFailed(SELECTION_UNRESOLVED, err.reason, "Pick the face, edge or body again in SolidCraft.")
+        raise FeatureFailed(SELECTION_UNRESOLVED, err.reason, "Pick the face, edge or body again in SolidCraft.") from err
 
 
 def run_steps(session, steps: List[dict]) -> list:
@@ -42,11 +42,12 @@ def run_steps(session, steps: List[dict]) -> list:
     try:
         return session.batch(steps)
     except StepFailed as err:
-        raise FeatureFailed(FEATURE_NOT_SUPPORTED, f"SolidCraft refused step {err.step}: {err.message}", suggestion(steps))
+        raise FeatureFailed(FEATURE_NOT_SUPPORTED, f"SolidCraft refused step {err.step}: {err.message}",
+                            suggestion(steps)) from err
     except (McpServerExited, McpTimeout):
         raise
     except McpError as err:
-        raise FeatureFailed(FEATURE_NOT_SUPPORTED, f"SolidCraft refused the steps: {err}", suggestion(steps))
+        raise FeatureFailed(FEATURE_NOT_SUPPORTED, f"SolidCraft refused the steps: {err}", suggestion(steps)) from err
 
 
 def suggestion(steps) -> Optional[str]:

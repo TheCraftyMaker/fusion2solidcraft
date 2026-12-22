@@ -11,7 +11,7 @@ Options of the shell with no mapping, and so a fallback: rounded corners and une
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from ..context import FeatureContext, NotMapped
 from ..picks import resolve_body, resolve_face
