@@ -503,7 +503,9 @@ Three designs have a count in the tables above. Their results on SolidCraft 0.68
 - **Chassis (v26).** 73 timeline items: 41 converted, 22 fallback, 10 sketches. The final compare passes. Of the fallbacks,
   6 are picks that do not resolve, 7 are SolidCraft refusals (Chamfer4 is one of them), 5 fail because the body Chassis
   already fails SMLib's check before the feature (items 22, 51, 52, 57 and 61), and 3 have no mapping (rounded Shell, a text
-  mixed with other profiles, a sketch curve that is not extended). The export of Chamfer3 (item 43) has no edges and no warning (task 2.20).
+  mixed with other profiles, a sketch curve that is not extended). Chamfer3 (item 43) falls back because Fusion reports no edges
+  for its two edge sets, with the marker before the item or after it. The add-in lists such an edge set as unreadable,
+  and the fallback message names it. The two faces that the feature created are the only trace of the edges.
   The 5 items depend on one refusal. SolidCraft cannot cut Extrude10 natively: two of its four tool faces have edges 3e-5 mm
   from edges of the body, and SMLib cannot relate them. The fallback then imports Fusion's body, which holds edges shorter
   than 0.005 mm, so SMLib's check fails it. `body.repair` cannot fix this.
