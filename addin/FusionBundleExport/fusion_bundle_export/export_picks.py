@@ -163,6 +163,11 @@ def _attribute(feature, path):
     return value
 
 
+# A picked object that holds its entities, such as a loft section. A feature module adds its type here. The function takes
+# the object and the role `<role>.<n>` and returns (picks, unreadable).
+MEMBER_PICKS = {}
+
+
 def read_picks(feature, fields):
     """Returns (picks, unreadable). fields is a list of (attribute, role).
     A fillet or chamfer edge set gives its edges, and an edge set that gives none is listed as unreadable.
@@ -173,11 +178,18 @@ def read_picks(feature, fields):
     for attr, role in fields:
         for n, entity in enumerate(as_list(_attribute(feature, attr))):
             kind = short_type(entity)
+            if kind == "PathEntity":  # an open profile is a Path of sketch curves
+                entity = entity.entity
+                kind = short_type(entity)
             if kind.endswith("EdgeSet"):
                 edges = as_list(entity.edges)
                 picks.extend(edge_pick(e, "%s.%d" % (role, n)) for e in edges)
                 if not edges:
                     unreadable.append(kind + " with no edges")
+            elif kind in MEMBER_PICKS:
+                found, missing = MEMBER_PICKS[kind](entity, "%s.%d" % (role, n))
+                picks.extend(found)
+                unreadable.extend(missing)
             elif pick_reader(kind):
                 try:
                     picks.append(pick_reader(kind)(entity, role))

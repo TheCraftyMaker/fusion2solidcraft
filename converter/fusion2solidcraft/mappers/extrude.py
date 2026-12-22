@@ -1,184 +1,125 @@
-"""Extrude to solid.extrude.
+"""Extrude to solid.extrude, or to surface.extrude for a surface extrude.
 
-The record is the add-in's Extrude record, pinned by `extrude_properties` in schema/features/extrude.schema.json. The profiles
-are the picks of kind `profile` (a sketch region) or `face` (a planar body face). The body picks with the role
-`participant` are the targets of a join, cut or intersect. With none, every body the extrude touches takes part, as
-in Fusion (all_bodies_touched). A property that is null, because Fusion did not give it, makes the feature fall
-back. Distances come from the model parameters with the roles `AlongDistance` and `AgainstDistance` when the bundle
-has them. A record with read_errors or unreadable_picks makes the feature fall back, as for the body operations,
-because a failed read of the participants must not become all_bodies_touched.
+The record is the add-in's Extrude record, pinned by `extrude_properties` in schema/features/extrude.schema.json. The picks
+with the role `profile` are the profiles (sketch regions, planar body faces, sketch texts or sketch curves). The body picks
+with the role `participant` are the targets of a join, cut or intersect; with none, every body the extrude touches takes
+part, as in Fusion (all_bodies_touched). The picks with the role `to`, `to2` and `from` are the targets of the extents and
+of the start. A property that is null, because Fusion did not give it, makes the feature fall back. Distances come from the
+model parameters with the roles `AlongDistance` and `AgainstDistance` when the bundle has them. A record with read_errors or
+unreadable_picks makes the feature fall back, as for the body operations, because a failed read of the participants must not
+become all_bodies_touched.
+
+SolidCraft takes one sketch, or one kind of profile, in each call. A join or cut with several gives one call for each, and a
+new body gives one for each when every result body lies over the profiles of one call. An intersect cannot be split.
 """
 
 from __future__ import annotations
 
-import math
-from typing import Callable, Dict, List, Optional
+from typing import Dict, List
 
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
-from ..picks import resolve_body, resolve_face
-from ..profile_regions import sketch_regions
-from ..sketch_text import is_text
+from ..orientation import oriented
+from .extrude_bodies import group_bodies, step_bodies
+from .extrude_direction import dot, sketch_normal
+from .extrude_extents import extents, required, start_fields, taper_fields
+from .extrude_profiles import Group, profile_groups
 from .extrude_split import split_join
+from .extrude_walls import check_profile_kind, surface_fields, thin_fields
 
 SUGGESTION = "solid.extrude"
 
-OPERATIONS = {"NewBody": "new", "Join": "join", "Cut": "cut", "Intersect": "intersect"}
-STARTS = ("ProfilePlaneStartDefinition", "OffsetStartDefinition")
+OPERATIONS = {"NewBody": "new", "Join": "join", "Cut": "cut", "Intersect": "intersect", "NewComponent": "new"}
+SWAPPED = {"inside": "outside", "outside": "inside"}
 
 
-def _required(props: dict, key: str, what: str):
-    value = props.get(key)
-    if value is None:
-        raise NotMapped(f"Fusion did not give the {what} of the extrude", SUGGESTION)
-    return value
-
-
-def _side(ctx: FeatureContext, extent: dict, role: str, second: bool, one_side: bool = False) -> Dict[str, object]:
-    kind = extent.get("type")
-    if kind == "DistanceExtentDefinition":
-        return {"distance2" if second else "distance": ctx.length(role, extent.get("distance"))}
-    if kind == "AllExtentDefinition":
-        direction = extent.get("direction")
-        if direction != "Positive" and not (one_side and direction == "Negative"):
-            raise NotMapped(f"a through-all extent with the direction {direction} has no mapping",
-                            "solid.extrude with through_all")
-        side: Dict[str, object] = {"through_all2" if second else "through_all": True}
-        if direction == "Negative":
-            side["direction"] = "negative"
-        return side
-    raise NotMapped(f"the extent {kind} has no mapping", "solid.extrude with a distance or through_all")
-
-
-def _no_taper(props: dict, key: str) -> None:
-    taper = props.get(key)
-    if taper is None or taper.get("value") is None:
-        raise NotMapped("Fusion did not give the taper angle of the extrude", "solid.extrude with taper")
-    if abs(taper["value"]) > 1e-12:
-        raise NotMapped("a taper angle has no mapping yet", "solid.extrude with taper")
-
-
-def _text_profiles(ctx: FeatureContext, picks: List[dict]) -> Dict[str, object]:
-    """The letters of the sketch texts that the picks name, as the text_regions of their links."""
-    if not all(p["kind"] == "sketch_curve" for p in picks):
-        raise NotMapped("the extrude mixes a sketch text with other profiles", SUGGESTION)
-    sketches = {p.get("sketch_index") for p in picks}
-    if len(sketches) != 1:
-        raise NotMapped("the extrude uses texts of more than one sketch", "one solid.extrude per sketch")
-    index = sketches.pop()
-    name = ctx.sketches.get(index)
-    if name is None:
-        raise NotMapped(f"its sketch (timeline index {index}) was not built in SolidCraft", SUGGESTION)
-    curves = {c["id"]: c for c in ctx.bundle.sketch(index)["curves"]}
-    links = []
-    for p in picks:
-        curve = curves.get(p.get("curve_id"))
-        if curve is None or not is_text(curve):
-            raise NotMapped(f"the extrude picks the sketch curve {p.get('curve_id')}, which is not a text", SUGGESTION)
-        ref = ctx.sketch_ref(index, p["curve_id"])
-        if ref is None:
-            raise NotMapped(f"SolidCraft did not draw the sketch text {p['curve_id']}", SUGGESTION)
-        links.append(ref[1])
-    return {"sketch": name, "profiles": {"type": "text_regions", "links": links}}
-
-
-def _profiles(ctx: FeatureContext) -> Dict[str, object]:
-    picks = [p for p in ctx.feature.get("picks", []) if p.get("kind") in ("profile", "face", "sketch_curve")]
-    if not picks:
-        raise NotMapped("the extrude records no profile", SUGGESTION)
-    if any(p["kind"] == "sketch_curve" for p in picks):
-        return _text_profiles(ctx, picks)
-    if any(p["kind"] == "face" for p in picks):
-        if not all(p["kind"] == "face" for p in picks):
-            raise NotMapped("the extrude mixes sketch profiles and body faces", SUGGESTION)
-        return {"faces": [resolve_face(ctx, p) for p in picks]}
-    return sketch_regions(ctx, picks, "extrude", SUGGESTION)
-
-
-def _operation(props: dict) -> str:
-    """The SolidCraft operation of the extrude. A thin or surface extrude has no mapping."""
-    operation = _required(props, "operation", "operation")
+def _operation(ctx: FeatureContext, props: dict) -> str:
+    """The SolidCraft operation of the extrude. A new component is a new body in the component that the Occurrence item of
+    the timeline already made."""
+    operation = required(props, "operation", "operation")
     ensure_named("operation", operation, SUGGESTION)
     op = OPERATIONS.get(operation)
     if op is None:
-        raise NotMapped(f"the operation {operation} has no mapping", "solid.extrude with operation new_component")
-    if _required(props, "is_thin_extrude", "thin flag"):
-        raise NotMapped("a thin extrude has no mapping yet", "solid.extrude with thin: true")
-    if not _required(props, "is_solid", "solid flag"):
-        raise NotMapped("a surface extrude has no mapping yet", "surface.extrude")
+        raise NotMapped(f"the operation {operation} has no mapping", SUGGESTION)
+    if operation == "NewComponent":
+        components = {b.get("component") for b in ctx.result_bodies()}
+        missing = sorted(c for c in components if c not in ctx.session.component_names())
+        if missing or not components:
+            raise NotMapped(f"the operation NewComponent needs a component that SolidCraft lacks: {missing}",
+                            "solid.extrude with operation new_component")
     return op
 
 
-def _extents(ctx: FeatureContext, props: dict, extent_type: str, one: dict) -> Dict[str, object]:
-    if extent_type == "OneSide":
-        return _side(ctx, one, "AlongDistance", False, one_side=True)
-    if extent_type == "TwoSides":
-        _no_taper(props, "taper_angle_two")
-        params = _side(ctx, one, "AlongDistance", False)
-        params.update(_side(ctx, _required(props, "extent_two", "second extent"), "AgainstDistance", True))
-        return params
-    if extent_type == "Symmetric":
-        params = _side(ctx, one, "AlongDistance", False)
-        if not isinstance(one.get("isFullLength"), bool):
-            raise NotMapped("the symmetric extent has no isFullLength, so its distance may be whole or half",
-                            "solid.extrude with direction symmetric")
-        params["direction"] = "symmetric"
-        params["convention"] = "total_distance" if one["isFullLength"] else "legacy_per_side"
-        return params
-    raise NotMapped(f"the extent type {extent_type} has no mapping", SUGGESTION)
+def _check_groups(ctx: FeatureContext, groups: List[Group], common: Dict[str, object]) -> None:
+    """Refuse what several calls cannot do as one extrude: opposite directions, and a wall side that each call would have
+    to find on its own although Fusion's result holds all of them."""
+    if len(groups) < 2:
+        return
+    if common.get("side") in SWAPPED and any(g.kind == "curves" for g in groups):
+        raise NotMapped("a thin extrude of open curves with a wall on one side, in several sketches, has no mapping",
+                        SUGGESTION)
+    normals = [sketch_normal(ctx, g.picks[0]) for g in groups]
+    if common.get("direction") != "symmetric" and any(dot(normals[0], n) < 0 for n in normals[1:]):
+        raise NotMapped("the sketches of the extrude face opposite ways, and one extent cannot serve both",
+                        "one solid.extrude per sketch")
 
 
-def _along_text(ctx: FeatureContext) -> Optional[Callable[[dict], float]]:
-    """For an extrude of sketch text: the place of a result body along the text, in world cm. SolidCraft makes the letters
-    in the order of the text and Fusion names them in another order, so the names follow this place."""
-    pick = next((p for p in ctx.feature.get("picks", []) if p.get("kind") == "sketch_curve"), None)
-    if pick is None:
-        return None
-    sketch = ctx.bundle.sketch(pick["sketch_index"])
-    curve = next((c for c in sketch["curves"] if c["id"] == pick["curve_id"] and is_text(c)), None)
-    if curve is None:
-        return None
-    angle, t = curve["geometry"]["angle"], sketch["transform"]
-    direction = [math.cos(angle) * t[r] + math.sin(angle) * t[r + 1] for r in (0, 4, 8)]
-
-    def place(body: dict) -> float:
-        box = body["bbox_cm"]
-        return sum(direction[a] * (box[a] + box[a + 3]) / 2 for a in range(3))
-    return place
+def _steps(ctx: FeatureContext, common: Dict[str, object], groups: List[Group], bodies: List[dict],
+           command: str) -> List[dict]:
+    name = ctx.feature["name"]
+    steps = []
+    for n, (group, names) in enumerate(zip(groups, bodies), start=1):
+        params = {"name": name if n == 1 else f"{name} ({n})", **group.params, **common, **names}
+        step = {"command": command, "params": params}
+        if group.kind == "curves" and params.get("side") in SWAPPED:
+            # SolidCraft and Fusion can take the two sides of an open curve the other way round.
+            step = oriented(ctx, step, dict(params, side=SWAPPED[params["side"]]), _changed_body(ctx, params))
+        steps.append(step)
+    return steps
 
 
-def _bodies(ctx: FeatureContext, op: str) -> Dict[str, object]:
-    """The bodies that a join, cut or intersect changes, or the names of the bodies that a new-body extrude makes."""
-    targets = [resolve_body(ctx, p) for p in ctx.feature.get("picks", [])
-               if p.get("kind") == "body" and p.get("role") == "participant"]
-    if op != "new":
-        return {"targets": targets} if targets else {"all_bodies_touched": True}
-    names = [ctx.bodies.bind(b["token"], b["name"], b.get("component"))
-             for b in sorted(ctx.result_bodies(), key=_along_text(ctx) or (lambda b: 0.0)) if not ctx.bodies.has(b["token"])]
-    if len(names) == 1:
-        return {"body_name": names[0]}
-    return {"body_names": names} if names else {}
+def _changed_body(ctx: FeatureContext, params: dict) -> str:
+    """The body that an extrude step makes or changes, whose shape tells the two wall sides apart."""
+    names = params.get("body_names") or [params.get("body_name")]
+    body = names[0] or next(iter(params.get("targets") or []), None)
+    if body:
+        return body
+    known = [b for b in ctx.result_bodies() if ctx.bodies.has(b["token"])]
+    if not known:
+        raise NotMapped("the bundle has no Fusion result to decide the side of the thin wall", SUGGESTION)
+    return ctx.bodies.sc_name(known[0]["token"])
 
 
 def map_extrude(ctx: FeatureContext) -> List[dict]:
     props = ctx.feature.get("properties", {})
     ensure_complete(ctx, "extrude")
-    op = _operation(props)
-    extent_type = _required(props, "extent_type", "extent type")
+    op = _operation(ctx, props)
+    extent_type = required(props, "extent_type", "extent type")
     ensure_named("extent_type", extent_type, SUGGESTION)
-    one = _required(props, "extent_one", "first extent")
-    start = _required(props, "start_extent", "start").get("type")
-    if start not in STARTS:
-        raise NotMapped(f"the start {start} has no mapping", "solid.extrude with start_offset or from")
-    _no_taper(props, "taper_angle_one")
+    one = required(props, "extent_one", "first extent")
+    start = required(props, "start_extent", "start")
+    thin = required(props, "is_thin_extrude", "thin flag")
+    solid = required(props, "is_solid", "solid flag")
 
-    params: Dict[str, object] = {"name": ctx.feature["name"]}
-    params.update(_profiles(ctx))
-    params["operation"] = op
-    params.update(_extents(ctx, props, extent_type, one))
-    if start == "OffsetStartDefinition":
-        params["start_offset"] = ctx.length(None, props["start_extent"].get("offset"))
-    params.update(_bodies(ctx, op))
-    return split_join(ctx, params, lambda: _bodies(ctx, "new"))
+    groups = profile_groups(ctx, curves_allowed=thin or not solid)
+    for group in groups:
+        check_profile_kind(group, thin, solid)
+    common: Dict[str, object] = dict(extents(ctx, props, extent_type, one))
+    common.update(taper_fields(ctx, props, extent_type))
+    common.update(start_fields(ctx, start))
+    if thin:
+        common.update(thin_fields(ctx, props, extent_type))
+    if not solid:
+        surface_fields(common, op, props["operation"])
+    else:
+        common["operation"] = op
+    _check_groups(ctx, groups, common)
+    bodies = group_bodies(ctx, op, groups)
+    if not solid:
+        bodies = [{k: v for k, v in b.items() if k.startswith("body")} for b in bodies]
+    steps = _steps(ctx, common, groups, bodies, "solid.extrude" if solid else "surface.extrude")
+    if len(steps) == 1 and solid and not thin:
+        return split_join(ctx, steps[0]["params"], lambda: step_bodies(ctx, "new"))
+    return steps
 
 
 def register(mappers: dict) -> None:

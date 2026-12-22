@@ -16,9 +16,10 @@ import math
 from typing import Dict, List
 
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
-from ..picks import resolve_body, resolve_edge, resolve_face
+from ..picks import resolve_edge, resolve_face
 from ..profile_regions import sketch_regions
-from ..units import is_formula, point_mm, rad_to_deg
+from .extent_fields import angle_field, to_target
+from .feature_bodies import feature_bodies
 
 SUGGESTION = "solid.revolve"
 OPERATIONS = {"NewBody": "new", "Join": "join", "Cut": "cut", "Intersect": "intersect"}
@@ -31,15 +32,6 @@ def _required(props: dict, key: str, what: str):
     if value is None:
         raise NotMapped(f"Fusion did not give the {what} of the revolve", SUGGESTION)
     return value
-
-
-def _angle(ctx: FeatureContext, angle: dict) -> str:
-    """An angle field: the recorded expression with its parameters renamed, or the recorded value in degrees for an
-    expression of numbers only, which Fusion reads in the unit of the design."""
-    text = (angle.get("expression") or "").strip()
-    if text and not is_formula(text):
-        return ctx.params.convert(text)
-    return f"{rad_to_deg(angle['value'])} deg"
 
 
 def _picks(ctx: FeatureContext, role: str) -> List[dict]:
@@ -86,50 +78,20 @@ def _axis(ctx: FeatureContext) -> object:
     raise NotMapped(f"a {kind} pick has no mapping as the axis of a revolve", SUGGESTION)
 
 
-def _target(ctx: FeatureContext) -> object:
-    """The `to` of a to-object extent. SolidCraft turns up to the target."""
-    picks = _picks(ctx, "to")
-    if len(picks) != 1:
-        raise NotMapped(f"the to-object extent records {len(picks)} targets, one is needed", SUGGESTION)
-    pick = picks[0]
-    kind = pick["kind"]
-    if kind == "plane":
-        return {"plane": pick["name"]}
-    if kind == "construct_point":
-        return {"construct_point": pick["name"]}
-    if kind == "face":
-        return resolve_face(ctx, pick)
-    if kind in ("vertex", "point"):
-        return point_mm(pick["point_cm"])
-    raise NotMapped(f"a {kind} pick has no mapping as the target of a revolve", SUGGESTION)
-
-
 def _extent(ctx: FeatureContext, extent: dict, solid: bool) -> Dict[str, object]:
     kind = extent.get("type")
     if kind == "AngleExtentDefinition":
-        params: Dict[str, object] = {"angle": _angle(ctx, _required(extent, "angle", "angle"))}
+        params: Dict[str, object] = {"angle": angle_field(ctx, _required(extent, "angle", "angle"))}
         if _required(extent, "is_symmetric", "symmetric flag"):
             # Fusion's angle is the angle on one side. SolidCraft's angle with direction symmetric is the whole angle.
             params.update(angle=f"2 * ({params['angle']})", direction="symmetric")
         return params
     if kind == "TwoSidesAngleExtentDefinition":
-        return {"angle": _angle(ctx, _required(extent, "angle_one", "first angle")),
-                "angle2": _angle(ctx, _required(extent, "angle_two", "second angle"))}
+        return {"angle": angle_field(ctx, _required(extent, "angle_one", "first angle")),
+                "angle2": angle_field(ctx, _required(extent, "angle_two", "second angle"))}
     if kind == "OneSideToExtentDefinition" and solid:
-        return {"to": _target(ctx)}
+        return {"to": to_target(ctx, "revolve", SUGGESTION)}
     raise NotMapped(f"the extent {kind} has no mapping", SUGGESTION if solid else "surface.revolve with an angle")
-
-
-def _bodies(ctx: FeatureContext, op: str) -> Dict[str, object]:
-    """The bodies that a join, cut or intersect changes, or the names of the bodies that a new-body revolve makes."""
-    targets = [resolve_body(ctx, p) for p in _picks(ctx, "participant")]
-    if op != "new":
-        return {"targets": targets} if targets else {"all_bodies_touched": True}
-    names = [ctx.bodies.bind(b["token"], b["name"], b.get("component")) for b in ctx.result_bodies()
-             if not ctx.bodies.has(b["token"])]
-    if len(names) == 1:
-        return {"body_name": names[0]}
-    return {"body_names": names} if names else {}
 
 
 def map_revolve(ctx: FeatureContext) -> List[dict]:
@@ -150,7 +112,8 @@ def map_revolve(ctx: FeatureContext) -> List[dict]:
     if solid:
         params["operation"] = op
     params.update(_extent(ctx, _required(props, "extent", "extent"), solid))
-    params.update(_bodies(ctx, op) if solid else {k: v for k, v in _bodies(ctx, op).items() if k.startswith("body")})
+    bodies = feature_bodies(ctx, op)
+    params.update(bodies if solid else {k: v for k, v in bodies.items() if k.startswith("body")})
     return [{"command": "solid.revolve" if solid else "surface.revolve", "params": params}]
 
 

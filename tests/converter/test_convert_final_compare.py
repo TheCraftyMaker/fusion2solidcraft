@@ -45,6 +45,16 @@ def test_final_compare_body_count_mismatch_names_the_bodies(make_bundle):
         "only in export.step: Fusion's body"]}
 
 
+def test_final_compare_fails_when_solidcraft_leaves_out_a_body_of_export_step(make_bundle):
+    """The design lacks the same body, so the counts agree."""
+    export = b"#10=MANIFOLD_SOLID_BREP('Body1',#11);\n#20=MANIFOLD_SOLID_BREP('Ring',#21);\n"
+    session = fake()
+    session.step_bodies[export] = [box_mm(TALLER)]
+    report, _ = run(plate_bundle(make_bundle, second="Extrude", export=export), session)
+    assert report.final_check == {"ok": False, "reasons": [
+        "SolidCraft imported 1 of the 2 bodies in export.step (Body1, Ring), so not every body is compared"]}
+
+
 def test_final_restore_error_does_not_hide_the_first_error(make_bundle):
     from fusion2solidcraft.mcp_client import McpServerExited
 

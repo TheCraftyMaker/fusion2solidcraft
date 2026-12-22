@@ -56,6 +56,23 @@ The study read only the short form for some commands. "Seen" says which form was
 | U20 | Revolve up to two objects, or to the plane of a face | `solid.revolve` has one `to`, and it turns until the face | `detail: true` |
 | U21 | Pattern and mirror of faces | `solid.pattern.*` and `solid.mirror` take features, bodies or components, no faces | full schema |
 | U22 | Pattern on path, symmetric | `solid.pattern.path` has no symmetric option | full schema |
+| U23 | Thin extrude on one side of a profile with holes | `side` is one value, and each loop takes it from its own inside | `detail: true` |
+| U24 | Thin extrude on two sides with two walls | `solid.extrude` has one `side` and, but for `two_sides`, one `thickness` | `detail: true` |
+| U25 | Extrude to a body, or to the far side of an entity | `to` takes a face, vertex, point or plane, and no solution choice | `detail: true` |
+| U26 | Extrude of a sketch text together with other profiles | `profiles` takes either regions or `text_regions`, not both | `detail: true` |
+| U27 | Surface extrude through all, from an entity or to a plane | `surface.extrude` has no `through_all` or `from`, and its `to` takes a point | `detail: true` |
+| U28 | Tapped hole, thread offset | `solid.hole` has `thread_depth` but no offset of the thread from the entry face | `detail: true` |
+| U29 | Hole up to a body, or with an offset from the target | `solid.hole` `to` takes a face, a point or a plane, and no offset | `detail: true` |
+| U30 | Hole up to an object, with a drill point | `solid.hole` `to` ends the hole flat and does not apply `tip_angle`; Fusion puts the point past the object | A 4 mm hole to a plane, 118 deg |
+| U31 | Tapped hole, modeled thread | The `modeled` thread has a different volume and area from Fusion's modeled thread | M6x1 6H, 3 mm deep |
+| U32 | Sweep over part of the path (distance) | `solid.sweep` has no distance along the path | `detail: true` |
+| U33 | Sweep with a taper angle | `solid.sweep` has a linear `scale` only, no offset of the profile | `detail: true` |
+| U34 | Sweep with a guide rail, no profile scaling | `rail_fit` is `scale` or `stretch`; both change the profile's size | `detail: true` |
+| U35 | Loft, closed | `solid.loft` has no closed option | `detail: true` |
+| U36 | Loft, direction end with a takeoff angle from the section's normal; weight of a tangent, smooth or point tangent end | `leave` turns against the free loft; `continuity` and `tip` have no weight | `detail: true` |
+| U37 | Loft, rail along a body edge | `solid.loft` rails take sketch curves only | `detail: true` |
+| U38 | Loft, direction, tangent, smooth and tangent point ends with Fusion's shape | `leave`, `continuity` and `tip` give another shape | fixtures `loft_ends`, `loft` |
+| U39 | Loft, a rail that moves only its side of the section | A `solid.loft` rail scales the whole section | fixture `loft_guides` |
 
 The text of each draft, when it is sent, follows this form:
 

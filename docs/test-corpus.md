@@ -30,15 +30,25 @@ Each row is one script. "Rows" names the rows of `docs/coverage.md` that the des
 | Script | Contents | Rows |
 | --- | --- | --- |
 | `make_revolve` | Revolves: one side, two sides, symmetric, full, to a plane; axis from a sketch line, an edge, an origin axis | Revolve |
-| `make_sweep` | Sweeps: one path, a path and a guide rail, perpendicular and parallel orientation, twist, taper | Sweep |
+| `make_sweep` | Sweeps: both orientations, twist, taper | Sweep |
+| `make_sweep_path` | Sweeps along a path of two sketches, of a body edge or on both sides of the profile; a face profile; a cut | Sweep |
+| `make_sweep_rail` | Sweeps with a guide rail: scale, stretch and no scaling | Sweep |
+| `make_sweep_fallback` | Sweeps over part of the path, with a taper of a square, and as a surface | Sweep |
+| `make_sweep_guide` | A sweep with a guide surface | Sweep |
 | `make_loft` | Lofts: two and three sections, rails, a centerline, a point section, tangent end conditions | Loft |
-| `make_hole` | Holes: simple, counterbore, countersink, tapped; at sketch points and at a point; blind, to a face, through | Hole |
+| `make_hole` | Holes: simple, counterbore, countersink; blind, flat, through all, to a plane and to a face | Hole |
+| `make_hole_place` | Holes at sketch points, a circle centre, an edge, offsets from edges, and with a turned direction | Hole |
+| `make_hole_tap` | Tapped holes: metric and inch, a shorter thread, left hand; a clearance hole | Hole |
+| `make_hole_modeled` | A tapped hole with a modeled thread | Hole |
 | `make_thread` | Threads: cosmetic and modeled, full length and a length, metric and inch | Thread |
 | `make_chamfer` | Chamfers: equal distance, two distances, distance and angle, a tangent chain | Chamfer |
 | `make_pattern` | Rectangular, circular and path patterns of features and of bodies; a skipped instance | Patterns |
 | `make_pattern_options` | Negative, symmetric and partial patterns; a path with a flip, a start point or a turn | Patterns |
 | `make_mirror` | Mirrors of a feature and of bodies, about a construction plane, an origin plane and a body face | Mirror |
-| `make_extrude_options` | Extrudes to and from a face; taper; thin; surface; new component; two sketches | Extrude |
+| `make_extrude_to` | Extrudes to a face, a plane, a vertex and a body; starts from a face and a plane, with offsets | Extrude |
+| `make_extrude_taper` | Tapered extrudes: both signs, two sides, symmetric, with a start offset, as a cut | Extrude |
+| `make_extrude_thin` | Thin extrudes: each wall location, closed and open profiles, two sides, join and cut | Extrude |
+| `make_extrude_other` | Surface extrudes; several sketches; a text with a circle; a new component | Extrude |
 | `make_primitives` | Box, cylinder, sphere, torus, coil, pipe | Primitives, Coil, Pipe |
 | `make_rib_web` | A rib and a web in a shelled box; a plastic boss | Rib, Web, Boss |
 | `make_draft_scale` | Draft from a fixed plane; uniform and non-uniform scale; split face; replace face | Draft, Scale, faces |

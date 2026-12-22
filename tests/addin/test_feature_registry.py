@@ -9,7 +9,8 @@ from fusion_bundle_export.feature_reading import Reader
 
 # The pick fields as export_features.py listed them before the registry existed.
 EXPECTED_PICK_FIELDS = {
-    "Extrude": [("profile", "profile"), ("participantBodies", "participant")],
+    "Extrude": [("profile", "profile"), ("participantBodies", "participant"), ("extentOne.entity", "to"),
+                ("extentTwo.entity", "to2"), ("startExtent.entity", "from")],
     "SplitBody": [("splitBodies", "bodies"), ("splittingTool", "tool")],
     "Remove": [("itemToRemove", "item")],
     "Combine": [("targetBody", "target"), ("toolBodies", "tools")],
@@ -72,4 +73,4 @@ def test_a_type_registered_twice_is_refused():
 
 
 def test_read_properties_of_an_unregistered_type_is_empty():
-    assert feature_properties.read_properties(Reader(), "Loft", object()) == {}
+    assert feature_properties.read_properties(Reader(), "Hologram", object()) == {}

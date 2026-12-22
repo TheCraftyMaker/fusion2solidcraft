@@ -17,15 +17,14 @@ from .curve_match import same_curve
 from .sketch_geometry import sketch_plane
 from .sketch_offsets import Offset, OffsetKey, OffsetSteps, find_offsets, offset_key
 from .sketch_state import SketchIds, SketchSteps, Step
-from .sketch_text import TEXT_MARK, is_text, text_step, turned_over
+from .sketch_text import TEXT_MARK, built_turned, is_text, text_step, turned_over
 
 
 class _Builder:
     def __init__(self, index: int, sketch: dict, params: ParamMap, body_name: Optional[BodyName], offset_steps: OffsetSteps,
 ):
-        turned = turned_over(sketch)
-        if any(is_text(c) and text_step(turned, c) is not None for c in turned["curves"]):
-            sketch = turned
+        if built_turned(sketch):
+            sketch = turned_over(sketch)
         self.sketch, self.params, self.body_name, self.offset_steps = sketch, params, body_name, offset_steps
         self.out = SketchSteps(index)
         self.curves = {c["id"]: c for c in sketch["curves"]}

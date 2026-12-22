@@ -1,11 +1,13 @@
 """Helpers that run a live SolidCraft: STEP data that it writes, and a conversion in a session of it."""
 
+import zipfile
 from contextlib import contextmanager
 
 from fusion2solidcraft.bundle import load_bundle
 from fusion2solidcraft.convert import convert
 from fusion2solidcraft.launch import open_session
 from fusion2solidcraft.report import Report
+from fusion2solidcraft.shape import TOLERANCE_MM, deviation
 
 
 def live_step(cli, folder, boxes):
@@ -60,3 +62,15 @@ def converted_live(cli, path, folder=None):
         yield session, report
     finally:
         session.close()
+
+
+def assert_fusions_shape(session, path):
+    """Every body of the design has the surfaces of a body of the bundle's export.step."""
+    mine = list(session.body_names())
+    with zipfile.ZipFile(path) as bundle:
+        fusion = session.insert_step(bundle.read("export.step"), 0)
+    assert len(mine) == len(fusion)
+    for body in mine:
+        # The body of the same name matches almost always, and comparing every pair takes minutes.
+        namesake_first = sorted(fusion, key=lambda other: other != body + " (2)")
+        assert any(deviation(session, body, other).max_mm <= TOLERANCE_MM for other in namesake_first), body
