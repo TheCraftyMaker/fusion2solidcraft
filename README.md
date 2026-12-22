@@ -104,7 +104,7 @@ can turn it on later. A design with components keeps the old result: the item fa
 ### Results on the Minipolis designs
 
 On SolidCraft 0.68.0 the police station "Body" gives 121 converted items, 67 fallbacks and 48 sketches. The gas station "Body"
-gives 108, 48 and 37. Chassis gives 29, 34 and 10. Each final compare with `export.step` agrees.
+gives 108, 48 and 37. Chassis gives 41, 22 and 10. Each final compare with `export.step` agrees.
 `docs/acceptance-v1.md` has the details, and `docs/coverage.md` lists what converts.
 
 ### The shape check

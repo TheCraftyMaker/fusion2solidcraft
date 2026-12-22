@@ -17,9 +17,10 @@ def check_shape(ctx: FeatureContext, subset: List[dict], expected: dict, hints: 
                 counted: CheckOutcome) -> CheckOutcome:
     """The check again with the shape. A result on the wrong side, or with two values swapped, can have the counts, the
     volume, the area and the bounding box of Fusion's result, so every feature gets this check: the body count and the
-    bounding boxes must agree, the volume and area must agree within the pairing limits, and each SolidCraft body must lie within TOLERANCE_MM of Fusion's body from results/<index>.step. The
-    count, volume and area differences go into `notes`. Any other outcome is `counted` with the reasons that the shape
-    compare adds. A SolidCraft error in the compare is one of those reasons."""
+    bounding boxes must agree, the volume and area must agree within the pairing limits, and each SolidCraft body must lie
+    within TOLERANCE_MM of Fusion's body from results/<index>.step. The count, volume and area differences go into
+    `notes`. Any other outcome is `counted` with the reasons that the shape compare adds. A SolidCraft error in the
+    compare is one of those reasons."""
     geometry = check_result({"bodies": subset}, expected, hints, counts=False, pairing=True)
     data = ctx.bundle.result_step(ctx.index)
     if not geometry.ok or data is None:
