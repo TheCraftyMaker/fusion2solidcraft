@@ -17,15 +17,21 @@ OVERSHOOT_MM = 0.05
 REFUSAL = "keeps faces that bound no material"
 
 
+def distance_value(ctx: FeatureContext) -> float:
+    """The signed distance (cm) of the first side of the extrude, or 0 when the Fusion record gives none."""
+    extent = (ctx.feature.get("properties") or {}).get("extent_one")
+    distance = extent.get("distance") if isinstance(extent, dict) else None
+    value = distance.get("value") if isinstance(distance, dict) else None
+    return value if isinstance(value, (int, float)) else 0.0
+
+
 def longer_cut_steps(ctx: FeatureContext, steps: List[dict], failed: FeatureFailed) -> Optional[List[dict]]:
     """The steps with every one-sided cut longer by OVERSHOOT_MM, or None when the refusal is another one, the feature is
     not a one-sided distance cut, or the Fusion record gives no direction of the distance."""
     if failed.code != FEATURE_NOT_SUPPORTED or REFUSAL not in failed.message:
         return None
-    extent = (ctx.feature.get("properties") or {}).get("extent_one")
-    distance = extent.get("distance") if isinstance(extent, dict) else None
-    value = distance.get("value") if isinstance(distance, dict) else None
-    if not isinstance(value, (int, float)) or value == 0:
+    value = distance_value(ctx)
+    if value == 0:
         return None
     longer = copy.deepcopy(steps)
     sign = "-" if value < 0 else "+"
@@ -39,6 +45,6 @@ def longer_cut_steps(ctx: FeatureContext, steps: List[dict], failed: FeatureFail
     return longer if changed else None
 
 
-def lengthened_note(item) -> str:
-    return (f"timeline item {item.index} ({item.name}): SMLib refused the cut because its tool ends exactly on a face of the "
+def lengthened_note(_failed: FeatureFailed) -> str:
+    return ("SMLib refused the cut because its tool ends exactly on a face of the "
             f"body, so the tool is {OVERSHOOT_MM:g} mm longer")

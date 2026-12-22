@@ -9,6 +9,7 @@ from .check import CheckOutcome, check_result
 from .context import FeatureContext, type_key
 from .conversion_state import ConversionState
 from .cut_overshoot import lengthened_note, longer_cut_steps
+from .face_offset import offset_note, offset_steps
 from .fallback import apply_fallback
 from .feature_steps import FeatureFailed, feature_ids, mapped_steps, run_steps, suggestion
 from .item_component import enter_component, expected_in_world
@@ -23,6 +24,8 @@ from .topology import seam_count
 
 log = logging.getLogger(__name__)
 Progress = Callable[[int, int, str], None]
+# Other steps for a feature that SolidCraft refused, in the order to try them, each with its note for the report.
+RETRIES = ((longer_cut_steps, lengthened_note), (offset_steps, offset_note))
 GONE_RULE_OFF = ("components.json does not list the bodies of each component, so the fallback does not remove "
                  "picked bodies that Fusion no longer has: that rule is off")
 
@@ -114,35 +117,34 @@ def _build_and_check(ctx: FeatureContext, item) -> List[int]:
     FeatureFailed with the loss of a feature that does not convert."""
     steps = mapped_steps(ctx, item)
     before = set(ctx.session.body_names())
-    results, lengthened = _run_or_lengthen(ctx, steps)
+    ran, results, retried = _run_or_retry(ctx, steps)
     expected = ctx.bundle.result(item.index)
-    ids = feature_ids(steps, results)
+    ids = feature_ids(ran, results)
     notes = []
     if expected is not None:
         outcome = _check(ctx, before, results, expected_in_world(ctx.bundle, item.index, expected))
         if not outcome.ok:
-            raise FeatureFailed(FEATURE_GEOMETRY_DIFFERS, "; ".join(outcome.reasons), suggestion(steps))
+            raise FeatureFailed(FEATURE_GEOMETRY_DIFFERS, "; ".join(outcome.reasons + retried), suggestion(steps))
         notes = outcome.notes
-    if lengthened:
-        ctx.warnings.append(lengthened_note(item))
-    ctx.warnings.extend(f"timeline item {item.index} ({item.name}): {note}" for note in notes)
+    ctx.warnings.extend(f"timeline item {item.index} ({item.name}): {note}" for note in retried + notes)
     return ids
 
 
-def _run_or_lengthen(ctx: FeatureContext, steps: list):
-    """Run the steps: (results, False). A cut that SMLib refuses for the end of its tool goes again with a longer tool:
-    (results, True)."""
+def _run_or_retry(ctx: FeatureContext, steps: List[dict]):
+    """Run the steps, or the first of RETRIES that SolidCraft takes when it refuses them: (steps, results, notes). The steps
+    are those that ran. When it refuses every one, the first refusal is raised."""
     try:
-        return run_steps(ctx.session, steps), False
+        return steps, run_steps(ctx.session, steps), []
     except FeatureFailed as failed:
-        longer = longer_cut_steps(ctx, steps, failed)
-        if longer is None:
-            raise
-        try:
-            results = run_steps(ctx.session, longer)
-        except FeatureFailed:
-            raise failed from None
-        return results, True
+        for other_steps, note in RETRIES:
+            other = other_steps(ctx, steps, failed)
+            if other is None:
+                continue
+            try:
+                return other, run_steps(ctx.session, other), [note(failed)]
+            except FeatureFailed:
+                continue
+        raise
 
 
 def _check(ctx: FeatureContext, before: Set[str], results: list, expected: dict) -> CheckOutcome:
