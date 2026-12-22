@@ -3,14 +3,7 @@ import math
 
 import pytest
 
-from fusion2solidcraft.context import NotMapped
-from fusion2solidcraft.mappers import MAPPERS
-from loft_support import (FREE, context, curve, direction, loft_feature, mapped, profile, section, weighted)
-
-
-def refused(make_bundle, feature, match, **kw):
-    with pytest.raises(NotMapped, match=match):
-        MAPPERS["Loft"](context(make_bundle, feature, **kw))
+from loft_support import (FREE, context, curve, direction, loft_feature, mapped, profile, refused, section, weighted)
 
 
 def test_rails_take_no_end_condition(make_bundle):
