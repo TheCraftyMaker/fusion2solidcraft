@@ -342,7 +342,7 @@ Tests first. Done: make_timeline converts with its groups and marker.
 ```text
 Goal: map nested occurrences (component.create with parent), the grounded flag, and the New Component operation of
 extrude, combine and the other features that have it. Read mappers/components.py first: today only top-level occurrences
-map. Keep the fallback component rule of README "Fallback bodies and components".
+map. Keep the fallback component rule of `docs/conversion-rules.md` "Fallback bodies and components".
 Tests first. Done: make_assembly's component tree matches Fusion.
 ```
 

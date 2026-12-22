@@ -89,7 +89,7 @@ sketch items. The other losses are on fallback items.
 
 Fusion makes a separate body of each profile group of a join that touches nothing. SolidCraft keeps such a piece inside the
 target body. The converter joins the profiles that touch a target and builds each other profile with `operation: new`
-(see "Join with several profiles" in the README). Items 146 (Extrude21) and 147 (Extrude22) join seven profiles into
+(see "Join with several profiles" in `docs/conversion-rules.md`). Items 146 (Extrude21) and 147 (Extrude22) join seven profiles into
 Roof Support, and profiles 0 and 7 touch nothing. Both items convert with no loss and pass the shape check, body names
 included. No other item changed status. The unit tests are in `tests/converter/test_extrude_join_split.py`, and the live
 test is in `tests/converter/test_extrude_join_split_live.py`.
