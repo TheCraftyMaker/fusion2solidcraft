@@ -32,7 +32,8 @@ Each row is one script. "Rows" names the rows of `docs/coverage.md` that the des
 | `make_revolve` | Revolves: one side, two sides, symmetric, full, to a plane; axis from a sketch line, an edge, an origin axis | Revolve |
 | `make_sweep` | Sweeps: one path, a path and a guide rail, perpendicular and parallel orientation, twist, taper | Sweep |
 | `make_loft` | Lofts: two and three sections, rails, a centerline, a point section, tangent end conditions | Loft |
-| `make_hole` | Holes: simple, counterbore, countersink, tapped; at sketch points and at a point; blind, to a face, through | Hole |
+| `make_hole` | Holes: simple, counterbore, countersink; at sketch points, a point, edges, a centre; blind, to a face, through | Hole |
+| `make_hole_tap` | Tapped holes: metric and inch, a shorter thread, left hand, modeled; a clearance hole | Hole |
 | `make_thread` | Threads: cosmetic and modeled, full length and a length, metric and inch | Thread |
 | `make_chamfer` | Chamfers: equal distance, two distances, distance and angle, a tangent chain | Chamfer |
 | `make_pattern` | Rectangular, circular and path patterns of features and of bodies; a skipped instance | Patterns |

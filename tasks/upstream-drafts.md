@@ -56,6 +56,8 @@ The study read only the short form for some commands. "Seen" says which form was
 | U20 | Revolve up to two objects, or to the plane of a face | `solid.revolve` has one `to`, and it turns until the face | `detail: true` |
 | U21 | Pattern and mirror of faces | `solid.pattern.*` and `solid.mirror` take features, bodies or components, no faces | full schema |
 | U22 | Pattern on path, symmetric | `solid.pattern.path` has no symmetric option | full schema |
+| U23 | Tapped hole, thread offset | `solid.hole` has `thread_depth` but no offset of the thread from the entry face | `detail: true` |
+| U24 | Hole up to a body, or with an offset from the target | `solid.hole` `to` takes a face, a point or a plane, and no offset | `detail: true` |
 
 The text of each draft, when it is sent, follows this form:
 
