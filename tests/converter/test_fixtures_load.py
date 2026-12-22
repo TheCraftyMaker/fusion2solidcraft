@@ -14,6 +14,7 @@ HEALTHY = [
     "chamfer", "chamfer_two_distances", "chamfer_angle", "chamfer_sets", "chamfer_corner", "chamfer_orientation",
     "revolve", "revolve_surface",
     "pattern", "pattern_options", "mirror",
+    "loft", "loft_ends", "loft_guides",
 ]
 
 
