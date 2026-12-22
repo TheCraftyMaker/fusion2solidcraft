@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   pylint:
-    runs-on: ubuntu-latest
+    # ubuntu-latest has no Python 3.9, the oldest version that the project supports.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
