@@ -17,7 +17,7 @@ def clearance(design, n):
                                                 adsk.fusion.ClearanceHoleFits.NormalClearanceHoleFit)
     print("clearance: %s / %s" % (standard, fastener))
     holes = design.rootComponent.features.holeFeatures
-    hole = holes.createSimpleInput(s.expr("6 mm"))
+    hole = holes.createSimpleInput(s.expr("6.6 mm"))
     body = block(design, n)
     at_point(body, hole, 4.0 * n + 1.0)
     hole.setDistanceExtent(s.expr("deep"))
