@@ -30,16 +30,12 @@ def thread_info(**over):
     return fx.Obj("ThreadInfo", **attrs)
 
 
-def cylinder_face(radius):
-    return fx.Obj("BRepFace", geometry=fx.Obj("Cylinder", radius=radius))
-
-
 def hole(**over):
     attrs = dict(holeType=0, holeTapType=0, holeDiameter=param("4 mm", 0.4), tipAngle=param("118.0 deg", 2.0595),
                  counterboreDiameter=None, counterboreDepth=None, countersinkDiameter=None, countersinkAngle=None,
                  extentDefinition=extent(), position=fx.P(1, 2, 3), direction=fx.P(0, 0, -1), isDefaultDirection=True,
                  holePositionDefinition=placement(), clearanceHoleInfo=None, tappedHoleInfo=None, thread=None,
-                 participantBodies=fx.Coll([]), sideFaces=fx.Coll([]))
+                 participantBodies=fx.Coll([]))
     attrs.update(over)
     return fx.Obj("HoleFeature", **attrs)
 
@@ -60,7 +56,7 @@ def test_simple_blind_hole_record():
                            "offset": None}
     assert p["position"] == [1, 2, 3] and p["direction"] == [0, 0, -1] and p["is_default_direction"] is True
     assert p["placement"] == {"type": "PointHolePositionDefinition"}
-    assert p["sketch_points"] == [] and p["thread"] is None and p["clearance"] is None and p["drill_diameter_cm"] is None
+    assert p["sketch_points"] == [] and p["thread"] is None and p["clearance"] is None
 
 
 @pytest.mark.parametrize("value, name", [(1, "Counterbore"), (2, "Countersink")])
@@ -113,8 +109,8 @@ def test_placement_offsets_and_edge_position():
 def test_tapped_hole_thread_record():
     thread = fx.Obj("ThreadFeature", threadInfo=thread_info(), isModeled=False, isFullLength=False,
                     isRightHanded=False, threadLength=param("4 mm", 0.4), threadOffset=param("0 mm", 0.0))
-    p = read(hole(holeTapType=2, thread=thread, sideFaces=fx.Coll([cylinder_face(0.25)])))["properties"]
-    assert p["tap_type"] == "Tapped" and p["drill_diameter_cm"] == pytest.approx(0.5)
+    p = read(hole(holeTapType=2, thread=thread))["properties"]
+    assert p["tap_type"] == "Tapped"
     t = p["thread"]
     assert t["designation"] == "M6x1" and t["class"] == "6H" and t["thread_type"] == "ISO Metric profile"
     assert t["is_right_handed"] is False and t["is_modeled"] is False and t["is_full_length"] is False

@@ -40,12 +40,6 @@ def _sketch_points(definition):
     return [{"sketch_index": p.parentSketch.timelineObject.index, "point_cm": point(p.worldGeometry)} for p in points]
 
 
-def _drill_diameter(feature):
-    """The diameter of the narrowest cylinder of the hole, or None when Fusion gives no faces."""
-    radii = [f.geometry.radius for f in iterate(feature.sideFaces) if short_type(f.geometry) == "Cylinder"]
-    return 2 * min(radii) if radii else None
-
-
 def _clearance(reader, feature):
     info = reader.get(feature, "clearanceHoleInfo")
     if info is None:
@@ -77,7 +71,6 @@ def read(r, f):
         "sketch_points": r.get(f, "holePositionDefinition", _sketch_points) or [],
         "clearance": _clearance(r, f) if record["tap_type"] == "Clearance" else None,
         "thread": _thread(r, f, record["tap_type"]),
-        "drill_diameter_cm": r.get(f, "sideFaces", lambda _: _drill_diameter(f)),
     })
     return record
 

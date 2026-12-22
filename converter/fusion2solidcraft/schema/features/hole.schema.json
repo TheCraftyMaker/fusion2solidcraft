@@ -4,8 +4,8 @@
   "properties": {
     "$comment": "The properties of a Hole feature, as features/hole.py writes them. position and direction are the world point",
     "$comment2": "(cm) and drill direction of the hole. The participant bodies, the target of a to-object extent and the edges",
-    "$comment3": "of a placement are picks with the roles participant, to, ref1, ref2 and center. drill_diameter_cm is the",
-    "$comment4": "diameter of the narrowest cylinder face of the hole. No key is required: the mapper falls back for a missing one.",
+    "$comment3": "of a placement are picks with the roles participant, to, ref1, ref2 and center.",
+    "$comment4": "No key is required: the mapper falls back for a missing one.",
     "type": "object",
     "properties": {
       "hole_type": {
@@ -267,16 +267,6 @@
           },
           {
             "$ref": "#/definitions/thread_record"
-          }
-        ]
-      },
-      "drill_diameter_cm": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "type": "number"
           }
         ]
       },

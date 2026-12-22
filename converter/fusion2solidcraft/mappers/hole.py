@@ -10,6 +10,7 @@ unreadable_picks make the feature fall back.
 
 from __future__ import annotations
 
+import math
 from typing import Dict, List
 
 from ..context import FeatureContext, NotMapped, ensure_complete
@@ -67,6 +68,9 @@ def _extent(ctx: FeatureContext, props: dict) -> Dict[str, object]:
         if offset and abs(offset["value"]) > ZERO_CM:
             raise NotMapped("a hole to an object with an offset from it has no mapping", SUGGESTION)
         params["to"] = to_target(ctx, "hole", SUGGESTION)
+        if props["tip_angle"]["value"] < math.pi - 1e-6:
+            ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature['name']}): SolidCraft ends a hole to an object "
+                                "flat, and Fusion puts the drill point past the object")
         return params
     raise NotMapped(f"the extent {kind} has no mapping", SUGGESTION)
 
@@ -84,18 +88,21 @@ def _thread(ctx: FeatureContext, props: dict) -> Dict[str, object]:
         params["hand"] = "left"
     if thread.get("is_modeled"):
         params["modeled"] = True
+        ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature['name']}): SolidCraft cuts a modeled thread in its "
+                            "own form, which can differ from Fusion's")
     if thread.get("is_full_length") is False:
         offset = thread.get("offset")
         if offset and abs(offset["value"]) > ZERO_CM:
             raise NotMapped("solid.hole has no thread offset", "solid.hole, then solid.thread")
         params["thread_depth"] = ctx.length(None, thread.get("length"))
-    # A taper thread's drill stays SolidCraft's: a counterbore or the taper gives no drill diameter in Fusion's faces.
+    # A taper thread takes SolidCraft's drill, which is the size at the small end. Fusion drills a straight tapped hole at
+    # the minor diameter of the thread.
     if props.get("tap_type") != "TaperTapped":
-        if props.get("drill_diameter_cm"):
-            params["diameter"] = f"{cm_to_mm(props['drill_diameter_cm']):.6g} mm"
+        if thread.get("minor_diameter_cm"):
+            params["diameter"] = f"{cm_to_mm(thread['minor_diameter_cm']):.6g} mm"
         else:
-            ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature['name']}): Fusion did not give the drill "
-                                "diameter, so the tapped hole takes SolidCraft's standard drill")
+            ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature['name']}): Fusion did not give the minor "
+                                "diameter of the thread, so the tapped hole takes SolidCraft's standard drill")
     return params
 
 

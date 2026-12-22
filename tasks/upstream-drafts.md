@@ -58,6 +58,8 @@ The study read only the short form for some commands. "Seen" says which form was
 | U22 | Pattern on path, symmetric | `solid.pattern.path` has no symmetric option | full schema |
 | U23 | Tapped hole, thread offset | `solid.hole` has `thread_depth` but no offset of the thread from the entry face | `detail: true` |
 | U24 | Hole up to a body, or with an offset from the target | `solid.hole` `to` takes a face, a point or a plane, and no offset | `detail: true` |
+| U25 | Hole up to an object, with a drill point | `solid.hole` `to` ends the hole flat and does not apply `tip_angle`; Fusion puts the point past the object | A 4 mm hole to a plane, 118 deg |
+| U26 | Tapped hole, modeled thread | The `modeled` thread has a different volume and area from Fusion's modeled thread | M6x1 6H, 3 mm deep |
 
 The text of each draft, when it is sent, follows this form:
 

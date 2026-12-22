@@ -61,6 +61,15 @@ def test_to_a_plane_a_point_or_a_vertex(make_bundle, pick, target):
     assert one(make_bundle, hole(extent=extent("OneSideToExtentDefinition"), picks=picks))["to"] == target
 
 
+@pytest.mark.parametrize("tip, warned", [("118 deg", True), ("180 deg", False)])
+def test_a_pointed_hole_to_an_object_says_that_solidcraft_ends_it_flat(make_bundle, tip, warned):
+    value = 3.14159265 if tip == "180 deg" else 2.06
+    record = hole(tip_angle=expr(tip, value), extent=extent("ToEntityExtentDefinition"), picks=[participant(), TO_FACE])
+    ctx = context(make_bundle, record)
+    mapped(ctx)
+    assert any("ends a hole to an object flat" in note for note in ctx.warnings) is warned
+
+
 def test_to_a_body_falls_back(make_bundle):
     picks = [participant(), dict(participant(), role="to")]
     refused(make_bundle, hole(extent=extent("ToEntityExtentDefinition"), picks=picks), "body pick")

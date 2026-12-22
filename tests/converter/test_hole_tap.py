@@ -7,7 +7,7 @@ from hole_cases import one, refused
 
 def tapped(**over):
     record = over.pop("thread", thread())
-    return hole(tap_type="Tapped", thread=record, drill_diameter_cm=0.4917, **over)
+    return hole(tap_type="Tapped", thread=record, **over)
 
 
 def test_a_tapped_hole(make_bundle):
@@ -16,18 +16,18 @@ def test_a_tapped_hole(make_bundle):
     assert "hand" not in params and "thread_depth" not in params and "modeled" not in params
 
 
-def test_a_tapped_hole_without_a_drill_diameter_takes_the_standard_drill(make_bundle):
-    record = tapped()
-    record["properties"]["drill_diameter_cm"] = None
-    assert "diameter" not in one(make_bundle, record)
-
-
 def test_a_left_hand_modeled_thread_with_a_length(make_bundle):
     record = tapped(thread=thread(is_right_handed=False, is_modeled=True, is_full_length=False, length=expr("4 mm", 0.4),
                                   offset=expr("0 mm", 0.0), **{"class": ""}))
     params = one(make_bundle, record)
     assert (params["hand"], params["modeled"], params["thread_depth"]) == ("left", True, "4 mm")
     assert "thread_class" not in params
+
+
+def test_a_modeled_thread_says_that_the_two_programs_cut_it_differently(make_bundle):
+    ctx = context(make_bundle, tapped(thread=thread(is_modeled=True)))
+    mapped(ctx)
+    assert any("modeled thread" in note for note in ctx.warnings)
 
 
 def test_a_thread_offset_falls_back(make_bundle):
@@ -68,9 +68,7 @@ def test_a_taper_tapped_hole_takes_the_standard_drill(make_bundle):
     assert "diameter" not in one(make_bundle, record)
 
 
-def test_a_tapped_hole_without_a_drill_diameter_says_so(make_bundle):
-    record = tapped()
-    record["properties"]["drill_diameter_cm"] = None
-    ctx = context(make_bundle, record)
-    mapped(ctx)
+def test_a_tapped_hole_without_a_minor_diameter_takes_the_standard_drill_and_says_so(make_bundle):
+    ctx = context(make_bundle, tapped(thread=thread(minor_diameter_cm=None)))
+    assert "diameter" not in mapped(ctx)[0]
     assert any("standard drill" in note for note in ctx.warnings)

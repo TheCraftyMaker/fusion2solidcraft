@@ -120,6 +120,99 @@
     "sol-fillet-constant": [2]
    }
   },
+  "hole": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Hole1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Hole2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Extrude3", "status": "converted"},
+    {"index": 8, "name": "Hole3", "status": "converted"},
+    {"index": 9, "name": "Sketch4", "status": "sketch"},
+    {"index": 10, "name": "Extrude4", "status": "converted"},
+    {"index": 11, "name": "Hole4", "status": "converted"},
+    {"index": 12, "name": "Sketch5", "status": "sketch"},
+    {"index": 13, "name": "Extrude5", "status": "converted"},
+    {"index": 14, "name": "Hole5", "status": "converted"},
+    {"index": 15, "name": "Sketch6", "status": "sketch"},
+    {"index": 16, "name": "Extrude6", "status": "converted"},
+    {"index": 17, "name": "Plane1", "status": "converted"},
+    {"index": 18, "name": "Hole6", "status": "fallback"},
+    {"index": 19, "name": "Hole7", "status": "converted"}
+   ],
+   "proves": {
+    "sol-hole": [2, 5, 8, 11, 14, 19]
+   }
+  },
+  "hole_place": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Hole1", "status": "converted"},
+    {"index": 4, "name": "Sketch3", "status": "sketch"},
+    {"index": 5, "name": "Extrude2", "status": "converted"},
+    {"index": 6, "name": "Plane1", "status": "converted"},
+    {"index": 7, "name": "Sketch4", "status": "sketch"},
+    {"index": 8, "name": "Hole2", "status": "converted"},
+    {"index": 9, "name": "Sketch5", "status": "sketch"},
+    {"index": 10, "name": "Extrude3", "status": "converted"},
+    {"index": 11, "name": "Hole3", "status": "converted"},
+    {"index": 12, "name": "Sketch6", "status": "sketch"},
+    {"index": 13, "name": "Extrude4", "status": "converted"},
+    {"index": 14, "name": "Hole4", "status": "converted"},
+    {"index": 15, "name": "Sketch7", "status": "sketch"},
+    {"index": 16, "name": "Extrude5", "status": "converted"},
+    {"index": 17, "name": "Hole5", "status": "converted"},
+    {"index": 18, "name": "Sketch8", "status": "sketch"},
+    {"index": 19, "name": "Extrude6", "status": "converted"},
+    {"index": 20, "name": "Hole6", "status": "converted"},
+    {"index": 21, "name": "Sketch9", "status": "sketch"},
+    {"index": 22, "name": "Extrude7", "status": "converted"},
+    {"index": 23, "name": "Plane2", "status": "converted"},
+    {"index": 24, "name": "Sketch10", "status": "sketch"},
+    {"index": 25, "name": "Hole7", "status": "converted"}
+   ],
+   "proves": {
+    "sol-hole": [3, 8, 11, 14, 17, 20, 25]
+   }
+  },
+  "hole_tap": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Hole1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Hole2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Extrude3", "status": "converted"},
+    {"index": 8, "name": "Hole3", "status": "converted"},
+    {"index": 9, "name": "Sketch4", "status": "sketch"},
+    {"index": 10, "name": "Extrude4", "status": "converted"},
+    {"index": 11, "name": "Hole4", "status": "converted"},
+    {"index": 12, "name": "Sketch5", "status": "sketch"},
+    {"index": 13, "name": "Extrude5", "status": "converted"},
+    {"index": 14, "name": "Hole5", "status": "converted"}
+   ],
+   "proves": {
+    "sol-hole": [2, 5, 8, 11, 14]
+   }
+  },
+  "hole_modeled": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Hole1", "status": "fallback"}
+   ]
+  },
   "shell": {
    "final_check_ok": true,
    "items": [

@@ -26,7 +26,7 @@ def extent(kind="DistanceExtentDefinition", distance=None, offset=None):
 
 def thread(**over):
     record = {"designation": "M6x1", "class": "6H", "is_right_handed": True, "is_modeled": False, "is_full_length": True,
-              "length": None, "offset": None, "is_tapered": False}
+              "length": None, "offset": None, "is_tapered": False, "minor_diameter_cm": 0.4917}
     record.update(over)
     return record
 
@@ -45,7 +45,7 @@ def hole(picks=None, **over):
         "hole_type": "Simple", "tap_type": "Simple", "diameter": expr("4 mm", 0.4), "tip_angle": expr("118 deg", 2.06),
         "cb_diameter": None, "cb_depth": None, "cs_diameter": None, "cs_angle": None, "extent": extent(),
         "position": [0.5, 0.5, 1.0], "direction": [0.0, 0.0, -1.0], "is_default_direction": True,
-        "placement": placement(), "sketch_points": [], "clearance": None, "thread": None, "drill_diameter_cm": None,
+        "placement": placement(), "sketch_points": [], "clearance": None, "thread": None,
     }
     props.update(over)
     return {"index": 1, "name": "Hole1", "type": "Hole", "properties": props,
