@@ -1,8 +1,8 @@
 """Loft to solid.loft.
 
 The record is the add-in's Loft record, pinned by schema/features/loft.schema.json. The picks with the role `section.n`
-are the entities of section n: sketch profiles of one sketch, one planar face or one sketch point. The picks with the role
-`rail.n` are the curves of rail or centerline n, which must be sketch curves.
+are the entities of section n: sketch profiles of one sketch, one planar face, the edges around a planar face or one sketch
+point. The picks with the role `rail.n` are the curves of rail or centerline n, which must be sketch curves.
 
 SolidCraft pairs the points of the sections itself, and it states its end conditions in another way than Fusion does.
 So each loft is run and compared with Fusion's result before it is kept: a loft that is twisted, or that bulges in
@@ -17,11 +17,12 @@ import math
 from typing import Dict, List
 
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
+from ..face_region import boundary_edges
 from ..orientation import first_of_fusions_shape
 from ..pick_base import _owner
-from ..picks import resolve_face
+from ..picks import resolve_edge, resolve_face
 from ..profile_regions import sketch_regions
-from ..topology import POINT_TOL_MM
+from ..topology import POINT_TOL_MM, edges_at, is_seam, surface_kind
 from ..units import point_mm
 from .loft_ends import FREE, PLAIN_END, end_forms, end_params
 from .operation_bodies import operation_bodies
@@ -54,6 +55,19 @@ def _sketch_point(ctx: FeatureContext, pick: dict) -> Dict[str, object]:
     raise NotMapped(f"the sketch {name} has no point at {want} for the point section", SUGGESTION)
 
 
+def _edge_loop_face(ctx: FeatureContext, picks: List[dict], number: int) -> Dict[str, object]:
+    """The planar face whose whole boundary is the picked edges. SolidCraft takes no edges as a section."""
+    body = _owner(ctx, picks[0])
+    picked = {e["index"] for p in picks for e in edges_at(ctx, body, resolve_edge(ctx, p))}
+    topo = ctx.topology(body)
+    faces = [f for f in topo.get("faces", []) if surface_kind(f.get("surface_type")) == "plane"
+             and {e["index"] for e in boundary_edges(topo, f) if not is_seam(e)} == picked]
+    if len(faces) != 1 or any(p.get("body_token") != picks[0].get("body_token") for p in picks):
+        raise NotMapped(f"the edges of section {number + 1} are not the boundary of one planar face, which SolidCraft "
+                        "would need in their place", SUGGESTION)
+    return {"face": faces[0].get("point") or faces[0].get("centroid"), "body": body}
+
+
 def _section(ctx: FeatureContext, number: int) -> Dict[str, object]:
     """The section of solid.loft for section `number`, with exact_regions for a sketch profile."""
     picks = _picks(ctx, f"section.{number}")
@@ -67,6 +81,8 @@ def _section(ctx: FeatureContext, number: int) -> Dict[str, object]:
             raise NotMapped(f"section {number + 1} is a {picks[0].get('surface')} face, and SolidCraft lofts a planar face",
                             SUGGESTION)
         return {"face": resolve_face(ctx, picks[0]), "body": _owner(ctx, picks[0])}
+    if kinds == {"edge"}:
+        return _edge_loop_face(ctx, picks, number)
     if len(picks) == 1 and kinds == {"point"} and "sketch_index" in picks[0]:
         return _sketch_point(ctx, picks[0])
     raise NotMapped(f"section {number + 1} is not {SECTION_KINDS}", SUGGESTION)

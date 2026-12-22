@@ -67,8 +67,8 @@ not "wrong geometry".
 | Status | Rows |
 | --- | --- |
 | `done` | 52 |
-| `partial` | 25 |
-| `no-export` | 68 |
+| `partial` | 26 |
+| `no-export` | 67 |
 | `no-mapper` | 18 |
 | `no-sc` | 12 |
 | `out` | 7 |
@@ -99,7 +99,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-revolve | Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 4 | yes | yes | `solid.revolve` | `partial` |
 | sol-sweep | Sweep: path, guide rail, orientation, twist, taper | - | no | no | `solid.sweep` | `no-export` |
 | sol-sweep-guide-surface | Sweep: guide surface | - | no | no | none found | `no-sc` |
-| sol-loft | Loft: sections, rails, centerline, end conditions | - | no | no | `solid.loft` | `no-export` |
+| sol-loft | Loft: sections, rails, centerline, end conditions | - | yes | part | `solid.loft` | `partial` |
 | sol-rib | Rib | - | no | no | `solid.rib` | `no-export` |
 | sol-web | Web | - | no | no | `solid.web` | `no-export` |
 | sol-hole | Hole: simple, counterbore, countersink, tapped, tip, extents | - | no | no | `solid.hole` | `no-export` |
@@ -182,6 +182,20 @@ Notes:
     finds the wrong angle.
   A surface body has no volume in SolidCraft, so the check reads it as the 0 that Fusion records. The 4 revolves
   of Chassis convert.
+- **Loft.** The add-in records the operation, the solid and closed flags, the sections with their end conditions, the rails
+  and the centerline. The mapper sends `solid.loft` and keeps the result only if it has the shape of Fusion's result.
+  These options convert (bundles `loft` and `loft_guides`, test: `tests/converter/test_loft_live.py`):
+  - Two or more sections of sketch profiles, with free ends.
+  - A planar face section, joined or cut.
+  - A sharp point section.
+  - A centerline of lines and arcs.
+  The row stays `partial` for these cases, which fall back:
+  - A closed loft. `solid.loft` has no closed option (U23).
+  - A tangent point end and a direction end (U24, U26). A direction end of 0 degrees differs by 0.025 mm in the fixture.
+  - A tangent or smooth end. Fusion gives them only to edge sections, and SolidCraft's `continuity` gives another shape (U26).
+  - Rails. SolidCraft scales the whole section along a rail, and Fusion moves only the side of the rail (U27).
+  - A rail or a section along body edges that do not bound one planar face (U25).
+  The edges around a planar face go to SolidCraft as that face. A fixture does not prove a conversion of this case.
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.
   All 10 police embosses fall back: SolidCraft refuses each one with "the text is not fitting the selected target face",

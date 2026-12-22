@@ -23,10 +23,15 @@ def in_sketch(sketch, x, y, z):
     return sketch.modelToSketchSpace(pt(x, y, z))
 
 
-def circle(root, x, height_mm, radius):
-    """The profile of a circle about (x, 0) on the plane at this height."""
+def circle(root, x, height_mm, radius, diameter=None):
+    """The profile of a circle about (x, 0) on the plane at this height. diameter is the expression that its diameter
+    dimension follows."""
     sk = root.sketches.add(plane_at(root, height_mm))
-    sk.sketchCurves.sketchCircles.addByCenterRadius(in_sketch(sk, x, 0, height_mm / 10), radius)
+    center = in_sketch(sk, x, 0, height_mm / 10)
+    curve = sk.sketchCurves.sketchCircles.addByCenterRadius(center, radius)
+    if diameter:
+        dimension = sk.sketchDimensions.addDiameterDimension(curve, pt(center.x + radius * 2, center.y + radius * 2))
+        s.drive(dimension, diameter)
     return sk.profiles.item(0)
 
 

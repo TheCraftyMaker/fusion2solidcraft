@@ -59,6 +59,8 @@ The study read only the short form for some commands. "Seen" says which form was
 | U23 | Loft, closed | `solid.loft` has no closed option | `detail: true` |
 | U24 | Loft, direction end with a takeoff angle from the section's normal; weight of a tangent, smooth or point tangent end | `leave` turns against the free loft; `continuity` and `tip` have no weight | `detail: true` |
 | U25 | Loft, rail along a body edge | `solid.loft` rails take sketch curves only | `detail: true` |
+| U26 | Loft, direction, tangent and smooth ends with Fusion's shape | `leave` and `continuity` come within 0.025 to 0.8 mm only | fixture `loft_ends` |
+| U27 | Loft, a rail that moves only its side of the section | A `solid.loft` rail scales the whole section | fixture `loft_guides` |
 
 The text of each draft, when it is sent, follows this form:
 

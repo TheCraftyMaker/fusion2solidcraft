@@ -1,5 +1,5 @@
 """Loft: the sections in order with their end conditions, the rails or the centerline, and the flags."""
-from ..common import iterate, point, short_type
+from ..common import READ_ERRORS, iterate, point, short_type
 from ..export_picks import MEMBER_PICKS, PICK_ERRORS, as_list, pick_reader
 from ..feature_reading import OPERATION, enum_of, expr
 
@@ -16,8 +16,20 @@ def _condition(condition):
     return rec
 
 
-def _sections(sections):
-    return [{"entity": short_type(s.entity), "condition": _condition(s.endCondition)} for s in iterate(sections)]
+def _sections(sections, is_closed):
+    """Fusion raises on the end condition of a section that is not at an end of the loft, so only the two ends of an
+    open loft have to give one."""
+    members = iterate(sections)
+    records = []
+    for n, section in enumerate(members):
+        try:
+            condition = _condition(section.endCondition)
+        except READ_ERRORS:
+            if not is_closed and n in (0, len(members) - 1):
+                raise
+            condition = None
+        records.append({"entity": short_type(section.entity), "condition": condition})
+    return records
 
 
 def _rails(rails):
@@ -56,11 +68,12 @@ def _member_picks(holder, role):
 
 
 def read(r, f):
+    is_closed = r.get(f, "isClosed", bool)
     return {
         "operation": r.get(f, "operation", enum_of(OPERATION)),
         "is_solid": r.get(f, "isSolid", bool),
-        "is_closed": r.get(f, "isClosed", bool),
-        "sections": r.get(f, "loftSections", _sections),
+        "is_closed": is_closed,
+        "sections": r.get(f, "loftSections", lambda sections: _sections(sections, is_closed)),
         "rails": r.get(f, "centerLineOrRails", _rails),
     }
 

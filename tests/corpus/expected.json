@@ -591,6 +591,107 @@
     "sol-pattern-circ": [11, 14, 17, 25, 30],
     "sol-pattern-on-path": [37, 40, 51]
    }
+  },
+  "loft": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Plane1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Loft1", "status": "converted"},
+    {"index": 4, "name": "Sketch3", "status": "sketch"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch4", "status": "sketch"},
+    {"index": 7, "name": "Plane3", "status": "converted"},
+    {"index": 8, "name": "Sketch5", "status": "sketch"},
+    {"index": 9, "name": "Loft2", "status": "converted"},
+    {"index": 10, "name": "Sketch6", "status": "sketch"},
+    {"index": 11, "name": "Plane4", "status": "converted"},
+    {"index": 12, "name": "Sketch7", "status": "sketch"},
+    {"index": 13, "name": "Loft3", "status": "converted"},
+    {"index": 14, "name": "Sketch8", "status": "sketch"},
+    {"index": 15, "name": "Extrude1", "status": "converted"},
+    {"index": 16, "name": "Plane5", "status": "converted"},
+    {"index": 17, "name": "Sketch9", "status": "sketch"},
+    {"index": 18, "name": "Loft4", "status": "converted"},
+    {"index": 19, "name": "Sketch10", "status": "sketch"},
+    {"index": 20, "name": "Plane6", "status": "converted"},
+    {"index": 21, "name": "Sketch11", "status": "sketch"},
+    {"index": 22, "name": "Loft5", "status": "converted"},
+    {"index": 23, "name": "Sketch12", "status": "sketch"},
+    {"index": 24, "name": "Plane7", "status": "converted"},
+    {"index": 25, "name": "Sketch13", "status": "sketch"},
+    {"index": 26, "name": "Loft6", "status": "fallback"},
+    {"index": 27, "name": "Sketch14", "status": "sketch"},
+    {"index": 28, "name": "Extrude2", "status": "converted"},
+    {"index": 29, "name": "Sketch15", "status": "sketch"},
+    {"index": 30, "name": "Plane8", "status": "converted"},
+    {"index": 31, "name": "Sketch16", "status": "sketch"},
+    {"index": 32, "name": "Loft7", "status": "converted"}
+   ],
+   "proves": {
+    "sol-loft": [3, 9, 13, 18, 22, 32]
+   }
+  },
+  "loft_ends": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Plane1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Loft1", "status": "fallback"},
+    {"index": 4, "name": "Sketch3", "status": "sketch"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch4", "status": "sketch"},
+    {"index": 7, "name": "Loft2", "status": "fallback"},
+    {"index": 8, "name": "Sketch5", "status": "sketch"},
+    {"index": 9, "name": "Plane3", "status": "converted"},
+    {"index": 10, "name": "Sketch6", "status": "sketch"},
+    {"index": 11, "name": "Loft3", "status": "fallback"},
+    {"index": 12, "name": "Sketch7", "status": "sketch"},
+    {"index": 13, "name": "Plane4", "status": "converted"},
+    {"index": 14, "name": "Sketch8", "status": "sketch"},
+    {"index": 15, "name": "Loft4", "status": "fallback"},
+    {"index": 16, "name": "Sketch9", "status": "sketch"},
+    {"index": 17, "name": "Extrude1", "status": "converted"},
+    {"index": 18, "name": "Plane5", "status": "converted"},
+    {"index": 19, "name": "Sketch10", "status": "sketch"},
+    {"index": 20, "name": "Loft5", "status": "fallback"},
+    {"index": 21, "name": "Sketch11", "status": "sketch"},
+    {"index": 22, "name": "Extrude2", "status": "converted"},
+    {"index": 23, "name": "Plane6", "status": "converted"},
+    {"index": 24, "name": "Sketch12", "status": "sketch"},
+    {"index": 25, "name": "Loft6", "status": "fallback"}
+   ]
+  },
+  "loft_guides": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Plane1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Sketch3", "status": "sketch"},
+    {"index": 4, "name": "Loft1", "status": "fallback"},
+    {"index": 5, "name": "Sketch4", "status": "sketch"},
+    {"index": 6, "name": "Plane2", "status": "converted"},
+    {"index": 7, "name": "Sketch5", "status": "sketch"},
+    {"index": 8, "name": "Sketch6", "status": "sketch"},
+    {"index": 9, "name": "Sketch7", "status": "sketch"},
+    {"index": 10, "name": "Loft2", "status": "fallback"},
+    {"index": 11, "name": "Sketch8", "status": "sketch"},
+    {"index": 12, "name": "Sketch9", "status": "sketch"},
+    {"index": 13, "name": "Plane3", "status": "converted"},
+    {"index": 14, "name": "Sketch10", "status": "sketch"},
+    {"index": 15, "name": "Loft3", "status": "converted"},
+    {"index": 16, "name": "Sketch11", "status": "sketch"},
+    {"index": 17, "name": "Sketch12", "status": "sketch"},
+    {"index": 18, "name": "Sketch13", "status": "sketch"},
+    {"index": 19, "name": "Sketch14", "status": "sketch"},
+    {"index": 20, "name": "Loft4", "status": "fallback"}
+   ],
+   "proves": {
+    "sol-loft": [15]
+   }
   }
  },
  "refused": {

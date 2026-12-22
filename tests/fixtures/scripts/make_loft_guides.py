@@ -1,6 +1,7 @@
 """Lofts along one rail, two rails and a centerline, and a closed loft."""
 import _loft as lf
 import _runner as r
+import _support as s
 from _support import adsk
 
 NAME = "loft_guides"
@@ -23,7 +24,7 @@ def arc(root, start, middle, end):
 
 
 def circles(root, x):
-    return [lf.circle(root, x, 0, 1), lf.circle(root, x, 30, 0.5)]
+    return [lf.circle(root, x, 0, 1, "base_dia"), lf.circle(root, x, 30, 0.5)]
 
 
 def rails(*curves):
@@ -42,6 +43,7 @@ def ring_circle(root, plane, x, y):
 
 def build(design):
     root = design.rootComponent
+    s.user_parameter(design, "base_dia", "20")
 
     lf.loft(root, circles(root, 0), prepare=rails(spline(root, ((1, 0), (1.3, 1.5), (0.5, 3)))))
 

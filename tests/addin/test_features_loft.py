@@ -57,6 +57,32 @@ def test_a_middle_section_has_no_condition():
     assert rec["properties"]["sections"][1] == {"entity": "Profile", "condition": None}
 
 
+class NoCondition:
+    """A section whose end condition Fusion raises on, as it does for one that is not at an end of the loft."""
+
+    objectType = "adsk::fusion::LoftSection"
+
+    def __init__(self, entity):
+        self.entity = entity
+
+    @property
+    def endCondition(self):
+        raise RuntimeError("3 : no end condition")
+
+
+def test_a_middle_or_closed_loft_section_without_a_readable_condition_is_complete():
+    rec = read(loft([section(fs.profile(), condition()), NoCondition(fs.profile()), section(fs.profile(), condition())]))
+    assert rec["properties"]["sections"][1] == {"entity": "Profile", "condition": None}
+    assert "incomplete" not in rec["properties"]
+    closed = read(loft([NoCondition(fs.profile()) for _ in range(3)], isClosed=True))
+    assert [s["condition"] for s in closed["properties"]["sections"]] == [None, None, None]
+
+
+def test_an_end_section_of_an_open_loft_whose_condition_cannot_be_read_is_reported():
+    rec = read(loft([NoCondition(fs.profile()), section(fs.profile(), condition())]))
+    assert rec["properties"]["sections"] is None
+
+
 def test_end_conditions_record_their_angle_and_weight():
     direction = condition("LoftDirectionEndCondition", angle=param("30 deg", 0.5236), weight=param("1.5", 1.5))
     tangent = condition("LoftTangentEndCondition", weight=param("2", 2.0))

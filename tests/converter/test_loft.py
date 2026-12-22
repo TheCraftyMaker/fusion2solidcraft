@@ -1,12 +1,12 @@
-"""The Loft mapper: sections, rails, centerline, end conditions, and the shape check that decides them."""
-import math
-
+"""The Loft mapper: sections, rails, centerline, and the shape check that decides them."""
 import pytest
 
 from fusion2solidcraft.context import NotMapped
 from fusion2solidcraft.mappers import MAPPERS
-from loft_support import (FREE, RESULT, context, curve, direction, face, loft_feature, mapped, participant, point,
-                          profile, section, weighted)
+from face_ops_support import BODY_TOKEN
+from loft_support import (FREE, RESULT, context, curve, face, loft_feature, mapped, participant, point, profile,
+                          section, weighted)
+
 
 
 def refused(make_bundle, feature, match, **kw):
@@ -81,9 +81,41 @@ def test_a_weighted_tangent_point_is_not_mapped(make_bundle):
         MAPPERS["Loft"](ctx)
 
 
+def top_edge(n, x_cm, y_cm, length_cm):
+    return {"kind": "edge", "role": "section.%d" % n, "body_token": BODY_TOKEN, "point_cm": [x_cm, y_cm, 1.0],
+            "curve": "Line3D", "length_cm": length_cm}
+
+
+TOP_EDGES = [top_edge(0, 1.0, 0.0, 2.0), top_edge(0, 1.0, 1.0, 2.0), top_edge(0, 0.0, 0.5, 1.0), top_edge(0, 2.0, 0.5, 1.0)]
+
+
+def with_named_edges(ctx):
+    """Names each edge of the fake box after the two faces that it bounds, as body_topology does."""
+    topo = ctx.session.topo["Body1"]
+    for edge in topo["edges"]:
+        edge["name"] = "|".join(f["name"] for f in topo["faces"] if all(
+            abs(sum((p - q) * n for p, q, n in zip(end, f["point"], f["plane_normal"]))) < 1e-9
+            for end in (edge["start"], edge["end"])))
+    return ctx
+
+
+def test_the_edges_around_a_planar_face_are_that_face_section(make_bundle):
+    feature = loft_feature(TOP_EDGES + [profile(1)], [section("BRepEdge", weighted("LoftTangentEndCondition")),
+                                                      section(condition=FREE)])
+    params = mapped(with_named_edges(context(make_bundle, feature)))
+    assert params["sections"][0] == {"face": [10.0, 5.0, 10.0], "body": "Body1"}
+    assert params["continuity"] == ["g1", "g0"]
+
+
+def test_edges_that_are_not_the_whole_boundary_of_a_planar_face_are_not_mapped(make_bundle):
+    feature = loft_feature(TOP_EDGES[:2] + [profile(1)], [section("BRepEdge", FREE), section(condition=FREE)])
+    with pytest.raises(NotMapped, match="boundary of one planar face"):
+        MAPPERS["Loft"](with_named_edges(context(make_bundle, feature)))
+
+
 def test_another_kind_of_section_is_not_mapped(make_bundle):
-    edge = {"kind": "edge", "role": "section.0", "body_token": "x", "point_cm": [0, 0, 0]}
-    refused(make_bundle, loft_feature([edge, profile(1)]), "sketch profile, a planar face or a sketch point")
+    axis = {"kind": "axis", "role": "section.0", "name": "X"}
+    refused(make_bundle, loft_feature([axis, profile(1)]), "sketch profile, a planar face or a sketch point")
 
 
 def test_a_section_without_a_pick_is_not_mapped(make_bundle):
@@ -108,46 +140,6 @@ def test_a_rail_along_a_body_edge_is_not_mapped(make_bundle):
     edge = {"kind": "edge", "role": "rail.0", "body_token": "x", "point_cm": [0, 0, 0]}
     refused(make_bundle, loft_feature([profile(0), profile(1), edge], rails=[{"entity": "BRepEdge", "is_centerline": False}]),
             "sketch curves")
-
-
-def test_rails_take_no_end_condition(make_bundle):
-    feature = loft_feature([profile(0), profile(1), curve("rail.0", 2, "l0")], rails=[{"entity": "SketchLine", "is_centerline": False}],
-                           sections=[section(condition=direction()), section(condition=FREE)])
-    refused(make_bundle, feature, "end condition")
-
-
-@pytest.mark.parametrize("kind, level", [("LoftTangentEndCondition", "g1"), ("LoftSmoothEndCondition", "g2")])
-def test_tangent_and_smooth_ends_are_continuity(make_bundle, kind, level):
-    feature = loft_feature(sections=[section(condition=weighted(kind)), section(condition=FREE)])
-    assert mapped(context(make_bundle, feature))["continuity"] == [level, "g0"]
-
-
-def direction_loft(condition):
-    return loft_feature(sections=[section(condition=FREE), section(condition=condition)])
-
-
-def test_a_direction_end_square_to_its_section_is_first_tried_as_g1(make_bundle):
-    ctx = context(make_bundle, direction_loft(direction()))
-    assert mapped(ctx)["continuity"] == ["g0", "g1"]
-
-
-def test_a_direction_end_takes_the_form_that_gives_fusions_shape(make_bundle):
-    ctx = context(make_bundle, direction_loft(direction(math.pi / 6, 1.5)), fusion_shape="-30",
-                  shape_of=lambda p: "%g" % p["leave"][1]["angle"])
-    p = mapped(ctx)
-    assert p["leave"] == [None, {"angle": pytest.approx(-30.0), "strength": 1.5}] and "continuity" not in p
-
-
-def test_a_direction_end_that_no_form_gives_is_not_mapped(make_bundle):
-    refused(make_bundle, direction_loft(direction(0.3)), "end condition", fusion_shape="x")
-
-
-def test_a_direction_weight_beyond_solidcrafts_range_is_not_mapped(make_bundle):
-    refused(make_bundle, direction_loft(direction(0.3, 4.0)), "weight")
-
-
-def test_an_end_condition_that_the_add_in_does_not_know_is_not_mapped(make_bundle):
-    refused(make_bundle, direction_loft({"type": "LoftNewEndCondition"}), "LoftNewEndCondition")
 
 
 def test_a_closed_loft_ends_on_its_first_section(make_bundle):
