@@ -17,7 +17,8 @@ from .topology import POINT_TOL_MM, edge_distance, is_seam, is_straight
 from .units import cm_to_mm
 from .vectors import dot, norm, sub
 
-__all__ = ["Unresolved", "curve_kind", "resolve_body", "resolve_edge", "resolve_face", "resolve_profile", "sketch_point_mm"]
+__all__ = ["Unresolved", "curve_kind", "resolve_bodies", "resolve_body", "resolve_edge", "resolve_face", "resolve_profile",
+           "sketch_point_mm"]
 
 
 def curve_kind(name: Optional[str]) -> str:
@@ -48,17 +49,27 @@ def resolve_edge(ctx, pick: dict) -> List[float]:
     return p
 
 
-def resolve_body(ctx, pick: dict) -> str:
-    """The SolidCraft name of a picked body: by its native token, else by its component and Fusion name."""
+def _picked_body(ctx, pick: dict) -> str:
+    """The map token of a picked body: its native token, else the body with its component and Fusion name."""
     token = pick.get("token")
     if token and ctx.bodies.has(token):
-        return ctx.bodies.sc_name(token)
+        return token
     name = pick.get("name")
     if name:
         found = ctx.bodies.find(pick.get("component"), name)
         if found is not None:
-            return ctx.bodies.sc_name(found)
+            return found
     raise Unresolved(f"the body {name or token!r} is not in SolidCraft")
+
+
+def resolve_body(ctx, pick: dict) -> str:
+    """The SolidCraft name of a picked body. Of a body with several lumps, the first one."""
+    return ctx.bodies.sc_name(_picked_body(ctx, pick))
+
+
+def resolve_bodies(ctx, picks: List[dict]) -> List[str]:
+    """The SolidCraft names of the picked bodies, with every lump of each."""
+    return [name for pick in picks for name in ctx.bodies.sc_names(_picked_body(ctx, pick))]
 
 
 def sketch_point_mm(transform: Sequence[float], world_cm: Sequence[float]) -> List[float]:

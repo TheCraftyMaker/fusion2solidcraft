@@ -6,16 +6,13 @@ import logging
 from dataclasses import replace
 from typing import List, Optional, Set, Tuple
 
-from .context import NotMapped, sc_component, type_key
+from .context import NotMapped, type_key
+from .fallback_import import import_results, note_fallback
+from .mappers.derive import import_derived
 from .mcp_client import McpServerExited, McpTimeout
 from .report import DERIVE_BASE_BODY, Loss
-from .session import ImportRefused
 
 log = logging.getLogger(__name__)
-
-
-class FallbackError(Exception):
-    """The fallback itself failed, so the design can no longer follow Fusion."""
 
 
 def _picked_token(ctx, pick: dict) -> Optional[str]:
@@ -77,28 +74,22 @@ def apply_fallback(ctx, checkpoint: str, loss: Loss) -> None:
     result_bodies = ctx.result_bodies()
     found = _remove_consumed(ctx, result_bodies, loss)
     if result_bodies:
-        _import_results(ctx, result_bodies, found)
+        import_results(ctx, result_bodies, found)
     elif _is_derive(ctx):
         reason = _derive_fallback(ctx)
         if reason:
-            _note_fallback(ctx, f"the fallback imported nothing: {reason}")
+            note_fallback(ctx, f"the fallback imported nothing: {reason}")
 
 
 def _is_derive(ctx) -> bool:
     return type_key(ctx.feature.get("type", "")) == "Derive"
 
 
-def _note_fallback(ctx, reason: str) -> None:
-    """Add `reason` to the fallback loss, which is the last loss, and to the warnings."""
-    ctx.losses[-1] = replace(ctx.losses[-1], message=f"{ctx.losses[-1].message}; {reason}")
-    ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature.get('name')}): {reason}")
-
-
 def _remove_consumed(ctx, result_bodies: List[dict], loss: Loss) -> List[Tuple[str, str]]:
     """Remove the bodies that the feature changed or used up, and record the loss. Returns the token and SolidCraft
     name of each removed body."""
     consumed, gone = _consumed_tokens(ctx, result_bodies)
-    found = [(t, ctx.bodies.sc_name(t)) for t in consumed if ctx.bodies.has(t)]
+    found = [(t, n) for t in consumed if ctx.bodies.has(t) for n in ctx.bodies.sc_names(t)]
     for token, _ in found:
         ctx.bodies.drop(token)
     present = set(ctx.session.body_names())
@@ -117,42 +108,9 @@ def _remove_consumed(ctx, result_bodies: List[dict], loss: Loss) -> List[Tuple[s
     return found
 
 
-def _import_results(ctx, result_bodies: List[dict], found: List[Tuple[str, str]]) -> None:
-    """Import results/<index>.step with the Fusion names and bind the Fusion tokens to the imported bodies."""
-    data = ctx.bundle.result_step(ctx.index)
-    if data is None:
-        raise FallbackError(f"the bundle has no results/{ctx.index}.step to import Fusion's bodies from")
-    names = [ctx.bodies.bind(b["token"], b["name"], b.get("component")) for b in result_bodies]
-    try:
-        # results/<index>.step holds the bodies in the frame of their component, so they go into that component.
-        final = ctx.session.import_step(data, names, sc_component(ctx.session, result_bodies[0].get("component")),
-                                        feature_name=ctx.feature.get("name"))
-    except ImportRefused as err:
-        # The import changed nothing, but the bodies that this feature changed or used up are already removed, so the run
-        # goes on without them and without Fusion's bodies of this item.
-        for b in result_bodies:
-            ctx.bodies.drop(b["token"])
-        reason = f"the fallback imported nothing: SolidCraft refused the import: {err}"
-        if found:
-            reason += "; the bodies that the feature changed or used up were removed: " + ", ".join(
-                f"{n} (token {t})" for t, n in found)
-        _note_fallback(ctx, reason)
-        return
-    except ValueError as err:
-        raise FallbackError(f"Fusion's bodies could not be imported: {err}") from err
-    for b, wanted, name in zip(result_bodies, names, final):
-        if name != wanted:
-            ctx.bodies.assign(b["token"], name, b["name"], b.get("component"))
-            ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature.get('name')}): the imported body "
-                                f"{b['name']!r} is named {name!r} in SolidCraft, because SolidCraft refused the "
-                                f"name {wanted!r}")
-
-
 def _derive_fallback(ctx) -> Optional[str]:
     """A Derive has no results/<index>.step. Its source's final geometry goes in at the Fusion transform. When the
     source cannot give the recorded bodies, or the move fails, nothing stays imported. Returns that reason, or None."""
-    from .mappers.derive import import_derived
-
     ctx.session.checkpoint(DERIVE_CHECKPOINT)
     ctx.bodies.checkpoint(DERIVE_CHECKPOINT)
     try:

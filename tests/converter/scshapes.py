@@ -41,6 +41,16 @@ def box_cm(token, name, box, component="Body"):
     }
 
 
+def lumped(token, name, *boxes):
+    """One Fusion body whose lumps are the boxes, as the bundle records it."""
+    parts = [box_cm(token, name, b) for b in boxes]
+    body = dict(parts[0])
+    for key in ("volume_cm3", "area_cm2"):
+        body[key] = sum(p[key] for p in parts)
+    body["bbox_cm"] = [f(p["bbox_cm"][i] for p in parts) for i, f in enumerate([min] * 3 + [max] * 3)]
+    return body
+
+
 def box_topology(name, box):
     """A body_topology reply for an axis-aligned box: 6 planar faces and 12 edges."""
     faces = []

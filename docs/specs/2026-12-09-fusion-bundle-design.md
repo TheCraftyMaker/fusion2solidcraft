@@ -339,9 +339,14 @@ When the converter cannot map a feature, or the feature fails its check:
 
 1. The converter restores the checkpoint from before the feature.
 2. It removes the bodies that the feature changed or consumed in Fusion.
-3. It imports the bodies from `results/<index>.step` and gives them the Fusion names.
+3. It imports the bodies from `results/<index>.step` and gives them the Fusion names. If the number of imported bodies does not match
+   the result, it identifies each body by volume, area and bounding box. A Fusion body with more than one lump is one SolidCraft body
+   for each lump. A body that it cannot identify with certainty stays out, and the loss names it.
 4. It records the loss, with the reason and the nearest SolidCraft command as a suggestion.
 5. It continues with the next feature.
+
+A fallback that cannot import a body costs that body only, and the conversion goes on. A stopped or hung SolidCraft server stops the
+conversion.
 
 A later feature can then work on the imported bodies. The fallback keeps the geometry right and keeps the editable
 history after the failed feature.

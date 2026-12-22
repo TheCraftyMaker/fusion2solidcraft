@@ -271,3 +271,29 @@ def test_import_step_without_body_index_sends_none(fake_session):
     fake_session.import_step(b"x", ["Wall", "Roof"])
     insert = next(c for c in fake_log(fake_session) if c[0] == sc.CMD_IMPORT_STEP)
     assert "body_index" not in insert[1]
+
+
+def test_import_step_pick_removes_a_body_and_names_the_others(fake_session):
+    seen = []
+
+    def pick(created, warnings):
+        seen.append((list(created), warnings))
+        return [None, "Wall"]
+
+    assert fake_session.import_step(b"x", ["Wall"], pick=pick) == [None, "Wall"]
+    removed = [s["params"]["bodies"] for c in fake_log(fake_session) if c[0] == "batch" for s in c[1]["commands"]
+               if s["command"] == sc.CMD_REMOVE_BODY]
+    assert removed == [["__f2s_tmp_1_0"]]
+    assert seen == [(["X1", "X2"], [])]
+
+
+def test_import_step_pick_that_gives_up_leaves_the_design_unchanged(fake_session):
+    class GiveUp(Exception):
+        pass
+
+    def pick(created, warnings):
+        raise GiveUp
+
+    with pytest.raises(GiveUp):
+        fake_session.import_step(b"x", ["Wall"], pick=pick)
+    assert fake_session.body_names() == ["B", "C"]
