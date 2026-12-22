@@ -61,6 +61,10 @@ The study read only the short form for some commands. "Seen" says which form was
 | U25 | Extrude to a body, or to the far side of an entity | `to` takes a face, vertex, point or plane, and no solution choice | `detail: true` |
 | U26 | Extrude of a sketch text together with other profiles | `profiles` takes either regions or `text_regions`, not both | `detail: true` |
 | U27 | Surface extrude through all, from an entity or to a plane | `surface.extrude` has no `through_all` or `from`, and its `to` takes a point | `detail: true` |
+| U28 | Tapped hole, thread offset | `solid.hole` has `thread_depth` but no offset of the thread from the entry face | `detail: true` |
+| U29 | Hole up to a body, or with an offset from the target | `solid.hole` `to` takes a face, a point or a plane, and no offset | `detail: true` |
+| U30 | Hole up to an object, with a drill point | `solid.hole` `to` ends the hole flat and does not apply `tip_angle`; Fusion puts the point past the object | A 4 mm hole to a plane, 118 deg |
+| U31 | Tapped hole, modeled thread | The `modeled` thread has a different volume and area from Fusion's modeled thread | M6x1 6H, 3 mm deep |
 
 The text of each draft, when it is sent, follows this form:
 

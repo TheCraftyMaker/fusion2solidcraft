@@ -12,7 +12,7 @@ from ..context import FeatureContext, NotMapped
 from ..picks import resolve_face
 from ..units import point_mm
 from .extrude_direction import dot, profile_normal, start_point, vector
-from .revolve import angle_text
+from .extent_fields import angle_field
 
 SUGGESTION = "solid.extrude"
 STARTS = ("ProfilePlaneStartDefinition", "OffsetStartDefinition", "FromEntityStartDefinition")
@@ -143,7 +143,7 @@ def taper_fields(ctx: FeatureContext, props: dict, extent_type: str) -> Dict[str
         angles.append(_angle_of(props, "taper_angle_two"))
     if not any(abs(a["value"]) > 1e-12 for a in angles):
         return {}
-    return {name: angle_text(ctx, angle) for name, angle in zip(("taper", "taper2"), angles)}
+    return {name: angle_field(ctx, angle) for name, angle in zip(("taper", "taper2"), angles)}
 
 
 def start_fields(ctx: FeatureContext, start: dict) -> Dict[str, object]:

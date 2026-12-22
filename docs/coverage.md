@@ -102,7 +102,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-loft | Loft: sections, rails, centerline, end conditions | - | no | no | `solid.loft` | `no-export` |
 | sol-rib | Rib | - | no | no | `solid.rib` | `no-export` |
 | sol-web | Web | - | no | no | `solid.web` | `no-export` |
-| sol-hole | Hole: simple, counterbore, countersink, tapped, tip, extents | - | no | no | `solid.hole` | `no-export` |
+| sol-hole | Hole: simple, counterbore, countersink, tapped, tip, extents | - | yes | yes | `solid.hole` | `partial` |
 | sol-thread | Thread: cosmetic or modeled | - | no | no | `solid.thread` | `no-export` |
 | sol-primitives | Box, Cylinder, Sphere, Torus | - | no | no | `solid.box`, `solid.cylinder`, `solid.sphere`, `solid.torus` | `no-export` |
 | sol-coil | Coil: revolutions and height, revolutions and pitch, height and pitch | - | no | no | `solid.coil` | `no-export` |
@@ -197,6 +197,16 @@ Notes:
     finds the wrong angle.
   A surface body has no volume in SolidCraft, so the check reads it as the 0 that Fusion records. The 4 revolves
   of Chassis convert.
+- **Hole.** The add-in records the hole and tap types, the sizes, the extent, the placement, the drill direction, the
+  participant bodies and the thread. The mapper sends `solid.hole` at sketch points, or at world positions with that
+  direction. A tapped hole takes the minor diameter of Fusion's thread as its drill. A clearance hole keeps its ISO fastener
+  when Fusion's diameter is the ISO 273 diameter; other clearance holes keep the diameter only. A hole on edges or at a
+  sketch point off every face goes at its position, with no link to them. The bundles `hole`, `hole_place` and `hole_tap`
+  prove these options. The row stays `partial` for these cases, which fall back:
+  - A pointed hole up to an object with material past it: `solid.hole` `to` ends it flat (bundle `hole`, U30).
+  - A modeled thread: SolidCraft's thread has another form (bundle `hole_modeled`, U31).
+  - A target that is a body, an offset from the target, and a thread offset (U28, U29).
+  A taper tapped hole takes SolidCraft's drill. No bundle holds one, and a unit test covers it.
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.
   All 10 police embosses fall back: SolidCraft refuses each one with "the text is not fitting the selected target face",
