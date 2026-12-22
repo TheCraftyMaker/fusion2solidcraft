@@ -1,8 +1,8 @@
-"""Chooses between the two orientations of a step by the shape of Fusion's result."""
+"""Chooses between several forms of a step by the shape of Fusion's result."""
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Callable, List, Optional
 
 from .context import FeatureContext, NotMapped, sc_component
 from .mcp_client import McpError, McpServerExited, McpTimeout
@@ -11,16 +11,23 @@ from .shape import TOLERANCE_MM, Undecided, deviation
 
 PROBE = "orientation"
 
+# The bodies of a probed step that must have Fusion's shape, from the results of its batch.
+Touched = Callable[[list], List[str]]
 
-def _gives_fusions_shape(ctx: FeatureContext, step: dict, data: bytes, component) -> Optional[bool]:
-    """Runs the step, compares the body of the step with Fusion's result and undoes all of it. None when SolidCraft refuses
-    the step. A stopped or hung server is not asked to restore."""
+
+def _gives_fusions_shape(ctx: FeatureContext, step: dict, data: bytes, component,
+                         touched: Optional[Touched] = None) -> Optional[bool]:
+    """Runs the step, compares the bodies of the step with Fusion's result and undoes all of it. The bodies are those
+    that `touched` names, else the body in the step's params. None when SolidCraft refuses the step. A stopped or hung
+    server is not asked to restore."""
     session = ctx.session
     session.checkpoint(PROBE)
     try:
-        session.batch([step])
+        results = session.batch([step])
         created = session.insert_step(data, sc_component(session, component))
-        matches = any(deviation(session, step["params"]["body"], name).max_mm <= TOLERANCE_MM for name in created)
+        names = touched(results) if touched else [step["params"]["body"]]
+        matches = bool(names) and all(
+            any(deviation(session, name, other).max_mm <= TOLERANCE_MM for other in created) for name in names)
     except (McpServerExited, McpTimeout):
         raise
     except StepFailed:
@@ -31,23 +38,30 @@ def _gives_fusions_shape(ctx: FeatureContext, step: dict, data: bytes, component
     return matches
 
 
-def oriented(ctx: FeatureContext, step: dict, swapped: dict) -> dict:
-    """The one of the two steps whose body has the shape of Fusion's result. SolidCraft and Fusion can put the two sides
-    of a feature the other way round, which leaves the volume, the area and the counts as they were. A step that
-    SolidCraft refuses both ways is kept, so that the conversion reports what SolidCraft says."""
+def first_of_fusions_shape(ctx: FeatureContext, trials: List[dict], mismatch: str,
+                           touched: Optional[Touched] = None) -> dict:
+    """The first of the trial steps whose bodies have the shape of Fusion's result. When SolidCraft refuses every trial,
+    the first one is kept, so that the conversion reports what SolidCraft says. When none has the shape, NotMapped with
+    the message `mismatch`."""
     data = ctx.bundle.result_step(ctx.index)
     expected = ctx.bundle.result(ctx.index)
     if data is None or not expected or not expected.get("bodies"):
-        raise NotMapped("the bundle has no Fusion result to decide the orientation of the feature", step["command"])
+        raise NotMapped("the bundle has no Fusion result to choose between the forms of the feature", trials[0]["command"])
     component = expected["bodies"][0].get("component")
     refused = True
-    for params in (step["params"], swapped):
-        trial = dict(step, params=params)
-        matches = _gives_fusions_shape(ctx, trial, data, component)
+    for trial in trials:
+        matches = _gives_fusions_shape(ctx, trial, data, component, touched)
         if matches:
             ctx.shape_proven = True
             return trial
         refused = refused and matches is None
     if refused:
-        return step
-    raise NotMapped("neither orientation of the feature gives the shape of Fusion's result", step["command"])
+        return trials[0]
+    raise NotMapped(mismatch, trials[0]["command"])
+
+
+def oriented(ctx: FeatureContext, step: dict, swapped: dict) -> dict:
+    """The one of the two steps whose body has the shape of Fusion's result. SolidCraft and Fusion can put the two sides
+    of a feature the other way round, which leaves the volume, the area and the counts as they were."""
+    return first_of_fusions_shape(ctx, [step, dict(step, params=swapped)],
+                                  "neither orientation of the feature gives the shape of Fusion's result")
