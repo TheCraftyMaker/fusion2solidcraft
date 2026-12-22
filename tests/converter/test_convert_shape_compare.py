@@ -4,7 +4,8 @@ from fusion2solidcraft.convert import ConversionError
 from fusion2solidcraft.report import (
     FEATURE_GEOMETRY_DIFFERS,
 )
-from scshapes import box_mm
+from scbundles import timeline_item
+from scshapes import box_cm, box_mm
 from convert_support import PLATE, _failing, fake, plate_bundle, run
 
 
@@ -164,3 +165,25 @@ def test_a_refused_shape_import_keeps_the_geometry_loss(make_bundle):
     message = geometry_loss_of_item_1(make_bundle, session)
     assert "the STEP file is refused" in message
     assert ("restore", "shape") in session.log
+
+
+@pytest.mark.parametrize("kind", ["RectangularPattern", "CircularPattern", "PathPattern", "Mirror"])
+def test_a_copy_with_the_right_numbers_and_another_shape_falls_back(make_bundle, monkeypatch, kind):
+    """A copy on the wrong side can have the volume, the area and the counts of Fusion's result."""
+    from fusion2solidcraft.mappers import MAPPERS
+
+    step = {"command": "solid.extrude", "params": {"body_name": "Body1"}}
+    monkeypatch.setitem(MAPPERS, kind, lambda ctx: [step])
+    copy = {"index": 0, "name": "Copy1", "type": kind, "properties": {}, "picks": []}
+    bundle = make_bundle([timeline_item(0, "Copy1", kind)], features={0: copy}, results={0: [box_cm("t1", "Body1", PLATE)]},
+                         steps={0: b"STEP-1"})
+    report, _ = run(bundle, counts_only(fake(), 0.5, edges=12))
+    assert report.items[0]["status"] == "fallback"
+    assert "deviate by up to 0.5 mm" in report.items[0]["losses"][0].message
+
+
+def test_an_extrude_with_the_right_numbers_is_not_compared(make_bundle):
+    session = counts_only(fake(), 0.5, edges=12)
+    report, _ = run(plate_bundle(make_bundle), session)
+    assert report.items[1]["status"] == "converted"
+    assert session.calls("compare") == []

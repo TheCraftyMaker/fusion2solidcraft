@@ -52,11 +52,11 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 1.8 | Minipolis integration run and docs | sonnet | 1.1 to 1.7 | none | Completed |
 | 2.0 | One module for each feature type (add-in, schema) | sonnet | none | 2.1 | Completed |
 | 2.1 | Corpus harness and coverage count | sonnet | none | 2.0 | Completed |
-| 2.2 | Revolve | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.2 | Revolve | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.3 | Hole | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.4 | Thread | sonnet | 2.3 | other 2.x | Not Started |
-| 2.5 | Chamfer | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
-| 2.6 | Patterns and mirror | opus | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.5 | Chamfer | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
+| 2.6 | Patterns and mirror | opus | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.7 | Extrude options | sonnet | 2.0, 2.1, 1.2, Gate F | other 2.x | Not Started |
 | 2.8 | Sweep | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.9 | Loft | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
@@ -64,11 +64,11 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 2.11 | Rib, web, boss | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.12 | Draft, scale, split face, replace face | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.13 | Body operation options (combine, split, move) | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
-| 2.14 | Fillet and shell options; fillet type names | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.14 | Fillet and shell options; fillet type names | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.15 | Surface features | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.16 | Sheet metal | opus, then sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.17 | Sketch entities, constraints and dimensions | sonnet | 2.1, Gate F | other 2.x | Not Started |
-| 2.18 | Chassis fallbacks: cone picks and SMLib-invalid bodies | sonnet | 1.1, 1.8 | other 2.x | Not Started |
+| 2.18 | Chassis fallbacks: cone picks and SMLib-invalid bodies | sonnet | 1.1, 1.8 | other 2.x | Completed |
 | 2.19 | Add-in hang on Box Sketch26 (index 82) | sonnet | 1.2 | other 2.x | Not Started |
 | 3.1 | Parameters: comments, text, names | sonnet | 1.5, 2.1 | 3.2, 3.6, 3.7 | Not Started |
 | 3.2 | Timeline groups and the marker | sonnet | 1.6, 2.1 | 3.1, 3.3 | Not Started |

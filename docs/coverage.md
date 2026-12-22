@@ -66,15 +66,15 @@ not "wrong geometry".
 
 | Status | Rows |
 | --- | --- |
-| `done` | 47 |
-| `partial` | 20 |
-| `no-export` | 75 |
-| `no-mapper` | 20 |
-| `no-sc` | 9 |
+| `done` | 52 |
+| `partial` | 25 |
+| `no-export` | 68 |
+| `no-mapper` | 18 |
+| `no-sc` | 12 |
 | `out` | 7 |
-| Total | 178 |
+| Total | 182 |
 
-The counts come from the tables below. The police design uses 51 of the 178 rows. The other 127 rows are not tested by it.
+The counts come from the tables below. The police design uses 51 of the 182 rows. The other 131 rows are not tested by it.
 The gas station "Body" uses no row that the police design does not use. Chassis uses 7 rows that the police design does not:
 Revolve, Chamfer, Mirror, rounded Shell, a split tool that is not extended, fitted splines and angular dimensions.
 Each of them already has a row. Together the three designs add counts and no new row.
@@ -96,7 +96,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-extrude-new-component | Extrude: operation New Component | - | yes | no | `solid.extrude` `new_component` | `no-mapper` |
 | sol-extrude-multi-sketch | Extrude: profiles of more than one sketch | - | yes | no | one `solid.extrude` for each sketch | `no-mapper` |
 | sol-extrude-text | Extrude: a sketch text as the profile | 2 / 1 + 0 + n/c | yes | yes | `solid.extrude` profiles `text_regions` | `partial` |
-| sol-revolve | Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 0 | no | no | `solid.revolve` | `no-export` |
+| sol-revolve | Revolve: angle, two sides, symmetric, full, to object | 0 + 0 + 4 / 0 | yes | yes | `solid.revolve` | `partial` |
 | sol-sweep | Sweep: path, guide rail, orientation, twist, taper | - | no | no | `solid.sweep` | `no-export` |
 | sol-sweep-guide-surface | Sweep: guide surface | - | no | no | none found | `no-sc` |
 | sol-loft | Loft: sections, rails, centerline, end conditions | - | no | no | `solid.loft` | `no-export` |
@@ -110,15 +110,19 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-pipe | Pipe | - | no | no | `solid.pipe` | `no-export` |
 | sol-emboss | Emboss | 10 / 0 + 10 / 0 + 0 | part | part | `solid.emboss` | `partial` |
 | sol-fillet-constant | Fillet: constant radius, one or more edge sets | 11 / 4 + 8 / 4 + 3 / 1 | yes | yes | `solid.fillet` `edge_radii` | `done` |
-| sol-fillet-variable | Fillet: variable radius, chord length | - | no | no | `solid.fillet` `type: variable`, `chord` | `no-export` |
-| sol-fillet-setback | Fillet: setback corner | - | no | no | `solid.fillet` `setbacks` | `no-export` |
-| sol-fillet-g2 | Fillet: G2 | - | yes | no | `solid.fillet` `type: curvature` | `no-mapper` |
+| sol-fillet-variable | Fillet: variable radius, start and end radius | - | yes | yes | `solid.fillet` `type: variable`, `start` | `done` |
+| sol-fillet-variable-mid | Fillet: variable radius with mid radii | - | yes | no | `solid.fillet` `mid` | `no-sc` |
+| sol-fillet-chord | Fillet: chord length | - | yes | yes | `solid.fillet` `type: chord` | `done` |
+| sol-fillet-asymmetric | Fillet: asymmetric, two distances | - | yes | yes | `solid.fillet` `type: two_distance` | `done` |
+| sol-fillet-setback | Fillet: setback corner | - | no | part | `solid.fillet` `setbacks` | `no-export` |
+| sol-fillet-g2 | Fillet: G2 (curvature continuity) | - | yes | no | `solid.fillet` `type: curvature` (other shape) | `no-sc` |
 | sol-fillet-full-round | Fillet: full round | - | part | no | none found | `no-sc` |
 | sol-rule-fillet | Rule Fillet (`RuleFilletFeature`) | - | no | no | none found | `no-sc` |
-| sol-chamfer | Chamfer: equal distance, two distances, distance and angle | 0 + 0 + 2 / 0 | no | no | `solid.chamfer` | `no-export` |
-| sol-chamfer-corner-type | Chamfer: corner type miter or blend | - | no | no | none found | `no-sc` |
+| sol-chamfer | Chamfer: equal distance, two distances, distance and angle | 0 + 0 + 2 / 0 | yes | yes | `solid.chamfer` | `done` |
+| sol-chamfer-corner-type | Chamfer: corner type miter or blend | - | yes | yes | none found | `no-sc` |
 | sol-shell | Shell: sharp, inside or outside thickness | 2 / 0 + 2 / 0 + 0 | yes | yes | `solid.shell` | `done` |
-| sol-shell-both | Shell: inside and outside thickness together | - | yes | no | `solid.shell` `direction: both` | `no-mapper` |
+| sol-shell-both | Shell: equal inside and outside thickness | - | yes | yes | `solid.shell` `direction: both` | `done` |
+| sol-shell-both-unequal | Shell: unequal inside and outside thickness | - | yes | no | `solid.shell` (one thickness only) | `no-sc` |
 | sol-shell-rounded | Shell: rounded | 0 + 0 + 1 / 0 | yes | no | none found | `no-sc` |
 | sol-draft-fixed-plane | Draft: fixed plane, one side | - | no | no | `solid.draft` | `no-export` |
 | sol-draft-parting-line | Draft: parting line, two sides, symmetric | - | no | no | `solid.parting_draft` (all walls, `exclude`) | `no-export` |
@@ -136,11 +140,11 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-delete-face | Delete Face | 13 / 1 + 13 / 1 + 1 / 0 | yes | part | `face.delete` | `partial` |
 | sol-replace-face | Replace Face | - | no | no | `solid.replace_face` (planar targets) | `no-export` |
 | sol-offset-faces | Offset Faces (Press Pull) | 17 / 7 + 17 / 7 + 6 / 3 | yes | part | `solid.offset_face` | `partial` |
-| sol-mirror | Mirror: bodies, features, faces, components | 0 + 0 + 1 / 0 | no | no | `solid.mirror`, `component.mirror` | `no-export` |
-| sol-pattern-rect | Rectangular Pattern | - | no | no | `solid.pattern.rectangular` | `no-export` |
-| sol-pattern-circ | Circular Pattern | - | no | no | `solid.pattern.circular` | `no-export` |
-| sol-pattern-on-path | Pattern on Path | - | no | no | `solid.pattern.path` | `no-export` |
-| sol-pattern-compute | Pattern compute option (optimized, identical, adjust) | - | no | no | none found | `no-sc` |
+| sol-mirror | Mirror: bodies, features, faces, components | 0 + 0 + 1 / 0 | yes | part | `solid.mirror`, `component.mirror` | `partial` |
+| sol-pattern-rect | Rectangular Pattern | - | yes | part | `solid.pattern.rectangular` | `partial` |
+| sol-pattern-circ | Circular Pattern | - | yes | part | `solid.pattern.circular` | `partial` |
+| sol-pattern-on-path | Pattern on Path | - | yes | part | `solid.pattern.path` | `partial` |
+| sol-pattern-compute | Pattern compute option (optimized, identical, adjust) | - | yes | no | none found | `no-sc` |
 | sol-thicken | Thicken | - | no | no | `surface.thicken` | `no-export` |
 | sol-boundary-fill | Boundary Fill | - | no | no | `solid.boundary_fill` | `no-export` |
 | sol-derive | Derive | 1 / 1 + 1 / 1 + 0 | yes | part | `file.insert_step` (no history) | `partial` |
@@ -165,12 +169,49 @@ Notes:
   decides. Chassis item 9 (Extrude9) converts this way (test: `tests/converter/test_cut_end_overshoot.py`).
   The mapper names the new bodies of a text extrude in the order of the letters along the text, because SolidCraft makes
   the letters in that order and Fusion names them in another order.
+- **Revolve.** The add-in records the operation, the extent (an angle, two angles, symmetric, or up to an object), the solid flag
+  and the picks of the profile, the axis, the participant bodies and the target. The mapper sends `solid.revolve` with an axis
+  from a sketch line, an origin axis, a construction axis, a straight edge or a cylinder, cone or torus face, and with
+  `angle`, `angle2`, `direction: symmetric` or `to`. A surface revolve goes to `surface.revolve`. A symmetric angle is
+  doubled, because Fusion's angle is one side and SolidCraft's is the whole angle. The bundles `revolve` and
+  `revolve_surface` prove these options, and `tests/converter/test_revolve_live.py` compares the surfaces with `export.step`.
+  The row stays `partial` for these cases, which fall back:
+  - An operation that makes a new component, and a to-two-objects extent (`solid.revolve` has one `to`).
+  - An extent to a face that lies behind the revolve. Fusion turns to the plane of the face, and SolidCraft turns until the face.
+  - An extent to a face whose picked point also lies on another body. SolidCraft snaps the point to that body, and the check
+    finds the wrong angle.
+  A surface body has no volume in SolidCraft, so the check reads it as the 0 that Fusion records. The Chassis bundle was
+  exported before the add-in had this reader, so its 4 revolves stay fallbacks until the design is exported again.
 - **Emboss.** The record has no emboss or deboss flag (the mapper reads it from the volume), no wrap flag and no text pick.
   The mapper takes only profiles of one sketch on one face, with zero horizontal distance, vertical distance and rotation.
   All 10 police embosses fall back: SolidCraft refuses each one with "the text is not fitting the selected target face",
   or the profile does not build.
-- **Fillet.** The add-in records a radius only for a constant-radius edge set. A setback corner and the radii of a variable
-  set are not recorded. See also "Known defects" for the fillet type names.
+- **Fillet.** The add-in records each edge set by kind: constant radius, chord length, variable radius (start radius, end
+  radius, mid radii, the start vertex of the edge) and asymmetric (two distances, flip), with the continuity of the set.
+  Several edge sets convert only when every set has a constant radius and the same continuity. A fillet with a setback
+  corner falls back: Fusion's API gives no setback distances, except for a fillet of one edge, which has no corner.
+  A variable fillet converts with its start and end radius; a mid radius falls back, because the curve between the radii
+  differs from SolidCraft's by 0.1 % of the volume. A G2 fillet falls back: SolidCraft's curvature section differs from
+  Fusion's by 0.12 mm (fixture `fillet_g2`). An asymmetric fillet converts although Fusion marks it as G2.
+  Two swapped distances or end radii leave the volume, area and counts as they were. So the mapper builds an asymmetric
+  or a tapered fillet both ways, keeps the one that has the shape of Fusion's result, and falls back when neither does.
+  See also "Known defects" for the fillet type names.
+- **Shell.** A shell with equal inside and outside thickness converts as `direction: both`. Unequal thicknesses fall back.
+- **Chamfer.** The add-in records the corner type and, for each edge set, its type, distances, angle, flip flag and tangent
+  chain flag. Each edge set becomes one `solid.chamfer`. SolidCraft puts the first distance on the face that faces up most and
+  Fusion does not on every edge, so for a set with two values the mapper tries the flip settings and keeps the one whose shape
+  matches Fusion's result. When no setting matches, the feature falls back. Fusion cuts all sets together and SolidCraft cuts
+  them one after the other, so sets that meet at a vertex can give another corner. A miter or blend corner falls back (U10).
+  Fusion has no vertex chamfer feature, so `solid.vertex_chamfer` has no source. A tangent chain is not proven by a fixture.
+- **Patterns and mirror.** `docs/patterns-mirror.md` gives the design. A pattern or mirror of features copies the
+  SolidCraft features of the input items, so each input item must convert first. A pattern or mirror of bodies converts.
+  Faces fall back (U21), components have no mapping yet, and a symmetric pattern on a path falls back (U22). A symmetric
+  pattern with an even quantity falls back, and so does a pattern on a path with a start point inside the path. A turn along
+  a curved path converts when the centre of the body is at the start of the path. The step check compares the surfaces of
+  each copy with Fusion's result, so a copy on the wrong side falls back.
+  The compute option is recorded and not sent: the result check decides. The Chassis Mirror (item 3) was exported
+  before the add-in recorded mirrors, so it falls back until Chassis is exported again. The bundles `pattern`,
+  `pattern_options` and `mirror` prove the options that convert.
 - **Delete Face.** The mapper does not grow the pick. SolidCraft asks for the whole tangent chain of rounds, and its chain grows
   far beyond the faces that Fusion removes (items 137 and 139).
 - **Draft.** A Fusion parting-line draft drafts the faces that the user picks. `solid.parting_draft` drafts all walls of
@@ -480,11 +521,10 @@ Three designs have no count:
 
 These are findings of this study, not features. Each one has a task in the plan.
 
-1. **Fillet type names.** `_FILLET_TYPE` in `features/fillet.py` maps 0 to "Rule" and 1 to "Constant". The API enum
-   `FilletFeatureTypes` lists `FilletFeatureType`, `RuleFilletFeatureType` and `FullRoundFilletFeatureType`, in that order.
-   So a plain fillet is written as "Rule", and the mapper accepts "Rule" for that reason. The add-in can write a rule fillet
-   as "Constant", and the mapper then maps it as a plain fillet. It can write a full round as "Chord". The order of the
-   stubs suggests 0, 1, 2. The stubs do not give the numbers. Task 2.14 confirms the numbers in Fusion before it changes the names.
+1. **Fillet type names.** Fusion's `FilletFeatureTypes` numbers a plain fillet 0, a rule fillet 1 and a full round 2. The
+   add-in writes them as `Standard`, `RuleFillet` and `FullRound`. Bundles of an older add-in wrote 0 as `Rule` and 1 as
+   `Constant`, so the mapper still reads `Rule` and `Constant` as a plain fillet. A rule fillet has no edge sets, so an old
+   bundle that holds one falls back.
 2. **Some suppressed items are not built.** See section 11.
 3. **Text parameters are dropped without a loss.** `read_parameters` puts them in `read_errors`. The converter reports no
    loss for them.

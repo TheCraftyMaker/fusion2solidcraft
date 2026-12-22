@@ -9,7 +9,7 @@ import logging
 from typing import List, Tuple
 
 from .context import type_key
-from .feature_steps import FeatureFailed, mapped_steps, run_steps
+from .feature_steps import FeatureFailed, feature_ids, mapped_steps, run_steps
 from .mappers import mapper_for
 from .mcp_client import McpError, McpServerExited, McpTimeout
 from .session import StepFailed
@@ -75,7 +75,7 @@ def _feature(state, item) -> Tuple[str, List[Loss]]:
     try:
         steps = mapped_steps(ctx, item)
         results = run_steps(state.session, steps)
-        ids = _feature_ids(steps, results)
+        ids = feature_ids(steps, results)
         if not ids:
             raise FeatureFailed(FEATURE_NOT_SUPPORTED, "SolidCraft gave no feature id for the new feature")
         run_steps(state.session, [_suppress_step(ids)])
@@ -99,16 +99,3 @@ def _undo(state, item, checkpoint: str, why: str) -> Tuple[str, List[Loss]]:
 
 def _suppress_step(ids: List[int]) -> dict:
     return {"command": "timeline.suppress", "params": {"features": ids, "suppressed": True}}
-
-
-def _feature_ids(steps: list, results: list) -> List[int]:
-    """The feature ids that the steps made: `feature` of each result, and `sketch` of a sketch.create result."""
-    ids: List[int] = []
-    for step, result in zip(steps, results):
-        if not isinstance(result, dict):
-            continue
-        for key in ("feature", "sketch" if step["command"] == "sketch.create" else "feature"):
-            value = result.get(key)
-            if isinstance(value, int) and not isinstance(value, bool) and value not in ids:
-                ids.append(value)
-    return ids

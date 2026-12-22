@@ -18,11 +18,13 @@
               {
                 "type": "string",
                 "enum": [
+                  "Standard",
+                  "RuleFillet",
+                  "FullRound",
                   "Rule",
                   "Constant",
                   "Chord",
-                  "Variable",
-                  "FullRound"
+                  "Variable"
                 ]
               },
               {
@@ -83,6 +85,114 @@
                   "$ref": "#/definitions/expression"
                 }
               ]
+            },
+            "continuity": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "Connected",
+                    "Tangent",
+                    "Curvature"
+                  ]
+                }
+              ]
+            },
+            "chord_length": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/expression"
+                }
+              ]
+            },
+            "start_radius": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/expression"
+                }
+              ]
+            },
+            "end_radius": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/expression"
+                }
+              ]
+            },
+            "offset_one": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/expression"
+                }
+              ]
+            },
+            "offset_two": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/expression"
+                }
+              ]
+            },
+            "is_flipped": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "start_point_cm": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              ]
+            },
+            "mid_points": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "position",
+                  "radius"
+                ],
+                "properties": {
+                  "position": {
+                    "$ref": "#/definitions/expression"
+                  },
+                  "radius": {
+                    "$ref": "#/definitions/expression"
+                  }
+                }
+              }
             }
           }
         }
@@ -98,7 +208,11 @@
         "items": {
           "type": "string"
         }
-      }
+      },
+      "$comment": "The properties of a Fillet feature, as features/fillet.py writes them. All five keys are",
+      "$comment2": "always written. A failed read gives null (see read_errors). fillet_feature_type is the name of",
+      "$comment3": "Fusion's FilletFeatureTypes value: Standard (0), RuleFillet (1) or FullRound (2), or its number. Bundles of an",
+      "$comment4": "older add-in wrote 0 as Rule and 1 as Constant. Each edge set has its class name and the values of its kind."
     },
     "required": [
       "fillet_feature_type",

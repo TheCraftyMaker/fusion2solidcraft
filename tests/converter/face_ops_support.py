@@ -55,7 +55,7 @@ def fillet_feature(sets=None, picks=None, **props):
     sets = sets if sets is not None else [{"type": "ConstantRadiusFilletEdgeSet", "radius": expr("fillet_r", 0.2)}]
     if picks is None:
         picks = [edge(p) for p in CORNERS]
-    base = {"fillet_feature_type": "Rule", "is_g2": False, "is_rolling_ball_corner": True, "is_tangent_chain": True,
+    base = {"fillet_feature_type": "Standard", "is_g2": False, "is_rolling_ball_corner": True, "is_tangent_chain": True,
             "edge_sets": sets}
     base.update(props)
     return feature("Fillet", base, picks)

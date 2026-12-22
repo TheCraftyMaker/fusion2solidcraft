@@ -110,3 +110,35 @@ def test_closed_edge_pick_is_not_at_the_seam():
     """The middle of a parameter range that runs from -pi to pi is the seam vertex, which also lies on the seam edge."""
     assert edge_pick(_circle(-3.0, 3.0))["point_cm"] == [-1.5, 0.0, 0.0]
     assert edge_pick(_circle(0.0, 4.0))["point_cm"] == [1.0, 0.0, 0.0]
+
+
+def _feature(name, index, kind="ExtrudeFeature"):
+    return fx.Obj(kind, name=name, timelineObject=fx.Obj("TimelineObject", index=index))
+
+
+def test_a_feature_is_picked_by_timeline_index_and_name():
+    pattern = fx.Obj("MirrorFeature", inputEntities=fx.Coll([_feature("Extrude1", 4), _feature("Hole1", 6, "HoleFeature")]))
+    picks, unreadable = read_picks(pattern, [("inputEntities", "inputs")])
+    assert picks == [{"kind": "feature", "index": 4, "name": "Extrude1", "role": "inputs"},
+                     {"kind": "feature", "index": 6, "name": "Hole1", "role": "inputs"}]
+    assert unreadable == []
+
+
+def test_a_fillet_edge_set_is_not_a_feature_pick():
+    owner = fx.body()
+    edge_set = fx.Obj("ConstantRadiusFilletEdgeSet", edges=fx.Coll([fx.edge(owner)]))
+    picks, _ = read_picks(fx.Obj("FilletFeature", edgeSets=fx.Coll([edge_set])), [("edgeSets", "edges")])
+    assert [p["kind"] for p in picks] == ["edge"]
+
+
+def test_an_occurrence_is_picked_by_name_and_component():
+    occ = fx.Obj("Occurrence", name="Window:1", component=fx.Obj("Component", name="Window"))
+    picks, unreadable = read_picks(fx.Obj("MirrorFeature", inputEntities=fx.Coll([occ])), [("inputEntities", "inputs")])
+    assert picks == [{"kind": "occurrence", "name": "Window:1", "component": "Window", "role": "inputs"}]
+    assert unreadable == []
+
+
+def test_a_feature_without_a_timeline_object_is_unreadable():
+    bad = fx.Obj("ExtrudeFeature", name="E", timelineObject=fx.Raises())
+    picks, unreadable = read_picks(fx.Obj("MirrorFeature", inputEntities=fx.Coll([bad])), [("inputEntities", "inputs")])
+    assert picks == [] and unreadable == ["ExtrudeFeature"]

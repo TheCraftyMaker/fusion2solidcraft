@@ -5,6 +5,7 @@ from fusion2solidcraft.mappers import MAPPERS
 from mapper_support import steps_of
 from scshapes import Box, box_topology
 from face_ops_support import CORNERS, USER, context, distance_param, edge, expr, fillet_feature
+from fillet_support import ASYMMETRIC, CHORD, ONE_EDGE, VARIABLE, one_step
 
 
 def test_fillet_one_constant_radius_set(make_bundle):
@@ -69,11 +70,11 @@ def test_fillet_without_tangent_chain(make_bundle):
 
 
 @pytest.mark.parametrize("record, reason", [
-    (fillet_feature([{"type": "VariableRadiusFilletEdgeSet", "radius": None}]), "variable"),
-    (fillet_feature([{"type": "ChordLengthFilletEdgeSet", "radius": expr("1 mm", 0.1)}]), "chord"),
+    (fillet_feature([{"type": "SomeNewFilletEdgeSet", "radius": None}]), "SomeNewFilletEdgeSet"),
+    (fillet_feature(fillet_feature_type="RuleFillet"), "rule fillet"),
     (fillet_feature([{"type": "ConstantRadiusFilletEdgeSet", "radius": None}]), "radius"),
     (fillet_feature(fillet_feature_type="FullRound"), "full round"),
-    (fillet_feature(is_g2=True), "G2"),
+    (fillet_feature(is_g2=None), "G2"),
     (fillet_feature(is_rolling_ball_corner=False), "setback"),
     (fillet_feature(sets=[]), "edge set"),
     (fillet_feature(picks=[]), "edge"),
@@ -92,3 +93,76 @@ def test_fillet_edges_on_two_bodies_are_not_mapped(make_bundle):
     ctx.session.topo["Body2"] = box_topology("Body2", Box(0, 0, 0, 20, 10, 10))
     with pytest.raises(NotMapped, match="more than one body"):
         MAPPERS["Fillet"](ctx)
+
+
+def test_legacy_bundle_type_rule_is_a_plain_fillet(make_bundle):
+    ctx = context(make_bundle, fillet_feature(fillet_feature_type="Rule"))
+    (p,) = steps_of(ctx, "Fillet", ["solid.fillet"])
+    assert p["type"] == "constant"
+
+
+def test_chord_length_fillet_uses_the_chord_as_radius(make_bundle):
+    p = one_step(make_bundle, CHORD, [distance_param("ChordLen", "chord_w")])
+    assert p == {"name": "Fillet1", "body": "Body1", "edges": [[0.0, 10.0, 5.0]], "radius": "chord_w", "type": "chord",
+                 "tangent_chain": True}
+
+
+def test_variable_fillet_gives_both_radii_and_the_start(make_bundle):
+    p = one_step(make_bundle, dict(VARIABLE, mid_points=[]))
+    assert p == {"name": "Fillet1", "body": "Body1", "edges": [[0.0, 10.0, 5.0]], "radius": "1 mm", "radius2": "3 mm",
+                 "type": "variable", "start": [0.0, 0.0, 10.0], "tangent_chain": True}
+
+
+def test_variable_fillet_with_equal_radii_needs_no_start(make_bundle):
+    equal = dict(VARIABLE, end_radius=expr("1 mm", 0.1), start_point_cm=None, mid_points=[])
+    assert one_step(make_bundle, equal)["radius2"] == "1 mm"
+
+
+def test_asymmetric_fillet_becomes_two_distances(make_bundle):
+    p = one_step(make_bundle, ASYMMETRIC, [distance_param("EdgeOffset1", "1 mm")])
+    assert p == {"name": "Fillet1", "body": "Body1", "edges": [[0.0, 10.0, 5.0]], "type": "two_distance",
+                 "distance": "1 mm", "distance2": "3 mm", "flip": True, "tangent_chain": True}
+
+
+def test_asymmetric_fillet_keeps_the_curvature_continuity_that_fusion_gives_it(make_bundle):
+    p = one_step(make_bundle, dict(ASYMMETRIC, continuity="Curvature"), is_g2=True)
+    assert p["type"] == "two_distance"
+
+
+def test_tangent_continuity_stays_constant(make_bundle):
+    tangent = {"type": "ConstantRadiusFilletEdgeSet", "radius": expr("2 mm", 0.2), "continuity": "Tangent"}
+    assert one_step(make_bundle, tangent)["type"] == "constant"
+
+
+def test_setback_corner_flag_does_not_matter_for_one_edge(make_bundle):
+    assert one_step(make_bundle, CHORD, [distance_param("ChordLen", "chord_w")], is_rolling_ball_corner=False)["type"] == "chord"
+
+
+@pytest.mark.parametrize("record, reason", [
+    (fillet_feature([dict(CHORD, chord_length=None)], ONE_EDGE), "chord"),
+    (fillet_feature([dict(VARIABLE, start_radius=None)], ONE_EDGE), "radius"),
+    (fillet_feature([dict(VARIABLE, start_point_cm=None, mid_points=[])], ONE_EDGE), "start"),
+    (fillet_feature([VARIABLE], ONE_EDGE), "mid radii"),
+    (fillet_feature([{"type": "ConstantRadiusFilletEdgeSet", "radius": expr("2 mm", 0.2), "continuity": "Curvature"}],
+                    ONE_EDGE), "G2"),
+    (fillet_feature([dict(ASYMMETRIC, offset_two=None)], ONE_EDGE), "distance"),
+    (fillet_feature([dict(ASYMMETRIC, is_flipped=None)], ONE_EDGE), "flip"),
+    (fillet_feature([CHORD, CHORD], [edge(CORNERS[0], role="edges.0"), edge(CORNERS[1], role="edges.1")]), "more than one"),
+    (fillet_feature([CHORD, {"type": "ConstantRadiusFilletEdgeSet", "radius": expr("1 mm", 0.1)}],
+                    [edge(CORNERS[0], role="edges.0"), edge(CORNERS[1], role="edges.1")]), "more than one"),
+    (fillet_feature([dict(CHORD, continuity="Curvature")], ONE_EDGE), "G2"),
+    (fillet_feature([{"type": "ConstantRadiusFilletEdgeSet", "radius": expr("1 mm", 0.1), "continuity": "Connected"}],
+                    ONE_EDGE), "continuity"),
+    (fillet_feature([CHORD], [edge(CORNERS[0]), edge(CORNERS[1])], is_rolling_ball_corner=False), "setback"),
+])
+def test_fillet_option_combinations_without_a_mapping_are_not_mapped(make_bundle, record, reason):
+    with pytest.raises(NotMapped, match="(?i)" + reason):
+        MAPPERS["Fillet"](context(make_bundle, record))
+
+
+def test_sets_of_different_continuity_are_not_blended_into_one_step(make_bundle):
+    sets = [{"type": "ConstantRadiusFilletEdgeSet", "radius": expr("1 mm", 0.1), "continuity": "Tangent"},
+            {"type": "ConstantRadiusFilletEdgeSet", "radius": expr("1 mm", 0.1), "continuity": "Connected"}]
+    picks = [edge(CORNERS[0], role="edges.0"), edge(CORNERS[1], role="edges.1")]
+    with pytest.raises(NotMapped, match="(?i)continuity"):
+        MAPPERS["Fillet"](context(make_bundle, fillet_feature(sets, picks)))

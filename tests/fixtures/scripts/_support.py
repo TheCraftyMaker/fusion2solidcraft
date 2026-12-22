@@ -127,3 +127,16 @@ def vertical_edges(body):
         if abs(a.x - b.x) < 1e-9 and abs(a.y - b.y) < 1e-9 and abs(a.z - b.z) > 1e-9:
             found.append(e)
     return found
+
+
+def edge_along(body, axis, **at):
+    """The edge of a body that runs along `axis` ('x', 'y' or 'z') at the given cm coordinates of the other two axes,
+    for example edge_along(body, "x", y=0.0, z=1.0)."""
+    others = [a for a in "xyz" if a != axis]
+    for e in body.edges:
+        a, b = e.startVertex.geometry, e.endVertex.geometry
+        if abs(getattr(a, axis) - getattr(b, axis)) < 1e-9:
+            continue
+        if all(abs(getattr(a, o) - at[o]) < 1e-9 and abs(getattr(b, o) - at[o]) < 1e-9 for o in others):
+            return e
+    raise ValueError("no edge along %s at %s" % (axis, at))

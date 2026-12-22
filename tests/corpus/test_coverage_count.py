@@ -144,9 +144,9 @@ def test_script_runs_from_the_command_line():
 def test_real_coverage_ids_are_complete_and_the_summary_matches():
     text = COVERAGE.read_text(encoding="utf-8")
     parsed = cc.parse_rows(text)
-    assert len(parsed) == 178
+    assert len(parsed) == 182
     assert cc.count(parsed) == {k: v for k, v in cc.summary_counts(text).items() if k != "total"}
-    assert len({r["id"] for r in parsed}) == 178
+    assert len({r["id"] for r in parsed}) == 182
 
 
 def test_real_expected_json_proves_only_known_rows():

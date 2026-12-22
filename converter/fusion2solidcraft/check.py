@@ -53,7 +53,7 @@ def sc_body(body: dict) -> dict:
         "label": body["name"],
         "faces": body["faces"],
         "edges": body["edges"],
-        "volume": body["volume_mm3"],
+        "volume": body["volume_mm3"] or 0.0,  # None for an open (surface) body, which Fusion records as 0
         "area": body["area_mm2"],
         "bbox": _flat_bbox(body["bbox"]),
     }
