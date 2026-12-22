@@ -6,6 +6,8 @@ import re
 FINE_TOLERANCE_MM = 0.001
 
 _FAULTY = "needs repair"
+# The warnings of a sound solid: SolidCraft only says how it handled the tolerances.
+_TOLERANCE_NOTES = ("the file states a tolerance", "lie off their faces' surfaces")
 _FAILED_TEST = re.compile(r"Sm\w+::Test #\d+")
 # A trim curve of zero length, and an edge shorter than its tolerance.
 _SHORT_EDGE_TESTS = {"SmEdgeuse::Test #11", "SmEdge::Test #7"}
@@ -14,15 +16,15 @@ _MILLIMETRE = re.compile(rb"#(\d+)\s*=\s*\([^;]*SI_UNIT\s*\(\s*\.MILLI\.\s*,\s*\
 _UNCERTAINTY = re.compile(rb"(UNCERTAINTY_MEASURE_WITH_UNIT\s*\(\s*LENGTH_MEASURE\s*\(\s*)([-+\d.Ee]+)(\s*\)\s*,\s*#(\d+))")
 
 
-def faulty(warnings):
-    """The import warnings that call a body faulty."""
-    return [w for w in warnings if _FAULTY in w]
+def sound(warnings):
+    """Did every solid come in whole and without a fault? A warning of an unknown kind counts as a fault."""
+    return all(_FAULTY not in w and any(note in w for note in _TOLERANCE_NOTES) for w in warnings)
 
 
 def only_short_edges(warnings):
     """Is a body faulty, and does each faulty body fail only the tests that an edge shorter than the tolerance fails?
     A body with another fault stays faulty at a finer tolerance, and its import then takes much longer."""
-    failed = [set(_FAILED_TEST.findall(w)) for w in faulty(warnings)]
+    failed = [set(_FAILED_TEST.findall(w)) for w in warnings if _FAULTY in w]
     return bool(failed) and all(tests and tests <= _SHORT_EDGE_TESTS for tests in failed)
 
 

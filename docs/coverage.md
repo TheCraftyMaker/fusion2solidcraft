@@ -584,6 +584,8 @@ Three designs have a count in the tables above. Their results on SolidCraft 0.69
   from edges of the body, and SMLib cannot relate them. The fallback then imports Fusion's body, which holds edges shorter
   than 0.005 mm, so SMLib's check fails it. `body.repair` cannot fix this,
   and a second import at a finer tolerance does not help this body. That import does repair the body for items 51 and 52.
+  Items 57 and 61 change bodies from the fallbacks of Split9 (item 56) and Chamfer4 (item 60). SMLib also finds coincident edges
+  in those bodies, and a finer tolerance does not repair that.
 
 Three designs have no count:
 

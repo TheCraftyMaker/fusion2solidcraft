@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from fusion2solidcraft import session as sc
-from fusion2solidcraft.mcp_client import McpClient
+from fusion2solidcraft.mcp_client import McpClient, McpServerExited
 from fusion2solidcraft.session import SolidCraftSession
 from fusion2solidcraft.step_tolerance import FINE_TOLERANCE_MM, at_fine_tolerance, only_short_edges
 
@@ -24,6 +24,8 @@ SHORT = ("solid 'Body1': needs repair before it can be modelled: SMLib's check f
 COINCIDENT = ("solid 'Body1': needs repair before it can be modelled: SMLib's check fails it: 37 failed tests: SmFace::Test #33 Face "
               "has Coincident Edges: Face has Coincident Edges.; SmEdge::Test #7 Bad Edge Length (x12) on edges 1, 2")
 NOTE = "solid 'Body1': the file states a tolerance of 0.01 mm, but the part has edges as short as 3.794e-3 mm: read at 9.486e-4 mm"
+GAPS = "solid 'Body1': 4 edges lie off their faces' surfaces by more than 0.001 mm: their tolerances are the gaps they have"
+SURFACES = "solid 'Body1': imported as surfaces: its faces do not close"
 
 
 @pytest.fixture
@@ -45,7 +47,7 @@ def imported(session, replies, data=STEP):
 
 
 def test_a_body_with_short_edges_is_read_again_at_the_fine_tolerance(session):
-    assert imported(session, [{"warnings": [NOTE, SHORT]}, {"warnings": []}]) == [STEP, FINE]
+    assert imported(session, [{"warnings": [NOTE, SHORT]}, {"warnings": [GAPS]}]) == [STEP, FINE]
 
 
 @pytest.mark.parametrize("warnings", [[], [NOTE], [COINCIDENT], [SHORT, COINCIDENT]])
@@ -53,7 +55,8 @@ def test_another_body_is_read_once(session, warnings):
     assert imported(session, [{"warnings": warnings}]) == [STEP]
 
 
-@pytest.mark.parametrize("second", [{"warnings": [SHORT]}, {"warnings": [COINCIDENT]}, {"bodies": ["X1"]}, {"refused": True}])
+@pytest.mark.parametrize("second", [{"warnings": [SHORT]}, {"warnings": [COINCIDENT]}, {"warnings": [SURFACES]},
+                                    {"bodies": ["X1"]}, {"refused": True}])
 def test_a_second_import_that_is_no_better_gives_way_to_the_file_as_it_is(session, second):
     assert imported(session, [{"warnings": [SHORT]}, second, {"warnings": [SHORT]}]) == [STEP, FINE, STEP]
 
@@ -61,6 +64,12 @@ def test_a_second_import_that_is_no_better_gives_way_to_the_file_as_it_is(sessio
 @pytest.mark.parametrize("data", [b"ISO-10303-21;", FINE, STEP.replace(b".MILLI.", b".CENTI."), STEP.replace(b".MILLI.", b"$")])
 def test_a_file_without_a_coarser_tolerance_in_mm_is_read_once(session, data):
     assert imported(session, [{"warnings": [SHORT]}], data) == [data]
+
+
+def test_a_server_exit_during_the_second_import_stays_fatal(session):
+    session._client.call("flags", {"insert_replies": [{"warnings": [SHORT]}, {"exit": True}]})
+    with pytest.raises(McpServerExited):
+        session.import_step(STEP, ["Wall", "Roof"])
 
 
 def test_only_short_edges_reads_the_failed_tests():

@@ -5,7 +5,7 @@ import os
 import shutil
 
 from .mcp_client import McpError, McpServerExited, McpTimeout
-from .step_tolerance import at_fine_tolerance, faulty, only_short_edges
+from .step_tolerance import at_fine_tolerance, only_short_edges, sound
 
 # SolidCraft command ids, found with find_commands.
 CMD_CHECKPOINT = "edit.checkpoint"
@@ -224,7 +224,8 @@ class SolidCraftSession:
         except McpError as err:
             log.info("the import at a finer tolerance was refused: %s", err)
         else:
-            if len(second.get("created_bodies", [])) == len(reply.get("created_bodies", [])) and not faulty(second.get("warnings") or []):
+            same_count = len(second.get("created_bodies", [])) == len(reply.get("created_bodies", []))
+            if same_count and sound(second.get("warnings") or []):
                 self._command(CMD_RESTORE, {"checkpoint": before, "forget": True})
                 return second
         self._command(CMD_RESTORE, {"checkpoint": before})

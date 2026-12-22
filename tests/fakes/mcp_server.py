@@ -85,6 +85,8 @@ def command_insert_step(params):
     if state["refuse_insert"]:
         return text_result("the STEP file is refused", is_error=True)
     planned = state["insert_replies"].pop(0) if state["insert_replies"] else {}
+    if planned.get("exit"):
+        sys.exit(0)
     if planned.get("refused"):
         return text_result("the STEP file is refused", is_error=True)
     created = planned.get("bodies", ["X1", "X2"])

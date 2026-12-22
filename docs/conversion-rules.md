@@ -141,7 +141,8 @@ When SolidCraft refuses the move, which it does for a component that has more th
 
 Fusion states a tolerance of 0.01 mm in its STEP files. When a body has shorter edges, SolidCraft can find it faulty, and then it
 refuses to cut or join it in later features. If the short edges are the only fault, the converter reads the same file again with a
-stated tolerance of 0.001 mm. It keeps the second import only when SolidCraft finds no fault in it.
+stated tolerance of 0.001 mm. It keeps the second import only when SolidCraft finds no fault in it and
+makes the same number of bodies.
 
 SolidCraft does not always make one body for each body of the result. A Fusion body with more than one lump comes in as one body for
 each lump, and SolidCraft skips a solid that it cannot read. The converter then identifies each body by its volume, area and bounding
@@ -158,4 +159,5 @@ The loss of the item names these bodies, and the conversion goes on. The final c
 
 On SolidCraft 0.69.1 the police station "Body" gives 122 converted items, 66 fallbacks and 48 sketches. The gas station "Body"
 gives 108, 48 and 37. Chassis gives 43, 20 and 10. Each final compare with `export.step` agrees.
-[Acceptance results](acceptance-v1.md) has the details, and [Coverage](coverage.md) lists what converts.
+[Acceptance results](acceptance-v1.md) has the details of the runs on earlier SolidCraft versions, and
+[Coverage](coverage.md) lists what converts.
