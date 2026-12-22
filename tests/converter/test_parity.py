@@ -37,7 +37,7 @@ def test_equal_shapes_pass_and_the_design_is_left_alone(make_bundle):
     assert check["pairs"] == [{"body": "Body1", "result": "pass", "max_deviation_mm": 0.0, "notes": []}]
     assert list(session.bodies) == ["Body1"]
     assert session.bodies["Body1"] == box_mm(TALLER)
-    assert [c[3] for c in session.calls("compare")] == [TOLERANCE_MM]
+    assert session.calls("compare")[-1][3] == TOLERANCE_MM
 
 
 def test_a_moved_hole_fails_although_volume_area_and_bbox_agree(make_bundle):
@@ -101,7 +101,7 @@ def test_a_reply_without_a_number_leaves_the_pair_undecided(make_bundle):
                                    McpTimeout("no reply to tools/call within 300 s")])
 def test_a_server_that_exits_or_hangs_stops_the_compare(make_bundle, error):
     session = fake()
-    session.fail["inspect.compare"] = lambda params: error
+    session.fail["inspect.compare"] = lambda params: error if session.calls("insert_step")[-1][1] == STEP else None
     session.step_bodies[STEP] = [box_mm(TALLER)]
     with pytest.raises(convert_module.ConversionError, match="final compare"):
         run(plate_bundle(make_bundle, second="Extrude"), session)

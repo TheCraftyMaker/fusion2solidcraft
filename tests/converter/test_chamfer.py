@@ -158,3 +158,20 @@ def test_a_chamfer_record_of_an_older_add_in_is_valid_and_falls_back(make_bundle
     assert validate(record, _load_schema("feature")) == []
     with pytest.raises(NotMapped, match="corner type"):
         MAPPERS["Chamfer"](context(make_bundle, record))
+
+
+def test_a_probed_chamfer_marks_its_shape_as_proven(make_bundle):
+    ctx, _ = mapped(make_bundle, chamfer_feature([two()]), "F")
+    assert ctx.shape_proven
+
+
+def test_an_equal_distance_chamfer_is_not_marked_as_proven(make_bundle):
+    ctx, _ = mapped(make_bundle, chamfer_feature(), "")
+    assert not ctx.shape_proven
+
+
+def test_a_refused_chamfer_is_not_marked_as_proven(make_bundle):
+    ctx = probe_context(make_bundle, chamfer_feature([two()]), "P")
+    ctx.session.fail["solid.chamfer"] = lambda params: True
+    MAPPERS["Chamfer"](ctx)
+    assert not ctx.shape_proven

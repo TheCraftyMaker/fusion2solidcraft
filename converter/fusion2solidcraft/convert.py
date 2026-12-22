@@ -16,7 +16,7 @@ from .mcp_client import McpError, McpServerExited, McpTimeout
 from .parity import FATAL_ERRORS, compare_in_checkpoint, hidden_names, hide_in_design
 from .params import write_parameters
 from .report import CONVERTED, FALLBACK, FEATURE_GEOMETRY_DIFFERS, FEATURE_NOT_SUPPORTED, SKETCH, Loss, Report
-from .shape_check import SHAPE_CHECKED, check_shape
+from .shape_check import check_shape
 from .sketch_run import replay_sketch
 from .suppressed import convert_suppressed, suppress_sketches
 from .topology import seam_count
@@ -158,7 +158,7 @@ def _check(ctx: FeatureContext, before: Set[str], results: list, expected: dict)
     measured = ctx.session.measure(sorted(touched))["bodies"] if touched else []
     subset = [dict(b, edges=b["edges"] - seam_count(ctx.session, b)) for b in measured]
     outcome = check_result({"bodies": subset}, expected, mapped)
-    if not outcome.ok or type_key(ctx.feature["type"]) in SHAPE_CHECKED:
+    if not outcome.ok or not ctx.shape_proven:
         outcome = check_shape(ctx, subset, expected, mapped, outcome)
     if outcome.ok:
         fusion = {b["token"]: b for b in expected["bodies"]}

@@ -45,3 +45,22 @@ def test_a_chord_fillet_does_not_probe(make_bundle):
     ctx = probe_context(make_bundle, fillet_feature([CHORD], ONE_EDGE), "")
     MAPPERS["Fillet"](ctx)
     assert not ctx.session.calls("checkpoint") and not ctx.session.calls("batch")
+
+
+def test_a_probed_fillet_marks_its_shape_as_proven(make_bundle):
+    ctx = probe_context(make_bundle, fillet_feature([ASYMMETRIC], ONE_EDGE), "F")
+    MAPPERS["Fillet"](ctx)
+    assert ctx.shape_proven
+
+
+def test_a_fillet_without_a_matching_orientation_is_not_marked_as_proven(make_bundle):
+    ctx = probe_context(make_bundle, fillet_feature([ASYMMETRIC], ONE_EDGE), "F")
+    ctx.session.fail["solid.fillet"] = lambda step: True
+    MAPPERS["Fillet"](ctx)
+    assert not ctx.shape_proven
+
+
+def test_a_chord_fillet_is_not_marked_as_proven(make_bundle):
+    ctx = probe_context(make_bundle, fillet_feature([CHORD], ONE_EDGE), "")
+    MAPPERS["Fillet"](ctx)
+    assert not ctx.shape_proven

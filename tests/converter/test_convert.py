@@ -14,8 +14,8 @@ def test_loop_checkpoint_per_item(make_bundle):
     session = fake()
     report, lines = run(plate_bundle(make_bundle, second="Extrude"), session)
     assert [i["status"] for i in report.items] == ["sketch", "converted", "converted"]
-    kinds = [c[0] for c in session.log if c[0] in ("checkpoint", "batch")]
-    # The sketch has no checkpoint; each feature has one just before its batch.
+    kinds = [c[0] for c in session.log if c[0] in ("checkpoint", "batch") and c[1:] != ("shape",)]
+    # The sketch has no checkpoint; each feature has one just before its batch. The shape compare has its own.
     assert kinds[:3] == ["batch", "checkpoint", "batch"]
     assert kinds[3:5] == ["checkpoint", "batch"]
     assert [line[0] for line in lines] == [0, 1, 2]
