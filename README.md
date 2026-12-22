@@ -57,6 +57,15 @@ target, or that meet a profile that does, and builds each other profile with `op
 with a probe: it joins the profiles in a checkpoint, counts the shells of the design, and goes back. When the shells cannot
 be read or SolidCraft refuses the probe, the extrude stays one join and the usual check decides whether it converts.
 
+### Extrudes with several sketches and thin walls
+
+SolidCraft takes one sketch, or one kind of profile, in each extrude call. A join or cut that has several becomes one call for
+each. A new body does the same when each result body lies over the profiles of only one call. Sketches that face opposite
+ways fall back, and so does a one-sided thin wall on open curves of several sketches.
+
+For a thin extrude of an open curve, SolidCraft and Fusion can use opposite sides of the curve. The converter tries both sides
+and keeps the one that has the shape of Fusion's result.
+
 ### Fillets with several edge sets
 
 Fusion blends all edge sets of a fillet together. The converter sends one `solid.fillet` with the edges of every set and

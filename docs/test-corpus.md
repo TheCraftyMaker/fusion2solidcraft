@@ -38,7 +38,10 @@ Each row is one script. "Rows" names the rows of `docs/coverage.md` that the des
 | `make_pattern` | Rectangular, circular and path patterns of features and of bodies; a skipped instance | Patterns |
 | `make_pattern_options` | Negative, symmetric and partial patterns; a path with a flip, a start point or a turn | Patterns |
 | `make_mirror` | Mirrors of a feature and of bodies, about a construction plane, an origin plane and a body face | Mirror |
-| `make_extrude_options` | Extrudes to and from a face; taper; thin; surface; new component; two sketches | Extrude |
+| `make_extrude_to` | Extrudes to a face, a plane, a vertex and a body; starts from a face and a plane, with offsets | Extrude |
+| `make_extrude_taper` | Tapered extrudes: both signs, two sides, symmetric, with a start offset, as a cut | Extrude |
+| `make_extrude_thin` | Thin extrudes: each wall location, closed and open profiles, two sides, join and cut | Extrude |
+| `make_extrude_other` | Surface extrudes; several sketches; a text with a circle; a new component | Extrude |
 | `make_primitives` | Box, cylinder, sphere, torus, coil, pipe | Primitives, Coil, Pipe |
 | `make_rib_web` | A rib and a web in a shelled box; a plastic boss | Rib, Web, Boss |
 | `make_draft_scale` | Draft from a fixed plane; uniform and non-uniform scale; split face; replace face | Draft, Scale, faces |

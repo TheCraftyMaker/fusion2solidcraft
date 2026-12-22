@@ -3,11 +3,15 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from fusion2solidcraft.bundle import load_bundle
+from fusion2solidcraft.context import BodyMap, NotMapped
 from fusion2solidcraft.mappers import MAPPERS
 from mapper_support import feature_context
 from scfakes import FakeSession
 from scbundles import model_param, rect_sketch, timeline_item, user_param
+from scshapes import Box, box_cm
 
 
 PARAMS = [
@@ -79,3 +83,56 @@ def text_box_sketch(index=0, angle=0.0):
 
 def text_pick(curve="c4", sketch=0):
     return {"kind": "sketch_curve", "sketch_index": sketch, "curve_id": curve, "point": [1.3, 0.0, 1.2], "role": "profile"}
+
+
+# The default profile_pick() lies at (1.0, 0.5, 0.0) cm.
+UP, DOWN = [0.0, 0.0, 1.0], [0.0, 0.0, -1.0]
+BOX = [box_cm("t1", "Body1", Box(0, 0, 0, 1, 1, 1))]
+
+
+def bodies():
+    """The body map with Body1, the target of the join, cut and intersect tests."""
+    known = BodyMap()
+    known.bind("t0", "Body1", "Body")
+    return known
+
+
+def to_extent(point, normal=None, offset=0.0, minimum=True):
+    rec = {"type": "ToEntityExtentDefinition", "offset": {"expression": "%g mm" % (offset * 10), "value": offset},
+           "is_chained": False, "is_minimum_solution": minimum, "entity_point_cm": point}
+    if normal:
+        rec["entity_normal"] = normal
+    return rec
+
+
+def pick(kind, role, **fields):
+    return dict({"kind": kind, "role": role}, **fields)
+
+
+def plane_pick(role="to", name="Stop"):
+    return pick("plane", role, token="p", name=name)
+
+
+def thin(location="Side1", thickness="1 mm", value=0.1, **extra):
+    return dict({"is_thin_extrude": True, "thin_wall_location_one": location,
+                 "thin_wall_thickness_one": {"expression": thickness, "value": value},
+                 "thin_wall_thickness_two": None}, **extra)
+
+
+def angle(degrees):
+    return {"expression": "%g deg" % degrees, "value": degrees * 3.141592653589793 / 180}
+
+
+def steps(make_bundle, feature, result=BOX, **fields):
+    return MAPPERS["Extrude"](context(make_bundle, feature, result, **fields))
+
+
+def refused(make_bundle, feature, result=BOX, **fields):
+    with pytest.raises(NotMapped) as err:
+        steps(make_bundle, feature, result, **fields)
+    return err.value.reason
+
+
+def from_start(normal, offset):
+    return {"type": "FromEntityStartDefinition", "offset": {"expression": "%g mm" % (offset * 10), "value": offset},
+            "entity_point_cm": [0, 0, 1.0], "entity_normal": normal}

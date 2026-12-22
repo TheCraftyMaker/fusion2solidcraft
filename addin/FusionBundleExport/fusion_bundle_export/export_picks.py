@@ -173,6 +173,9 @@ def read_picks(feature, fields):
     for attr, role in fields:
         for n, entity in enumerate(as_list(_attribute(feature, attr))):
             kind = short_type(entity)
+            if kind == "PathEntity":  # an open profile is a Path of sketch curves
+                entity = entity.entity
+                kind = short_type(entity)
             if kind.endswith("EdgeSet"):
                 edges = as_list(entity.edges)
                 picks.extend(edge_pick(e, "%s.%d" % (role, n)) for e in edges)

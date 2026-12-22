@@ -133,8 +133,11 @@ def body(name="Body1", component="Body", faces=6, edges=12, **attrs):
 
 
 def extrude(**attrs):
-    """An ExtrudeFeature. Like Fusion's, it has participantBodies (empty unless given)."""
+    """An ExtrudeFeature. Like Fusion's, it has participantBodies (empty unless given) and its extentOne, extentTwo and
+    startExtent attributes."""
     attrs.setdefault("participantBodies", Coll([]))
+    for name in ("extentOne", "extentTwo", "startExtent"):
+        attrs.setdefault(name, None)
     return Obj("ExtrudeFeature", **attrs)
 
 

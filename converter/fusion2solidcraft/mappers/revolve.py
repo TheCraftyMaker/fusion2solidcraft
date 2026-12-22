@@ -33,7 +33,7 @@ def _required(props: dict, key: str, what: str):
     return value
 
 
-def _angle(ctx: FeatureContext, angle: dict) -> str:
+def angle_text(ctx: FeatureContext, angle: dict) -> str:
     """An angle field: the recorded expression with its parameters renamed, or the recorded value in degrees for an
     expression of numbers only, which Fusion reads in the unit of the design."""
     text = (angle.get("expression") or "").strip()
@@ -107,14 +107,14 @@ def _target(ctx: FeatureContext) -> object:
 def _extent(ctx: FeatureContext, extent: dict, solid: bool) -> Dict[str, object]:
     kind = extent.get("type")
     if kind == "AngleExtentDefinition":
-        params: Dict[str, object] = {"angle": _angle(ctx, _required(extent, "angle", "angle"))}
+        params: Dict[str, object] = {"angle": angle_text(ctx, _required(extent, "angle", "angle"))}
         if _required(extent, "is_symmetric", "symmetric flag"):
             # Fusion's angle is the angle on one side. SolidCraft's angle with direction symmetric is the whole angle.
             params.update(angle=f"2 * ({params['angle']})", direction="symmetric")
         return params
     if kind == "TwoSidesAngleExtentDefinition":
-        return {"angle": _angle(ctx, _required(extent, "angle_one", "first angle")),
-                "angle2": _angle(ctx, _required(extent, "angle_two", "second angle"))}
+        return {"angle": angle_text(ctx, _required(extent, "angle_one", "first angle")),
+                "angle2": angle_text(ctx, _required(extent, "angle_two", "second angle"))}
     if kind == "OneSideToExtentDefinition" and solid:
         return {"to": _target(ctx)}
     raise NotMapped(f"the extent {kind} has no mapping", SUGGESTION if solid else "surface.revolve with an angle")

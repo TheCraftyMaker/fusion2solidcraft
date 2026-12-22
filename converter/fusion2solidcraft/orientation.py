@@ -12,7 +12,7 @@ from .shape import TOLERANCE_MM, Undecided, deviation
 PROBE = "orientation"
 
 
-def _gives_fusions_shape(ctx: FeatureContext, step: dict, data: bytes, component) -> Optional[bool]:
+def _gives_fusions_shape(ctx: FeatureContext, step: dict, data: bytes, component, body: str) -> Optional[bool]:
     """Runs the step, compares the body of the step with Fusion's result and undoes all of it. None when SolidCraft refuses
     the step. A stopped or hung server is not asked to restore."""
     session = ctx.session
@@ -20,7 +20,7 @@ def _gives_fusions_shape(ctx: FeatureContext, step: dict, data: bytes, component
     try:
         session.batch([step])
         created = session.insert_step(data, sc_component(session, component))
-        matches = any(deviation(session, step["params"]["body"], name).max_mm <= TOLERANCE_MM for name in created)
+        matches = any(deviation(session, body, name).max_mm <= TOLERANCE_MM for name in created)
     except (McpServerExited, McpTimeout):
         raise
     except StepFailed:
@@ -31,10 +31,12 @@ def _gives_fusions_shape(ctx: FeatureContext, step: dict, data: bytes, component
     return matches
 
 
-def oriented(ctx: FeatureContext, step: dict, swapped: dict) -> dict:
+def oriented(ctx: FeatureContext, step: dict, swapped: dict, body: Optional[str] = None) -> dict:
     """The one of the two steps whose body has the shape of Fusion's result. SolidCraft and Fusion can put the two sides
     of a feature the other way round, which leaves the volume, the area and the counts as they were. A step that
-    SolidCraft refuses both ways is kept, so that the conversion reports what SolidCraft says."""
+    SolidCraft refuses both ways is kept, so that the conversion reports what SolidCraft says.
+
+    `body` is the body that the step changes or makes, when its params have no `body`."""
     data = ctx.bundle.result_step(ctx.index)
     expected = ctx.bundle.result(ctx.index)
     if data is None or not expected or not expected.get("bodies"):
@@ -43,7 +45,7 @@ def oriented(ctx: FeatureContext, step: dict, swapped: dict) -> dict:
     refused = True
     for params in (step["params"], swapped):
         trial = dict(step, params=params)
-        matches = _gives_fusions_shape(ctx, trial, data, component)
+        matches = _gives_fusions_shape(ctx, trial, data, component, body or params["body"])
         if matches:
             ctx.shape_proven = True
             return trial
