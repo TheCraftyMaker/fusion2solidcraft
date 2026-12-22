@@ -164,7 +164,8 @@ def _attribute(feature, path):
 
 
 def read_picks(feature, fields):
-    """Returns (picks, unreadable). fields is a list of (attribute, role). A fillet or chamfer edge set gives its edges.
+    """Returns (picks, unreadable). fields is a list of (attribute, role).
+    A fillet or chamfer edge set gives its edges, and an edge set that gives none is listed as unreadable.
     An attribute can be a dotted path to an attribute of an attribute.
 
     unreadable lists the type names of picked entities that have no record kind, so the converter can report them."""
@@ -173,7 +174,10 @@ def read_picks(feature, fields):
         for n, entity in enumerate(as_list(_attribute(feature, attr))):
             kind = short_type(entity)
             if kind.endswith("EdgeSet"):
-                picks.extend(edge_pick(e, "%s.%d" % (role, n)) for e in as_list(entity.edges))
+                edges = as_list(entity.edges)
+                picks.extend(edge_pick(e, "%s.%d" % (role, n)) for e in edges)
+                if not edges:
+                    unreadable.append(kind + " with no edges")
             elif pick_reader(kind):
                 try:
                     picks.append(pick_reader(kind)(entity, role))

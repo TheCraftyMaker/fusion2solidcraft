@@ -166,3 +166,9 @@ def test_sets_of_different_continuity_are_not_blended_into_one_step(make_bundle)
     picks = [edge(CORNERS[0], role="edges.0"), edge(CORNERS[1], role="edges.1")]
     with pytest.raises(NotMapped, match="(?i)continuity"):
         MAPPERS["Fillet"](context(make_bundle, fillet_feature(sets, picks)))
+
+
+def test_an_edge_set_with_no_edges_names_the_cause(make_bundle):
+    record = fillet_feature(picks=[], unreadable_picks=["ConstantRadiusFilletEdgeSet with no edges"])
+    with pytest.raises(NotMapped, match="ConstantRadiusFilletEdgeSet with no edges"):
+        MAPPERS["Fillet"](context(make_bundle, record))

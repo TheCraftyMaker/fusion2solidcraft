@@ -104,13 +104,16 @@ can turn it on later. A design with components keeps the old result: the item fa
 ### Results on the Minipolis designs
 
 On SolidCraft 0.68.0 the police station "Body" gives 121 converted items, 67 fallbacks and 48 sketches. The gas station "Body"
-gives 108, 48 and 37. Chassis gives 29, 34 and 10. Each final compare with `export.step` agrees.
+gives 108, 48 and 37. Chassis gives 41, 22 and 10. Each final compare with `export.step` agrees.
 `docs/acceptance-v1.md` has the details, and `docs/coverage.md` lists what converts.
 
 ### The shape check
 
 After a feature, the converter compares the bodies with Fusion's result: face and edge counts, volume, area and bounding box.
-When only the counts differ, or the volume or area differs by 1e-2 or less, it also compares the shape with `inspect.compare`.
+Then it compares the shape with `inspect.compare` for every feature that has a Fusion result. A mirrored result, or a result
+with two values swapped, can have the same counts, volume, area and box as Fusion's result, and only the surfaces show it.
+A feature whose mapper already compared the shape of its steps (a chamfer or fillet with an orientation probe) is not
+compared a second time, unless the counts differ.
 The feature passes when the surface deviation is 0.01 mm or less in both directions and the bounding box agrees to 0.01 mm.
 The report keeps each difference in `warnings`.
 

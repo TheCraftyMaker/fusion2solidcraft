@@ -137,8 +137,8 @@ Two checks keep a wrong copy out:
 
 - For a rectangular pattern, the mapper computes where SolidCraft puts each instance and compares that set with the
   translations of the elements. When they differ, the item falls back with the two sets in the loss.
-- For each pattern and mirror, the step check compares the surfaces of the bodies with Fusion's result
-  (`SHAPE_CHECKED` in `shape_check.py`). Holes on the wrong side of a round plate leave the volume, the area, the counts and
+- For each pattern and mirror, as for every other feature, the step check compares the surfaces of the bodies with
+  Fusion's result (`shape_check.py`). Holes on the wrong side of a round plate leave the volume, the area, the counts and
   the bounding box as they are, and only the surfaces show them.
 
 A direction or an axis that comes from a vector does not follow a later edit of the edge or line that set it in Fusion.

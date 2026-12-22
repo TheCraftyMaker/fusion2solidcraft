@@ -136,6 +136,7 @@ def _oriented(ctx: FeatureContext, steps: List[dict], unequal: List[int]) -> Lis
                     del params["flip"]
         matches = _gives_fusions_shape(ctx, trial, data, expected["bodies"][0].get("component"))
         if matches:
+            ctx.shape_proven = True
             return trial
         refused = refused and matches is None
     if refused:

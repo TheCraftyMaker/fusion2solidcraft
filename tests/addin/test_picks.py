@@ -142,3 +142,18 @@ def test_a_feature_without_a_timeline_object_is_unreadable():
     bad = fx.Obj("ExtrudeFeature", name="E", timelineObject=fx.Raises())
     picks, unreadable = read_picks(fx.Obj("MirrorFeature", inputEntities=fx.Coll([bad])), [("inputEntities", "inputs")])
     assert picks == [] and unreadable == ["ExtrudeFeature"]
+
+
+def test_an_edge_set_that_gives_no_edges_is_listed_as_unreadable():
+    owner = fx.body()
+    full = fx.Obj("EqualDistanceChamferEdgeSet", edges=fx.Coll([fx.edge(owner)]))
+    empty = fx.Obj("EqualDistanceChamferEdgeSet", edges=fx.Coll([]))
+    picks, unreadable = read_picks(fx.Obj("ChamferFeature", edgeSets=fx.Coll([full, empty])), [("edgeSets", "edges")])
+    assert [p["role"] for p in picks] == ["edges.0"]
+    assert unreadable == ["EqualDistanceChamferEdgeSet with no edges"]
+
+
+def test_a_fillet_edge_set_that_gives_no_edges_is_listed_as_unreadable():
+    edge_set = fx.Obj("ConstantRadiusFilletEdgeSet", edges=None)
+    picks, unreadable = read_picks(fx.Obj("FilletFeature", edgeSets=fx.Coll([edge_set])), [("edgeSets", "edges")])
+    assert picks == [] and unreadable == ["ConstantRadiusFilletEdgeSet with no edges"]

@@ -22,7 +22,7 @@ THICKNESS_EPS = 1e-12
 def props_of(ctx: FeatureContext, what: str) -> dict:
     props = ctx.feature.get("properties", {})
     if props.get("unreadable_picks"):
-        raise NotMapped(f"the add-in could not read every pick of the {what}", None)
+        raise NotMapped(f"the add-in could not read every pick of the {what}: {', '.join(props['unreadable_picks'])}", None)
     return props
 
 

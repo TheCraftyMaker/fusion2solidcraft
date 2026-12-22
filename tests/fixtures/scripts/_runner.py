@@ -14,12 +14,17 @@ ADDIN = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "a
 
 
 def _load_addin_export():
-    """Imports fusion_bundle_export.export from this repository's add-in folder, fresh, so an edited file is used."""
+    """Imports fusion_bundle_export.export from this repository's add-in folder, fresh, so an edited file is used.
+
+    Raises when the module comes from another folder."""
     for name in [n for n in sys.modules if n == "fusion_bundle_export" or n.startswith("fusion_bundle_export.")]:
         del sys.modules[name]
-    if ADDIN not in sys.path:
+    if sys.path[:1] != [ADDIN]:
         sys.path.insert(0, ADDIN)
     from fusion_bundle_export import export
+    where = os.path.normcase(os.path.realpath(export.__file__))
+    if not where.startswith(os.path.normcase(os.path.realpath(ADDIN)) + os.sep):
+        raise RuntimeError("The add-in module comes from another folder (%s). Expected a file under %s." % (export.__file__, ADDIN))
     return export
 
 
