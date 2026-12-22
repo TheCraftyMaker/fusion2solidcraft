@@ -139,6 +139,10 @@ the feature gets `<name> (2)`, `(3)` and so on, as a body does.
 A body of the Fusion root design, and a body of a derive, go to the root.
 When SolidCraft refuses the move, which it does for a component that has more than one placement, the import stays in its own component.
 
+Fusion states a tolerance of 0.01 mm in its STEP files. When a body has shorter edges, SolidCraft can find it faulty, and then it
+refuses to cut or join it in later features. If the short edges are the only fault, the converter reads the same file again with a
+stated tolerance of 0.001 mm. It keeps the second import only when SolidCraft finds no fault in it.
+
 SolidCraft does not always make one body for each body of the result. A Fusion body with more than one lump comes in as one body for
 each lump, and SolidCraft skips a solid that it cannot read. The converter then identifies each body by its volume, area and bounding
 box:

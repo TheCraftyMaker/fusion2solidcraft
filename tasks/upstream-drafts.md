@@ -75,6 +75,7 @@ The study read only the short form for some commands. "Seen" says which form was
 | U39 | Loft, a rail that moves only its side of the section | A `solid.loft` rail scales the whole section | fixture `loft_guides` |
 | U40 | Thread, modeled | The `modeled` thread of `solid.thread` has another shape than Fusion's modeled thread | fixtures `thread_modeled`, `thread_modeled_bore` |
 | U41 | Offset the cone of a drill point | `solid.offset_face` refuses the face: "no certified bound" for how far its neighbours extend | A 4.917 mm hole, 8 deep, 118 deg; offset the cone by -0.03 mm |
+| U42 | STEP import of a body with edges shorter than the stated tolerance | `file.insert_step` reads the body as stated and calls it faulty (`SmEdgeuse::Test #11`, `SmEdge::Test #7`); `body.repair` has no repair for it. Read at 0.001 mm, the same file passes the check | A Fusion body with edges of 0.0038 mm in a file that states 0.01 mm |
 
 The text of each draft, when it is sent, follows this form:
 
