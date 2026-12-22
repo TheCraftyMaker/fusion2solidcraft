@@ -70,7 +70,7 @@ def _extent(ctx: FeatureContext, props: dict) -> Dict[str, object]:
         params["to"] = to_target(ctx, "hole", SUGGESTION)
         if props["tip_angle"]["value"] < math.pi - 1e-6:
             ctx.warnings.append(f"timeline item {ctx.index} ({ctx.feature['name']}): SolidCraft ends a hole to an object "
-                                "flat, and Fusion puts the drill point past the object")
+                                "flat, and Fusion puts the drill point past the object. The two differ where material lies there")
         return params
     raise NotMapped(f"the extent {kind} has no mapping", SUGGESTION)
 
