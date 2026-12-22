@@ -35,19 +35,18 @@ def _taper_circle(feature):
 def _path_line(feature):
     """The ends of the path when it is one straight line."""
     entities = iterate(feature.path)
-    geometry = entities[0].curve if len(entities) == 1 else None
+    # PathEntity.curve is a NURBS curve for every entity; the sketch curve or edge keeps its line.
+    entity = entities[0].entity if len(entities) == 1 else None
+    geometry = entity and getattr(entity, "worldGeometry" if short_type(entity) == "SketchLine" else "geometry")
     if geometry is None or short_type(geometry) != "Line3D":
         return None
     return {"start_cm": point(geometry.startPoint), "end_cm": point(geometry.endPoint)}
 
 
 def read(r, f):
-    return {
+    props = {
         "operation": r.get(f, "operation", enum_of(OPERATION)),
         "is_solid": r.get(f, "isSolid", bool),
-        "orientation": r.get(f, "orientation", enum_of(ORIENTATION)),
-        "twist_angle": r.get(f, "twistAngle", expr),
-        "taper_angle": r.get(f, "taperAngle", expr),
         "distance_one": r.get(f, "distanceOne", expr),
         "distance_two": r.get(f, "distanceTwo", expr),
         "path": path_picks(r, f),
@@ -55,10 +54,15 @@ def read(r, f):
         "guide_rail": path_picks(r, f, "guideRail"),
         "guide_surfaces": r.get(f, "guideSurfaces", lambda faces: len(iterate(faces))),
         "profile_scaling": r.get(f, "profileScaling", enum_of(PROFILE_SCALING)),
-        "direction_flipped": r.get(f, "isDirectionFlipped", bool),
         "taper_circle": _or_none(lambda: _taper_circle(f)),
         "path_line": _or_none(lambda: _path_line(f)),
     }
+    # A guide rail or surface sets the turn and size of the profile, and Fusion raises for the orientation beside one.
+    guided = props["guide_rail"] is not None or bool(props["guide_surfaces"])
+    for key, attr, convert in (("orientation", "orientation", enum_of(ORIENTATION)), ("twist_angle", "twistAngle", expr),
+                               ("taper_angle", "taperAngle", expr)):
+        props[key] = None if guided else r.get(f, attr, convert)
+    return props
 
 
 def register(readers):

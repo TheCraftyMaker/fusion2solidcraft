@@ -16,7 +16,7 @@ def path_entity(a=(0, 0, 0), b=(2, 0, 0), sketch_index=1, opposed=False):
         "CurveEvaluator3D", getParameterExtents=lambda: (True, 0.0, 1.0),
         getPointAtParameter=lambda t: (True, fx.P(*[p + (q - p) * t for p, q in zip(a, b)]))))
     line.worldGeometry = world
-    return fx.Obj("PathEntity", entity=line, curve=world, isOpposedToEntity=opposed)
+    return fx.Obj("PathEntity", entity=line, curve=fx.Obj("NurbsCurve3D"), isOpposedToEntity=opposed)
 
 
 def path(*entities, closed=False):
@@ -38,7 +38,7 @@ def circle_profile(center=(0, 0, 0), radius=0.5, loops=1):
 def sweep(**over):
     attrs = dict(operation=3, isSolid=True, orientation=1, taperAngle=param("0 deg", 0.0), twistAngle=param("0 deg", 0.0),
                  distanceOne=param("1", 1.0), distanceTwo=None, path=path(), guideRail=None, guideSurfaces=fx.Coll([]),
-                 profileScaling=0, isDirectionFlipped=False, profile=circle_profile(), participantBodies=fx.Coll([]))
+                 profileScaling=0, profile=circle_profile(), participantBodies=fx.Coll([]))
     attrs.update(over)
     return fx.Obj("SweepFeature", **attrs)
 
@@ -77,9 +77,9 @@ def test_both_sides_give_two_distances():
 
 def test_guide_rail_is_recorded_with_its_scaling():
     rail = path(path_entity((0, 1, 0), (2, 2, 0), sketch_index=3))
-    p = record(guideRail=rail, profileScaling=1, isDirectionFlipped=True)["properties"]
+    p = record(guideRail=rail, profileScaling=1)["properties"]
     assert [(k["kind"], k["sketch_index"]) for k in p["guide_rail"]] == [("sketch_curve", 3)]
-    assert p["profile_scaling"] == "Stretch" and p["direction_flipped"] is True
+    assert p["profile_scaling"] == "Stretch"
 
 
 def test_guide_surfaces_are_counted():
@@ -113,3 +113,12 @@ def test_an_unreadable_path_curve_is_a_read_error():
     rec = record(path=path(bad))
     assert rec["properties"]["path"] is None
     assert any(e.startswith("path:") for e in rec["properties"]["read_errors"])
+
+
+@pytest.mark.parametrize("over", [dict(guideRail=path(path_entity((0, 1, 0), (2, 2, 0)))),
+                                  dict(guideSurfaces=fx.Coll([fx.Obj("BRepFace")]))])
+def test_a_guided_sweep_reads_no_orientation_twist_or_taper(over):
+    # Fusion raises for the orientation of a sweep with a guide rail or surface.
+    p = record(orientation=fx.Raises(), twistAngle=fx.Raises(), taperAngle=fx.Raises(), **over)["properties"]
+    assert "read_errors" not in p
+    assert p["orientation"] is None and p["twist_angle"] is None and p["taper_angle"] is None

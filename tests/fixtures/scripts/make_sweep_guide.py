@@ -8,7 +8,8 @@ NAME = "sweep_guide"
 
 def build(design):
     root = design.rootComponent
-    wall = s.block(design, s.Rect(0.0, 0.0, s.Size(5.0), s.Size(1.0)), "1 cm").bodies.item(0)
+    s.user_parameter(design, "d", "10")
+    wall = s.block(design, s.Rect(0.0, 0.0, s.Size(5.0), s.Size(1.0)), "d").bodies.item(0)
     sk, centre = w.on_yz(root, 0.0, 0.5)
     sk.sketchCurves.sketchCircles.addByCenterRadius(centre, 0.3)
     path = w.line_path(root, (0, 0, 0.5), (5, 0, 0.5))

@@ -22,7 +22,7 @@ def curve(sketch=1, curve_id="c0"):
 PLAIN = {"operation": "NewBody", "is_solid": True, "orientation": "Perpendicular", "twist_angle": expr("0 deg", 0.0),
          "taper_angle": expr("0 deg", 0.0), "distance_one": expr("1", 1.0), "distance_two": None, "path": [curve()],
          "path_closed": False, "guide_rail": None, "guide_surfaces": 0, "profile_scaling": "Scale",
-         "direction_flipped": False, "taper_circle": None, "path_line": None}
+         "taper_circle": None, "path_line": None}
 
 LINE = {"start_cm": [0, 0, 0], "end_cm": [4, 0, 0]}
 CIRCLE = {"center_cm": [0, 0, 0], "radius_cm": 0.5}

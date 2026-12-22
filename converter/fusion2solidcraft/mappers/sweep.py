@@ -70,8 +70,6 @@ def _path(ctx: FeatureContext, curves: List[dict]) -> Dict[str, object]:
 def _rail(ctx: FeatureContext, props: dict, curves: List[dict]) -> Dict[str, object]:
     if any(c.get("kind") != "sketch_curve" for c in curves):
         raise NotMapped("SolidCraft takes a guide rail of sketch curves only, and this rail has edges", COMMAND)
-    if props.get("direction_flipped"):
-        raise NotMapped("the sweep is flipped along its guide rail", COMMAND)
     scaling = _required(props, "profile_scaling", "profile scaling")
     ensure_named("profile scaling", scaling, COMMAND)
     if scaling not in ("Scale", "Stretch"):

@@ -55,9 +55,13 @@ def on_yz(root, y, z=0.0):
     return sk, sk.modelToSketchSpace(pt(0, y, z))
 
 
-def circle_profile(root, y, radius=0.4):
+def circle_profile(root, y, radius=0.4, diameter=None):
+    """A circle about (0, y, 0). `diameter` is an expression that a dimension of the circle follows."""
     sk, centre = on_yz(root, y)
-    sk.sketchCurves.sketchCircles.addByCenterRadius(centre, radius)
+    circle = sk.sketchCurves.sketchCircles.addByCenterRadius(centre, radius)
+    if diameter:
+        at = adsk.core.Point3D.create(centre.x + 2 * radius, centre.y + 2 * radius, 0)
+        s.drive(sk.sketchDimensions.addDiameterDimension(circle, at), diameter)
     return sk.profiles.item(0)
 
 

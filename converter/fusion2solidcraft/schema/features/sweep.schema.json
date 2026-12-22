@@ -153,16 +153,6 @@
           }
         ]
       },
-      "direction_flipped": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "type": "boolean"
-          }
-        ]
-      },
       "taper_circle": {
         "anyOf": [
           {

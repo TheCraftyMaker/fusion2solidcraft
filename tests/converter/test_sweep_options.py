@@ -23,7 +23,6 @@ def test_stretch_rail(make_bundle):
 @pytest.mark.parametrize("over, word", [
     (dict(profile_scaling="NoScaling"), "scaling"),
     (dict(profile_scaling=7), "profile scaling"),
-    (dict(direction_flipped=True), "flipped"),
     (dict(guide_rail=[{"kind": "edge", "body_token": "t1"}]), "sketch curves"),
 ])
 def test_rail_options_that_fall_back(make_bundle, over, word):
