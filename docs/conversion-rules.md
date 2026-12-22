@@ -60,6 +60,19 @@ ways fall back, and so does a one-sided thin wall on open curves of several sket
 For a thin extrude of an open curve, SolidCraft and Fusion can use opposite sides of the curve. The converter tries both sides
 and keeps the one that has the shape of Fusion's result.
 
+## Refused cuts and joins
+
+SolidCraft can refuse a cut or a join that Fusion made. In two cases the converter tries other steps, once each:
+
+- If the tool of a cut ends exactly on a face of the body, the tool becomes 0.05 mm longer.
+- If the extrude starts from planar faces of its only target body, `solid.offset_face` moves those faces.
+
+The second case applies to a cut into the body or a join out of it. The extrude must have one distance, no taper and no start offset.
+
+The check against Fusion's result decides if the new steps are correct. A feature that passes has a warning in the report. In the
+second case, the SolidCraft feature is an Offset Face. If SolidCraft refuses these steps too, the feature falls back with the first
+refusal as its loss.
+
 ## Fillets with several edge sets
 
 Fusion blends all edge sets of a fillet together. The converter sends one `solid.fillet` with the edges of every set and
@@ -157,7 +170,7 @@ The loss of the item names these bodies, and the conversion goes on. The final c
 
 ## Results on the Minipolis designs
 
-On SolidCraft 0.69.1 the police station "Body" gives 122 converted items, 66 fallbacks and 48 sketches. The gas station "Body"
-gives 108, 48 and 37. Chassis gives 43, 20 and 10. Each final compare with `export.step` agrees.
+On SolidCraft 0.69.1 the police station "Body" gives 123 converted items, 65 fallbacks and 48 sketches. The gas station "Body"
+gives 109, 47 and 37. Chassis gives 43, 20 and 10. Each final compare with `export.step` agrees.
 [Acceptance results](acceptance-v1.md) has the details of the runs on earlier SolidCraft versions, and
 [Coverage](coverage.md) lists what converts.

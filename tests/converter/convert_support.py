@@ -31,6 +31,16 @@ def plate_bundle(make_bundle, second=None, **kwargs):
     return make_bundle(timeline, features=features, sketches={0: rect_sketch(0)}, results=results, steps=steps, **kwargs)
 
 
+def second_extrude_bundle(make_bundle, second, recorded=(1, 2)):
+    """Sketch 0 and Extrude 1 as in plate_bundle, then the Extrude record `second` as item 2, whose result is 8 mm tall.
+    `recorded` lists the items that have a results/<index>.step."""
+    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
+                timeline_item(2, second["name"], "Extrude")]
+    return make_bundle(timeline, features={1: extrude_feature(1, "Extrude1"), 2: second}, sketches={0: rect_sketch(0)},
+                       results={1: [box_cm("t1", "Body1", PLATE)], 2: [box_cm("t1", "Body1", TALLER)]},
+                       steps={i: b"STEP-%d" % i for i in recorded})
+
+
 def grow(session, params):
     """solid.extrude in the fake: a new 5 mm plate, or a join that makes it 8 mm tall."""
     if params["operation"] == "new":

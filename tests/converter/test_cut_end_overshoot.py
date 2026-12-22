@@ -2,10 +2,9 @@
 (Chassis item 9, Extrude9)."""
 
 from fusion2solidcraft.report import FEATURE_NOT_SUPPORTED
-from scbundles import Extent, extrude_feature, rect_sketch, timeline_item
+from scbundles import Extent, extrude_feature
 from scfakes import StepFailed
-from scshapes import box_cm
-from convert_support import PLATE, TALLER, fake, run
+from convert_support import fake, run, second_extrude_bundle
 
 REFUSAL = "SMLib boolean: the result of two solids keeps faces that bound no material: every region of it is void"
 
@@ -26,13 +25,7 @@ def refusing_first(session, message=REFUSAL, times=1):
 
 
 def _bundle(make_bundle, operation, distance):
-    timeline = [timeline_item(0, "Sketch1", "Sketch"), timeline_item(1, "Extrude1", "Extrude"),
-                timeline_item(2, "Extrude2", "Extrude")]
-    features = {1: extrude_feature(1, "Extrude1"),
-                2: extrude_feature(2, "Extrude2", operation, extent=Extent(one=distance))}
-    results = {1: [box_cm("t1", "Body1", PLATE)], 2: [box_cm("t1", "Body1", TALLER)]}
-    return make_bundle(timeline, features=features, sketches={0: rect_sketch(0)}, results=results,
-                       steps={1: b"STEP-1", 2: b"STEP-2"})
+    return second_extrude_bundle(make_bundle, extrude_feature(2, "Extrude2", operation, extent=Extent(one=distance)))
 
 
 def test_refused_cut_goes_again_with_a_tool_0_05_mm_longer(make_bundle):

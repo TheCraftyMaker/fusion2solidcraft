@@ -182,6 +182,9 @@ Notes:
   SMLib refuses a cut whose tool ends exactly on the far face of the body ("keeps faces that bound no material"). The converter
   then runs the cut once more with a tool 0.05 mm longer and records a warning. The normal check against Fusion's result still
   decides. Chassis item 9 (Extrude9) converts this way (test: `tests/converter/test_cut_end_overshoot.py`).
+  SolidCraft can also leave the corners of a cut face open by less than its tolerance. It then refuses the next cut of that face
+  ("SMLib's result is not a closed solid", U43), and the converter moves the face with `solid.offset_face`. Police
+  item 190 (Extrude20) converts this way (test: `tests/converter/test_face_offset_retry.py`).
   The mapper names the new bodies of a text extrude in the order of the letters along the text, because SolidCraft makes
   the letters in that order and Fusion names them in another order.
 - **Revolve.** The add-in records the operation, the extent (an angle, two angles, symmetric, or up to an object), the solid flag
@@ -569,8 +572,8 @@ an appearance or a folder.
 
 Three designs have a count in the tables above. Their results on SolidCraft 0.69.1:
 
-- **Police station "Body".** 236 timeline items: 122 converted, 66 fallback, 48 sketches. The final compare passes.
-- **Gas station "Body" (v58).** 193 timeline items: 108 converted, 48 fallback, 37 sketches. The final compare passes.
+- **Police station "Body".** 236 timeline items: 123 converted, 65 fallback, 48 sketches. The final compare passes.
+- **Gas station "Body" (v58).** 193 timeline items: 109 converted, 47 fallback, 37 sketches. The final compare passes.
   13 bodies are hidden in Fusion.
 - **Chassis (v26).** 73 timeline items: 43 converted, 20 fallback, 10 sketches. The final compare passes. Of the fallbacks,
   6 are picks that do not resolve, 7 are SolidCraft refusals (Chamfer4 is one of them), 3 fail because the body Chassis
