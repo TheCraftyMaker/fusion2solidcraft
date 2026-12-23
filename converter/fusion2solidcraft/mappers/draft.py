@@ -17,6 +17,7 @@ from .face_tools import complete, face_of_pick, plane_of, role_picks
 
 PARALLEL_TOL = 1e-6
 NO_SHAPE = "no SolidCraft draft has the shape of Fusion's result"
+TWO_SIDED = NO_SHAPE + ": solid.parting_draft drafts both sides of the parting plane"
 
 
 def _faces(ctx: FeatureContext, suggestion: str):
@@ -87,7 +88,8 @@ def _parting_line(ctx: FeatureContext, props: dict) -> dict:
     if exclude:
         params["exclude"] = exclude
     step = {"command": suggestion, "params": params}
-    return first_of_fusions_shape(ctx, [step, dict(step, params=dict(params, method="enlarge"))], NO_SHAPE)
+    mismatch = NO_SHAPE if extent.get("is_symmetric") else TWO_SIDED
+    return first_of_fusions_shape(ctx, [step, dict(step, params=dict(params, method="enlarge"))], mismatch)
 
 
 def map_draft(ctx: FeatureContext) -> List[dict]:

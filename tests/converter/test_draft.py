@@ -82,3 +82,11 @@ def test_parting_line_on_a_plane_drafts_all_walls_but_the_picked_ones(make_bundl
     assert params["method"] == "shrink" and params["plane"] == {"origin": [0, 0, 0], "normal": [0, 0, 1]}
     # The walls that Fusion did not pick: -x, +y and -y. The caps lie across the parting plane.
     assert sorted(params["exclude"]) == [[0, 5, 5], [10, 0, 5], [10, 10, 5]]
+
+
+def test_parting_draft_of_one_side_says_that_solidcraft_drafts_both(make_bundle):
+    record = draft_record(draft_type="PartingLine", parting_line_type="Fixed",
+                          picks=[face_pick("faces"), plane_pick("parting")])
+    ctx = context(make_bundle, record, fusion="one side")
+    with pytest.raises(NotMapped, match="both sides"):
+        steps_of(ctx, "Draft", [])

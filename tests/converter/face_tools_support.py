@@ -59,13 +59,14 @@ def replace_record(origin_cm=(0, 0, 1.5), picks=None):
                    picks or [plane_pick("target", origin_cm=origin_cm)])
 
 
-def faces_of(areas, normals=None):
+def faces_of(areas, normals=None, centroids=None):
     """A topology of planar faces with these areas. `normals` gives (normal, point) of each face instead."""
     if normals is not None:
         return {"faces": [{"index": i, "name": "F%d" % i, "surface_type": "plane", "area": 1.0, "plane_normal": list(n),
                            "point": list(p)} for i, (n, p) in enumerate(normals)], "edges": []}
+    centroids = centroids or [[0, 0, 0]] * len(areas)
     return {"faces": [{"index": i, "name": "F%d" % i, "surface_type": "plane", "area": a, "plane_normal": [0, 0, 1],
-                       "point": [0, 0, 0]} for i, a in enumerate(areas)], "edges": []}
+                       "point": [0, 0, 0], "centroid": c} for i, (a, c) in enumerate(zip(areas, centroids))], "edges": []}
 
 
 def context(make_bundle, record, shape="", fusion=None):

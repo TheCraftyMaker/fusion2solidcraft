@@ -38,6 +38,19 @@ def test_split_face_that_does_not_give_fusions_faces_falls_back(make_bundle):
         steps_of(split_context(make_bundle, record, [30, 70], [50, 50]), "SplitFace", [])
 
 
+def test_split_face_on_the_mirrored_position_falls_back(make_bundle):
+    """The two splits have the same face areas, and the faces lie in other places."""
+    ctx = split_context(make_bundle, split_record([plane_pick("tool")]), [30, 70], [30, 70])
+    ctx.session.topo["step:fusion"] = faces_of([30, 70], centroids=[[3, 5, 10], [13, 5, 10]])
+
+    def split(fake, params):
+        fake.topo["Body1"] = faces_of([30, 70], centroids=[[17, 5, 10], [7, 5, 10]])
+
+    ctx.session.effects["solid.split_face"] = split
+    with pytest.raises(NotMapped, match="faces"):
+        steps_of(ctx, "SplitFace", [])
+
+
 def test_split_face_by_the_surface_of_a_face(make_bundle):
     record = split_record([face_pick("tool")])
     [params] = steps_of(split_context(make_bundle, record, [1], [1]), "SplitFace", ["solid.split_face"])

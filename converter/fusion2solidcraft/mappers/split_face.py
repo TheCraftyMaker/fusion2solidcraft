@@ -1,7 +1,7 @@
 """Split Face to solid.split_face: a plane, the surface of a face, or sketch curves.
 
 A split changes no shape, so the shape check cannot see a split in the wrong place. The mapper builds the step once,
-compares the areas of its faces with the faces of Fusion's result, and undoes it."""
+compares the areas and centroids of its faces with the faces of Fusion's result, and undoes it."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from .face_tools import complete, face_of_pick, imported_bodies, plane_of, resul
 
 SUGGESTION = "solid.split_face"
 AREA_REL = 1e-3
+CENTROID_MM = 0.05
 
 
 def _line_plane(sketch: dict, curve: dict, pick: dict, direction) -> dict:
@@ -83,12 +84,24 @@ def _tool(ctx: FeatureContext, split_type: str) -> dict:
     return {"plane": plane_of(ctx, tool, "splitting tool")}
 
 
-def _face_areas(session, body: str) -> List[float]:
-    return sorted(f["area"] for f in session.topology(body).get("faces", []))
+def _faces(session, body: str) -> List[dict]:
+    return session.topology(body).get("faces", [])
+
+
+def _same_faces(ours: List[dict], theirs: List[dict]) -> bool:
+    """True when each face of `theirs` has one face of `ours` with its area and its centroid."""
+    left = list(ours)
+    for face in theirs:
+        match = next((f for f in left if abs(f["area"] - face["area"]) <= AREA_REL * face["area"]
+                      and norm(sub(f["centroid"], face["centroid"])) <= CENTROID_MM), None)
+        if match is None:
+            return False
+        left.remove(match)
+    return not left
 
 
 def _check_faces(ctx: FeatureContext, step: dict) -> None:
-    """Raises NotMapped unless the faces after the step have the areas of the faces of Fusion's result."""
+    """Raises NotMapped unless the faces after the step are the faces of Fusion's result."""
     bodies, data = result_data(ctx)
     session = ctx.session
     with scratch(session):
@@ -98,9 +111,9 @@ def _check_faces(ctx: FeatureContext, step: dict) -> None:
             return
         imported = imported_bodies(ctx, bodies, data)
         for body, fusion in zip(bodies, imported):
-            ours = _face_areas(session, ctx.bodies.sc_name(body["token"]))
-            theirs = _face_areas(session, fusion)
-            if len(ours) != len(theirs) or any(abs(a - b) > AREA_REL * b for a, b in zip(ours, theirs)):
+            ours = _faces(session, ctx.bodies.sc_name(body["token"]))
+            theirs = _faces(session, fusion)
+            if not _same_faces(ours, theirs):
                 raise NotMapped(f"the split gives {len(ours)} faces that are not the {len(theirs)} faces of Fusion's "
                                 "result", SUGGESTION)
 

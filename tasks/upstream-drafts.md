@@ -80,6 +80,7 @@ The study read only the short form for some commands. "Seen" says which form was
 | U50 | Split Face to the closest point | `solid.split_face` has no closest-point projection | `detail: true` |
 | U51 | Split Face by a part of the curves of a sketch | `solid.split_face` takes all the curves of a sketch, with no curve list | `detail: true` |
 | U52 | Replace Face on a curved face or with a surface target | `solid.replace_face` takes planar faces and a plane or a parallel face | `detail: true` |
+| U53 | Draft of one side of a parting line | `solid.parting_draft` drafts both sides of the parting plane | dry run on a box |
 
 The text of each draft, when it is sent, follows this form:
 
