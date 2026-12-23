@@ -1,0 +1,34 @@
+{
+  "$comment": "Feature type Sphere: the schema of its properties record, as features/sphere.py writes it.",
+  "feature_type": "Sphere",
+  "properties": {
+    "type": "object",
+    "properties": {
+      "faces": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/primitive_face"
+            }
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
