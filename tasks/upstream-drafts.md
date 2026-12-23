@@ -77,6 +77,9 @@ The study read only the short form for some commands. "Seen" says which form was
 | U41 | Offset the cone of a drill point | `solid.offset_face` refuses the face: "no certified bound" for how far its neighbours extend | A 4.917 mm hole, 8 deep, 118 deg; offset the cone by -0.03 mm |
 | U42 | STEP import of a body with edges shorter than the stated tolerance | `file.insert_step` reads the body as stated and calls it faulty (`SmEdgeuse::Test #11`, `SmEdge::Test #7`); `body.repair` has no repair for it. Read at 0.001 mm, the same file passes the check | A Fusion body with edges of 0.0038 mm in a file that states 0.01 mm |
 | U43 | Cut a face that a cut made | The first cut leaves the corners of the new face 0.000016 mm open, and `body.repair` finds nothing to repair. The next cut of that face fails: "SMLib's result is not a closed solid". A STEP export and import of the body does not help | Import the police `results/185.step` in 0.69.1, cut the face at (22.588, -0.6, 3.734) by 0.2 mm, then cut the new face at (22.388, -0.6, 3.734) by 0.2 mm. The pocket has a face 0.0002 mm high next to it. A box with such a step does not fail |
+| U50 | Split Face to the closest point | `solid.split_face` has no closest-point projection | `detail: true` |
+| U51 | Split Face by a part of the curves of a sketch | `solid.split_face` takes all the curves of a sketch, with no curve list | `detail: true` |
+| U52 | Replace Face on a curved face or with a surface target | `solid.replace_face` takes planar faces and a plane or a parallel face | `detail: true` |
 
 The text of each draft, when it is sent, follows this form:
 
