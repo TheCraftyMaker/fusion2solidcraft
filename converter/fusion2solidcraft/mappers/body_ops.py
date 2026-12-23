@@ -42,15 +42,29 @@ def map_remove(ctx: FeatureContext) -> List[dict]:
     return [{"command": "solid.remove", "params": {"name": ctx.feature["name"], "bodies": names}}]
 
 
-def _new_component(ctx: FeatureContext) -> str:
-    """The name that Fusion gave the new component: the component of the result bodies."""
-    names = {b.get("component") for b in ctx.result_bodies()}
-    name = names.pop() if len(names) == 1 else None
-    if name is None:
+def _new_component_steps(ctx: FeatureContext, params: dict) -> List[dict]:
+    """Fusion leaves the target as it is and puts the result in a new component. solid.combine changes its target, so it
+    works on a copy, which takes the name of the Fusion result body. The Occurrence item of the new component is before
+    the combine, so the component is usually there already and the copy moves into it."""
+    picked = {p.get("component") for p in ctx.body_picks("target") + ctx.body_picks("tools")}
+    made = [b for b in ctx.result_bodies() if b.get("component") not in picked]
+    components = {b.get("component") for b in made}
+    component = components.pop() if len(components) == 1 else None
+    if component is None:
         raise NotMapped("the result of the combine does not name one new component", "solid.combine with new_component")
-    if name in ctx.session.component_names():
-        raise NotMapped(f"SolidCraft already has a component {name}", "solid.combine with new_component")
-    return name
+    taken = set(ctx.session.body_names()) | {params["target"], *params["tools"]}
+    base = made[0]["name"] if len(made) == 1 else params["target"]
+    name, n = base, 2
+    while name in taken:
+        name, n = f"{base} ({n})", n + 1
+    copy = {"name": f"{params['name']} (copy)", "bodies": [params["target"]], "copy": True, "body_names": [name]}
+    join = dict(params, target=name)
+    steps = [{"command": "solid.move", "params": copy}, {"command": "solid.combine", "params": join}]
+    if component in ctx.session.component_names():
+        steps.append({"command": "component.move_bodies", "params": {"bodies": [name], "component": component}})
+    else:
+        join.update(new_component=True, component_name=component)
+    return steps
 
 
 def map_combine(ctx: FeatureContext) -> List[dict]:
@@ -73,8 +87,7 @@ def map_combine(ctx: FeatureContext) -> List[dict]:
     if props["is_keep_tool_bodies"]:
         params["keep_tools"] = True
     if props["is_new_component"]:
-        params["new_component"] = True
-        params["component_name"] = _new_component(ctx)
+        return _new_component_steps(ctx, params)
     return [{"command": "solid.combine", "params": params}]
 
 

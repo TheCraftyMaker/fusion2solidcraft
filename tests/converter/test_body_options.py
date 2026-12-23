@@ -40,14 +40,20 @@ def translation(x, y, z):
 
 # Combine into a new component
 
-def test_combine_into_a_new_component_is_named_as_fusion_names_it(make_bundle):
-    ctx = context(make_bundle, combine(new_component=True), result=result_of("Component2"), bodies=bodymap("t1", "t2"))
-    p = one_step(ctx, "Combine", "solid.combine")
-    assert p["new_component"] is True and p["component_name"] == "Component2" and p["operation"] == "join"
+def test_combine_into_a_new_component_keeps_the_target(make_bundle):
+    """Fusion leaves the target body as it is, and the result body is in the new component."""
+    ctx = context(make_bundle, combine(new_component=True), result=result_of("Body", "Component2"),
+                  bodies=bodymap("t1", "t2"))
+    copy, join = [(s["command"], s["params"]) for s in mapped(ctx, "Combine")]
+    assert copy == ("solid.move", {"name": "Combine1 (copy)", "bodies": ["Body1"], "copy": True,
+                                   "body_names": ["Body1 (2)"]})
+    assert join[0] == "solid.combine" and join[1]["target"] == "Body1 (2)" and join[1]["tools"] == ["Body2"]
+    assert join[1]["new_component"] is True and join[1]["component_name"] == "Component2"
 
 
 @pytest.mark.parametrize("result, reason", [
     (None, "component"),
+    (result_of("Body"), "component"),
     (result_of("A", "B"), "component"),
 ])
 def test_a_new_component_needs_one_name_from_the_result(make_bundle, result, reason):
@@ -56,13 +62,15 @@ def test_a_new_component_needs_one_name_from_the_result(make_bundle, result, rea
         mapped(ctx, "Combine")
 
 
-def test_a_new_component_cannot_take_a_name_that_solidcraft_has(make_bundle):
+def test_a_component_that_solidcraft_has_takes_the_result(make_bundle):
+    """The Occurrence item of the new component is before the combine, so the component is usually there already."""
     session = FakeSession()
     session.components = ["Component2"]
-    ctx = context(make_bundle, combine(new_component=True), result=result_of("Component2"), bodies=bodymap("t1", "t2"),
-                  session=session)
-    with pytest.raises(NotMapped, match="Component2"):
-        mapped(ctx, "Combine")
+    ctx = context(make_bundle, combine(new_component=True), result=result_of("Body", "Component2"),
+                  bodies=bodymap("t1", "t2"), session=session)
+    _, join, move_in = [(s["command"], s["params"]) for s in mapped(ctx, "Combine")]
+    assert "new_component" not in join[1] and "component_name" not in join[1]
+    assert move_in == ("component.move_bodies", {"bodies": ["Body1 (2)"], "component": "Component2"})
 
 
 # Split Body with a tool that is not extended
