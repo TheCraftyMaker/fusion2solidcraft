@@ -155,13 +155,6 @@ def test_a_tilted_torus_falls_back(make_bundle):
         steps_of(context(make_bundle, "Torus", [ring(axis=(1, 0, 0))], NEW), "Torus", [])
     assert "torus" in err.value.reason
 
-
-def test_coil_falls_back(make_bundle):
-    with pytest.raises(NotMapped) as err:
-        steps_of(context(make_bundle, "Coil", box_faces((0, 0, 0), (1, 1, 1)), NEW), "Coil", [])
-    assert err.value.suggestion == "solid.coil"
-
-
 def test_the_ring_of_a_torus_does_not_follow_the_tube_parameter(make_bundle):
     params = [user_param("ring", "40 mm", 4.0, "mm"), model_param("d1", "ring", 4.0, "mm", (1, "MajorDiameter")),
               user_param("tube", "20 mm", 2.0, "mm"), model_param("d2", "tube", 2.0, "mm", (1, "MinorDiameter"))]

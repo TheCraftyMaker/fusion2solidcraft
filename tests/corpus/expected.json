@@ -1152,6 +1152,20 @@
    "proves": {
     "sol-pipe": [3]
    }
+  },
+  "primitives_solids": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "BoxPrimitive1", "status": "converted"},
+    {"index": 1, "name": "CylinderPrimitive1", "status": "converted"},
+    {"index": 2, "name": "SpherePrimitive1", "status": "converted"},
+    {"index": 3, "name": "TorusPrimitive1", "status": "converted"},
+    {"index": 4, "name": "CoilPrimitive1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-primitives": [0, 1, 2, 3],
+    "sol-coil": [4]
+   }
   }
  },
  "refused": {

@@ -67,8 +67,8 @@ not "wrong geometry".
 | Status | Rows |
 | --- | --- |
 | `done` | 53 |
-| `partial` | 37 |
-| `no-export` | 59 |
+| `partial` | 38 |
+| `no-export` | 58 |
 | `no-mapper` | 14 |
 | `no-sc` | 12 |
 | `out` | 7 |
@@ -104,8 +104,8 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-web | Web | - | no | no | `solid.web` | `no-export` |
 | sol-hole | Hole: simple, counterbore, countersink, tapped, tip, extents | - | yes | yes | `solid.hole` | `partial` |
 | sol-thread | Thread: cosmetic or modeled | - | yes | yes | `solid.thread` | `partial` |
-| sol-primitives | Box, Cylinder, Sphere, Torus | - | part | part | `solid.box`, `solid.cylinder`, `solid.sphere`, `solid.torus` | `partial` |
-| sol-coil | Coil: revolutions and height, revolutions and pitch, height and pitch | - | part | no | `solid.coil` | `no-export` |
+| sol-primitives | Box, Cylinder, Sphere, Torus | - | yes | part | `solid.box`, `solid.cylinder`, `solid.sphere`, `solid.torus` | `partial` |
+| sol-coil | Coil: revolutions and height, revolutions and pitch, height and pitch | - | yes | part | `solid.coil` | `partial` |
 | sol-coil-spiral | Coil: spiral | - | no | no | none found | `no-sc` |
 | sol-pipe | Pipe | - | yes | part | `solid.pipe` | `partial` |
 | sol-emboss | Emboss | 10 / 0 + 10 / 0 + 0 | part | part | `solid.emboss` | `partial` |
@@ -223,10 +223,14 @@ Notes:
   No bundle holds a taper pipe thread.
 - **Box, Cylinder, Sphere and Torus.** Fusion gives no sizes and no operation for these features. The add-in records their
   faces after the feature, and the mapper takes the sizes and the operation from them. A size follows a parameter of the
-  feature that has its role and value. The open side of a box gives a number and a warning. A box must be parallel to the
-  model axes, and a torus must be around the Z axis (U44). No bundle holds one of these features. Only unit tests with
-  made-up faces cover them.
-- **Coil.** Fusion does not give the section, the section position or the turn direction of a coil, so each coil falls back.
+  feature that has its role and value. The open side of a box gives a number and a warning. A tilted box and a torus that is
+  not around the Z axis fall back (U44). The bundle `primitives_solids` proves a new body of each. Only unit tests cover a
+  join, a cut and an intersect.
+- **Coil.** Fusion does not give the section, the section position or the turn direction of a coil, so the mapper takes them
+  from the faces. A coil converts when it is around the Z axis, has a circular section and at least one turn, has no taper
+  angle and makes a new body. The bundle `primitives_solids` proves revolutions and height. Only unit tests cover the other
+  two types, a clockwise coil and the section positions inside and outside. A square or triangular section, a taper angle
+  (U46), and a join, cut or intersect fall back.
 - **Pipe.** A pipe with a circular section, solid or hollow, converts along a path of one sketch or of body edges, as a new
   body, join, cut or intersect. A square or triangular section, a distance along the path that stops before its end, a path of
   several sketches and the operation New Component fall back.
