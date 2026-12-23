@@ -7,21 +7,13 @@ from fusion2solidcraft.fallback import apply_fallback
 from fusion2solidcraft.mappers.body_ops import map_combine, map_remove
 from fusion2solidcraft.mcp_client import McpServerExited
 from fusion2solidcraft.parity import hidden_names
-from fallback_support import loss, setup
+from fallback_support import loss, run, setup
 from scshapes import Box, box_cm, box_mm, lumped
 
 WHOLE = Box(0, 0, 0, 30, 10, 5)
 LEFT, RIGHT = Box(0, 0, 0, 10, 10, 5), Box(20, 0, 0, 30, 10, 5)
 FAR = Box(100, 0, 0, 105, 5, 5)
 SKIPPED = "solid 'Body7': not imported: the solid's only face, #27, cannot be made"
-
-
-def run(make_bundle, result, imported, warnings=()):
-    ctx, session, bodies = setup(make_bundle, result=result)
-    session.step_bodies = {b"STEP-4": [box_mm(b) for b in imported]}
-    session.step_warnings = list(warnings)
-    apply_fallback(ctx, "item-4", loss())
-    return ctx, session, bodies
 
 
 def test_the_lumps_of_one_fusion_body_are_all_kept_under_its_name(make_bundle):
@@ -92,6 +84,7 @@ def test_two_bodies_of_one_shape_with_one_skipped_are_not_named(make_bundle):
     assert sorted(session.bodies) == ["Other"]
     assert not bodies.has("ta") and not bodies.has("tc")
     assert "the fallback imported nothing" in ctx.losses[-1].message
+    assert SKIPPED in ctx.losses[-1].message
 
 
 def test_one_body_that_the_result_lists_twice_is_imported_once(make_bundle):

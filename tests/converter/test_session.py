@@ -287,6 +287,14 @@ def test_import_step_pick_removes_a_body_and_names_the_others(fake_session):
     assert seen == [(["X1", "X2"], [])]
 
 
+def test_import_step_pick_gets_the_warnings_of_the_reader(fake_session):
+    warnings = ["solid 'B': not imported: shell #353 has no faces"]
+    fake_session._client.call("flags", {"insert_replies": [{"warnings": warnings}]})
+    seen = []
+    fake_session.import_step(b"x", ["Wall", "Roof"], pick=lambda created, given: seen.append(given))
+    assert seen == [warnings]
+
+
 def test_import_step_pick_that_gives_up_leaves_the_design_unchanged(fake_session):
     class GiveUp(Exception):
         pass

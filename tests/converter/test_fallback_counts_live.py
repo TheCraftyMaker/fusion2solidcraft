@@ -20,6 +20,10 @@ def two_solids(cli, folder):
     return data
 
 
+def without_loop(text, face):
+    return re.sub(r"(#%s\s*=\s*ADVANCED_FACE\s*\(\s*'[^']*'\s*,\s*)\([^)]*\)" % face, r"\1()", text)
+
+
 def with_second_solid_unreadable(data):
     """The STEP with a second solid that the SolidCraft reader cannot build: its shell keeps one face without a loop."""
     text = data.decode("latin-1")
@@ -27,8 +31,15 @@ def with_second_solid_unreadable(data):
     faces = re.search(r"#%s\s*=\s*CLOSED_SHELL\s*\(\s*'[^']*'\s*,\s*\(([^)]*)\)" % shell, text)
     face = faces.group(1).split(",")[0].strip()
     text = text[:faces.start(1)] + face + text[faces.end(1):]
-    text = re.sub(r"(#%s\s*=\s*ADVANCED_FACE\s*\(\s*'[^']*'\s*,\s*)\([^)]*\)" % face[1:], r"\1()", text)
-    return text.encode("latin-1")
+    return without_loop(text, face[1:]).encode("latin-1")
+
+
+def with_second_solid_open(data):
+    """The STEP with a second solid that the SolidCraft reader imports as surfaces: one of its faces has no loop."""
+    text = data.decode("latin-1")
+    shell = re.findall(r"MANIFOLD_SOLID_BREP\s*\(\s*'[^']*'\s*,\s*#(\d+)", text)[1]
+    face = re.search(r"#%s\s*=\s*CLOSED_SHELL\s*\(\s*'[^']*'\s*,\s*\(\s*#(\d+)" % shell, text).group(1)
+    return without_loop(text, face).encode("latin-1")
 
 
 def bundle_of(make_bundle, result, step, export):
@@ -55,3 +66,15 @@ def test_live_a_solid_that_solidcraft_cannot_read_costs_only_its_body(solidcraft
         assert session.body_names() == ["A"]
         assert not report.final_check["ok"]
         assert any("C (token tc)" in w for w in report.warnings), report.warnings
+        assert "solid 'B': not imported: " in report.items[0]["losses"][-1].message
+
+
+@pytest.mark.solidcraft
+def test_live_a_solid_that_comes_in_as_surfaces_is_reported(solidcraft_cli, make_bundle, tmp_path):
+    data = two_solids(solidcraft_cli, tmp_path)
+    result = [box_cm("ta", "A", LEFT), box_cm("tc", "C", RIGHT)]
+    path = bundle_of(make_bundle, result, with_second_solid_open(data), data)
+    with converted_live(solidcraft_cli, path) as (session, report):
+        assert session.body_names() == ["A", "C"]
+        message = report.items[0]["losses"][-1].message
+        assert "solid 'B': imported as surfaces: " in message and "solid 'B': left out: face #" in message
