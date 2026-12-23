@@ -1209,6 +1209,45 @@
     {"index": 3, "name": "Draft1", "status": "fallback"}
    ],
    "proves": {}
+  },
+  "body_options": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Split1", "status": "converted"},
+    {"index": 4, "name": "Sketch3", "status": "sketch"},
+    {"index": 5, "name": "Extrude2", "status": "converted"},
+    {"index": 6, "name": "Sketch4", "status": "sketch"},
+    {"index": 7, "name": "Split2", "status": "converted"},
+    {"index": 8, "name": "Sketch5", "status": "sketch"},
+    {"index": 9, "name": "Extrude3", "status": "converted"},
+    {"index": 10, "name": "Sketch6", "status": "sketch"},
+    {"index": 11, "name": "Extrude4", "status": "converted"},
+    {"index": 12, "name": "Split3", "status": "converted"},
+    {"index": 13, "name": "Sketch7", "status": "sketch"},
+    {"index": 14, "name": "Extrude5", "status": "converted"},
+    {"index": 15, "name": "Sketch8", "status": "sketch"},
+    {"index": 16, "name": "Extrude6", "status": "converted"},
+    {"index": 17, "name": "Split4", "status": "converted"},
+    {"index": 18, "name": "Sketch9", "status": "sketch"},
+    {"index": 19, "name": "Extrude7", "status": "converted"},
+    {"index": 20, "name": "Sketch10", "status": "sketch"},
+    {"index": 21, "name": "Extrude8", "status": "converted"},
+    {"index": 22, "name": " Component1:1", "status": "converted"},
+    {"index": 23, "name": "Combine1", "status": "converted"},
+    {"index": 24, "name": "Sketch11", "status": "sketch"},
+    {"index": 25, "name": "Extrude9", "status": "converted"},
+    {"index": 26, "name": "Sketch12", "status": "sketch"},
+    {"index": 27, "name": "Extrude10", "status": "converted"},
+    {"index": 28, "name": " Component2:1", "status": "converted"},
+    {"index": 29, "name": "Combine1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-combine-new-component": [23, 29],
+    "sol-split-body-open": [3, 7, 12, 17]
+   }
   }
  },
  "refused": {

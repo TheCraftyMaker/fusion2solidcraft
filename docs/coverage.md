@@ -66,10 +66,10 @@ not "wrong geometry".
 
 | Status | Rows |
 | --- | --- |
-| `done` | 55 |
+| `done` | 57 |
 | `partial` | 37 |
 | `no-export` | 56 |
-| `no-mapper` | 14 |
+| `no-mapper` | 12 |
 | `no-sc` | 13 |
 | `out` | 7 |
 | Total | 182 |
@@ -128,13 +128,13 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-draft-parting-line | Draft: parting line, two sides, symmetric | - | yes | part | `solid.parting_draft` (both sides of a plane) | `no-sc` |
 | sol-scale | Scale: uniform and non-uniform | - | yes | yes | `solid.scale` | `done` |
 | sol-combine | Combine: join, cut, intersect, keep tools | 7 / 4 + 2 / 2 + 2 / 1 | yes | yes | `solid.combine` | `done` |
-| sol-combine-new-component | Combine: into a new component | - | yes | no | not checked | `no-mapper` |
+| sol-combine-new-component | Combine: into a new component | - | yes | yes | `solid.combine`, `component.move_bodies` | `done` |
 | sol-split-body | Split Body: face, body, sketch curve, tool extended | 20 / 17 + 17 / 15 + 10 / 8 | yes | yes | `solid.split_body` | `done` |
-| sol-split-body-open | Split Body: tool not extended | 0 + 0 + 1 / 0 | yes | part | `solid.split_body` `tool_sheet: faces` | `partial` |
+| sol-split-body-open | Split Body: tool not extended | 0 + 0 + 1 / 0 | yes | yes | `solid.split_body` `extend: false`, `tool_sheet` | `done` |
 | sol-split-face | Split Face | - | yes | part | `solid.split_face` | `partial` |
 | sol-silhouette | Silhouette Split | - | no | no | none found | `no-sc` |
 | sol-move-bodies | Move: bodies | 2 / 2 + 1 / 1 + 0 | yes | yes | `solid.move` | `done` |
-| sol-move-other | Move: faces, sketches or components | - | part | no | `solid.transform_face`, `occurrence.move` | `no-mapper` |
+| sol-move-other | Move: faces, sketches or components | - | part | part | `solid.transform_face` | `partial` |
 | sol-copy-paste | Copy and Paste body | 1 / 1 + 0 + 0 | yes | yes | `solid.move` `copy` | `done` |
 | sol-remove | Remove | 24 / 24 + 24 / 24 + 18 / 18 | yes | yes | `solid.remove` | `done` |
 | sol-delete-face | Delete Face | 13 / 1 + 13 / 1 + 1 / 0 | yes | part | `face.delete` | `partial` |
@@ -159,6 +159,15 @@ Each of them already has a row. Together the three designs add counts and no new
 
 Notes:
 
+- **Combine, Split Body and Move.** Fusion keeps the target of a combine into a new component and puts the result in the
+  component. The mapper combines a copy of the target and moves it there with `component.move_bodies`. A result of
+  several bodies falls back, because only the copy has a known name.
+  A split with a sketch curve that is not extended uses `extend: false`. SolidCraft refuses it when the curve does not cut
+  through the body. A surface body cuts as a whole sheet. A solid cuts as a cut and an intersect with a copy of the target.
+  The bundle `body_options` proves these options.
+  A move of faces goes to `solid.transform_face`. Only unit tests cover it: the Fusion API refuses a face move in a fixture
+  script (`InternalValidationError : featVec.size() > 0`). A Move feature holds bodies or faces only. A sketch move is part
+  of the sketch geometry, and a component move is a captured position (`sol-snapshot`).
 - **Extrude.** The add-in records the targets of a to-object extent and of a from-object start, their offsets, the taper
   angles, and the wall location and thickness of a thin extrude. The bundles `extrude_to`, `extrude_taper`, `extrude_thin` and
   `extrude_other` prove the options that convert. These cases fall back:
