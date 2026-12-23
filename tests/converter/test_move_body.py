@@ -29,7 +29,7 @@ def test_move_of_several_bodies(make_bundle):
 
 @pytest.mark.parametrize("feature, reason", [
     (move(None), "transform"),
-    (move(translation(1, 0, 0), [{"kind": "face", "role": "inputs", "body_token": "t1", "point_cm": [0, 0, 0]}]),
+    (move(translation(1, 0, 0), [{"kind": "occurrence", "role": "inputs", "name": "A:1", "component": "A"}]),
      "bodies"),
     (move(translation(1, 0, 0), []), "bodies"),
 ])

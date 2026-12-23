@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import replace
 from typing import List, Optional, Set, Tuple
@@ -11,6 +12,11 @@ from .item_component import expected_in_world
 from .mappers.derive import step_body_names
 from .result_match import identify
 from .session import ImportRefused
+
+# SolidCraft's warning about a solid that did not come in whole: its name, or its STEP id when it has no name, and then
+# what happened to it. The name can hold any text, so the pattern reads the words after it.
+_NOT_WHOLE = re.compile(r"solid (?:'.*'|#\d+): (not imported|imported as surfaces|left out): ")
+_SKIPPED = "not imported"
 
 
 class NothingCertain(Exception):
@@ -48,6 +54,8 @@ def import_results(ctx, result_bodies: List[dict], found: List[Tuple[str, str]])
     else:
         if match.pieces is None:
             _bind_in_order(ctx, listed, names, final)
+            if match.not_whole:
+                note_fallback(ctx, "; ".join(match.not_whole))
         else:
             _bind_identified(ctx, listed, match, final)
 
@@ -59,15 +67,16 @@ class _Match:
         self.ctx, self.listed, self.names, self.copies = ctx, listed, names, copies
         self.solids = len(step_body_names(data))
         self.pieces: Optional[List[List[str]]] = None
-        self.skipped: List[str] = []
+        self.not_whole: List[str] = []
         self.created: List[str] = []
 
     def pick(self, created: List[str], warnings: List[str]) -> Optional[List[Optional[str]]]:
         """The name of each imported body, or None for a body to remove. None for all of it when one body came in for
         each listed body, no solid was skipped and the STEP holds no more solids than the result lists."""
         self.created = list(created)
-        self.skipped = [w for w in warnings if "not imported" in w]
-        if not self.skipped and len(created) == len(self.listed) == sum(self.copies) and self.solids <= len(created):
+        self.not_whole = [w for w in warnings if _NOT_WHOLE.match(w)]
+        skipped = any(_NOT_WHOLE.match(w).group(1) == _SKIPPED for w in self.not_whole)
+        if not skipped and len(created) == len(self.listed) == sum(self.copies) and self.solids <= len(created):
             return None
         measured = self.ctx.session.measure(created)["bodies"] if created else []
         # measure reports world coordinates, and the boxes of the result are in the frame of their component.
@@ -75,7 +84,7 @@ class _Match:
         self.pieces = identify(world, self.copies, measured)
         if not any(self.pieces):
             raise NothingCertain("; ".join([f"SolidCraft made {len(created)} bodies for the {len(self.listed)} of "
-                                            "Fusion's result, and none of them is certainly one of those", *self.skipped]))
+                                            "Fusion's result, and none of them is certainly one of those", *self.not_whole]))
         wanted = {}
         used = set(self.ctx.session.body_names()) | set(self.names)
         for name, pieces in zip(self.names, self.pieces):
@@ -128,7 +137,7 @@ def _bind_identified(ctx, listed: List[dict], match: _Match, final: List[Optiona
     if removed:
         notes.append(f"removed {removed} imported {'body' if removed == 1 else 'bodies'} that could not be identified "
                      "as a body of Fusion's result")
-    notes += match.skipped
+    notes += match.not_whole
     if notes:
         note_fallback(ctx, "; ".join(notes))
 

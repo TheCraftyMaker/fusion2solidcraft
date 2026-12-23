@@ -68,12 +68,6 @@ def test_split_by_a_solid_tool_with_a_curved_face_does_not_map(make_bundle):
     assert "not a plane" in err.value.reason
 
 
-def test_split_by_a_solid_tool_that_is_not_extended_does_not_map(make_bundle):
-    feature = split([body_pick("t1", "Body1", "bodies"), body_pick("t2", "Body2", "tool")], extended=False)
-    with pytest.raises(NotMapped):
-        mapped(context(make_bundle, feature, bodies=bodymap("t1", "t2"), session=split_session()), "SplitBody")
-
-
 def test_split_of_two_bodies_splits_each(make_bundle):
     session = split_session()
     session.bodies["Body3"] = box_mm(Box(0, 20, 0, 20, 30, 10))

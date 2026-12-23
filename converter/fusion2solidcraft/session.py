@@ -136,7 +136,7 @@ class SolidCraftSession:
         try:
             reply = self._insert_sound(data, component, body_index)
             created = reply.get("created_bodies", [])
-            chosen = pick(created, (reply.get("step_import") or {}).get("warnings") or []) if pick else None
+            chosen = pick(created, reply.get("warnings") or []) if pick else None
             if chosen is None:
                 if len(created) != len(names):
                     raise ValueError(f"the STEP data holds {len(created)} bodies but {len(names)} names were given")

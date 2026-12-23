@@ -38,7 +38,8 @@ The report is a JSON file. It holds these keys:
 - `counts`, `efficiency`, and `solid_efficiency`: the number of items for each status, and the share of items that converted.
 - `final_check`: the compare with `export.step`, with `ok`, `reasons`, and `notes`.
 - `warnings`: the conversion rules that the converter turned off, and the items where the fallback imported nothing, left out a body
-  or made more than one body from a Fusion body.
+  or made more than one body from a Fusion body. When SolidCraft skips a solid of the fallback or imports it as surfaces, the
+  warning and the loss of the item give SolidCraft's message, which names the solid.
   It also holds the face and edge count differences of each feature that passed the shape compare, and each sketch,
   fallback body or derived body that has a different name in SolidCraft.
 - `error`: the reason, when the conversion stopped.
