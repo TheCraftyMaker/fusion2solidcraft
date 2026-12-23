@@ -1,6 +1,9 @@
 """Fusion gives no sizes for a primitive feature, so its record holds the geometry of its faces."""
 from ..common import iterate, point, short_type
 
+# Fusion fills the faces of a feature only with the marker after it.
+READ_AFTER = ("Box", "Cylinder", "Sphere", "Torus", "Coil")
+
 _SURFACE_ATTRS = (("origin", "origin_cm"), ("axis", "axis"))
 _CIRCLES = ("Circle3D", "Arc3D")
 

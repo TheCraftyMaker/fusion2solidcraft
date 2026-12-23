@@ -37,15 +37,15 @@ def test_a_new_box(make_bundle):
 
 
 def test_box_sizes_follow_the_parameters(make_bundle):
-    params = [user_param("wall", "20 mm", 2.0, "mm"), model_param("d1", "wall", 2.0, "mm", (1, "AlongLength")),
-              model_param("d2", "wall * 2", 3.0, "mm", (1, "AlongWidth"))]
+    params = [user_param("wall", "20 mm", 2.0, "mm"), model_param("d1", "wall", 2.0, "mm", (1, "DistanceY")),
+              model_param("d2", "wall * 2", 3.0, "mm", (1, "DistanceX"))]
     p = one_step(context(make_bundle, "Box", box_faces((0, 0, 0), (2, 3, 4)), NEW, params=params), "Box", "solid.box")
     assert (p["length"], p["width"], p["height"]) == ("wall", "wall * 2", "40 mm")
 
 
 def test_two_parameters_of_one_value_give_the_number(make_bundle):
     params = [user_param("a", "20 mm", 2.0, "mm"), user_param("b", "20 mm", 2.0, "mm"),
-              model_param("d1", "a", 2.0, "mm", (1, "AlongLength")), model_param("d2", "b", 2.0, "mm", (1, "AlongWidth"))]
+              model_param("d1", "a", 2.0, "mm", (1, "DistanceX")), model_param("d2", "b", 2.0, "mm", (1, "DistanceY"))]
     ctx = context(make_bundle, "Box", box_faces((0, 0, 0), (2, 2, 4)), NEW, params=params)
     p = one_step(ctx, "Box", "solid.box")
     assert p["length"] == p["width"] == "20 mm"
@@ -143,8 +143,8 @@ def ring(axis=(0, 0, 1), inward=False):
 
 
 def test_a_torus(make_bundle):
-    params = [user_param("ring", "100 mm", 10.0, "mm"), model_param("d1", "ring", 10.0, "mm", (1, "Diameter")),
-              user_param("tube", "20 mm", 2.0, "mm"), model_param("d2", "tube", 2.0, "mm", (1, "SectionDiameter"))]
+    params = [user_param("ring", "100 mm", 10.0, "mm"), model_param("d1", "ring", 10.0, "mm", (1, "MajorDiameter")),
+              user_param("tube", "20 mm", 2.0, "mm"), model_param("d2", "tube", 2.0, "mm", (1, "MinorDiameter"))]
     p = one_step(context(make_bundle, "Torus", [ring()], NEW, params=params), "Torus", "solid.torus")
     assert p == {"name": "Torus1", "center": [0.0, 0.0, 0.0], "major": "(ring) / 2", "minor": "(tube) / 2",
                  "operation": "new", "body_name": "Body1"}
@@ -160,3 +160,40 @@ def test_coil_falls_back(make_bundle):
     with pytest.raises(NotMapped) as err:
         steps_of(context(make_bundle, "Coil", box_faces((0, 0, 0), (1, 1, 1)), NEW), "Coil", [])
     assert err.value.suggestion == "solid.coil"
+
+
+def test_the_ring_of_a_torus_does_not_follow_the_tube_parameter(make_bundle):
+    params = [user_param("ring", "40 mm", 4.0, "mm"), model_param("d1", "ring", 4.0, "mm", (1, "MajorDiameter")),
+              user_param("tube", "20 mm", 2.0, "mm"), model_param("d2", "tube", 2.0, "mm", (1, "MinorDiameter"))]
+    f = face("Torus", (3, 0, 0), (1, 0, 0), origin_cm=[0, 0, 0], axis=[0, 0, 1], radius_cm=2.0, minor_radius_cm=1.0)
+    p = one_step(context(make_bundle, "Torus", [f], NEW, params=params), "Torus", "solid.torus")
+    assert (p["major"], p["minor"]) == ("(ring) / 2", "(tube) / 2")
+
+
+def test_a_hole_as_long_as_it_is_wide_keeps_its_height_a_number(make_bundle):
+    params = [user_param("d", "20 mm", 2.0, "mm"), model_param("d1", "d", 2.0, "mm", (1, "Diameter")),
+              model_param("d2", "50 mm", 5.0, "mm", (1, "Height"))]
+    ctx = joined(make_bundle, "Cylinder", [side(inward=True)], 100000.0, 90000.0)
+    ctx = context(make_bundle, "Cylinder", [side(inward=True)], ctx.result_bodies(), params=params, bodies=ctx.bodies,
+                  session=ctx.session)
+    p = one_step(ctx, "Cylinder", "solid.cylinder")
+    assert (p["diameter"], p["height"]) == ("d", "20 mm")
+    assert any("height" in w for w in ctx.warnings)
+
+
+def test_the_open_axis_of_a_box_is_not_linked(make_bundle):
+    params = [user_param("w", "40 mm", 4.0, "mm"), model_param("d1", "w", 4.0, "mm", (1, "DistanceZ"))]
+    faces = box_faces((0, 0, 0), (2, 3, 4), inward=True, skip=[(2, 1)])
+    ctx = joined(make_bundle, "Box", faces, 100000.0, 76000.0)
+    ctx = context(make_bundle, "Box", faces, ctx.result_bodies(), params=params, bodies=ctx.bodies, session=ctx.session)
+    assert one_step(ctx, "Box", "solid.box")["height"] == "40 mm"
+    assert any("height" in w for w in ctx.warnings)
+
+
+def test_a_cut_also_targets_the_body_that_it_removes_and_no_other(make_bundle):
+    faces = box_faces((0, 0, 0), (2, 3, 4), inward=True, skip=[(2, 1)])
+    ctx = joined(make_bundle, "Box", faces, 100000.0, 76000.0)
+    ctx.bodies.bind("t2", "Chip")
+    ctx.bodies.bind("t3", "Bystander")
+    ctx.bundle.body_gone_after = lambda token, index: token == "t2"
+    assert one_step(ctx, "Box", "solid.box")["targets"] == ["Plate", "Chip"]

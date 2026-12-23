@@ -1,4 +1,4 @@
-"""Coil: it falls back. The add-in records its faces, and the sizes of a coil are in its model parameters."""
+"""Coil: it falls back. The Fusion API does not give the section, the section position or the turn direction of a coil."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ from ..context import FeatureContext, NotMapped
 
 
 def map_coil(ctx: FeatureContext) -> List[dict]:
-    raise NotMapped(f"the coil {ctx.feature['name']} is not converted", "solid.coil")
+    raise NotMapped(f"Fusion does not give the section or the turn direction of the coil {ctx.feature['name']}",
+                    "solid.coil")
 
 
 def register(mappers: dict) -> None:

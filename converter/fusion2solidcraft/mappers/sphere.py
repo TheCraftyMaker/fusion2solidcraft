@@ -16,7 +16,7 @@ def map_sphere(ctx: FeatureContext) -> List[dict]:
     centre, radius = faces[0]["origin_cm"], faces[0]["radius_cm"]
     if any(abs(f["radius_cm"] - radius) > TOL_CM or math.dist(f["origin_cm"], centre) > TOL_CM for f in faces[1:]):
         raise NotMapped("the faces of the sphere are not on one sphere", COMMAND)
-    params = {"name": ctx.feature["name"], "center": point_mm(centre), "diameter": size(ctx, 2 * radius)}
+    params = {"name": ctx.feature["name"], "center": point_mm(centre), "diameter": size(ctx, "diameter", 2 * radius, ("Diameter",))}
     params.update(bodies_and_operation(ctx, faces, lambda f: dot(f["normal"], minus(f["point_cm"], centre)) < 0))
     return [{"command": COMMAND, "params": params}]
 

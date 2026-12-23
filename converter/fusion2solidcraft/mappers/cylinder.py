@@ -64,7 +64,8 @@ def map_cylinder(ctx: FeatureContext) -> List[dict]:
         return dot(face["normal"], _radial(face["point_cm"], origin, axis)) < 0
 
     params = {"name": ctx.feature["name"], "base": point_mm([o + low * a for o, a in zip(origin, axis)]),
-              "axis": _axis_field(axis), "diameter": size(ctx, 2 * radius), "height": size(ctx, high - low)}
+              "axis": _axis_field(axis), "diameter": size(ctx, "diameter", 2 * radius, ("Diameter",)),
+              "height": size(ctx, "height", high - low, ("Height",))}
     params.update(bodies_and_operation(ctx, faces, inward))
     return [{"command": COMMAND, "params": params}]
 

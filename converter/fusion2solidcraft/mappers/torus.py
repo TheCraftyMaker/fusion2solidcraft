@@ -6,7 +6,7 @@ import math
 from typing import List
 
 from ..context import FeatureContext, NotMapped
-from .primitive_common import HALF, SAME, TOL_CM, bodies_and_operation, dot, faces_of, minus, point_mm, size
+from .primitive_common import TOL_CM, bodies_and_operation, dot, faces_of, minus, point_mm, size
 
 COMMAND = "solid.torus"
 
@@ -29,8 +29,8 @@ def map_torus(ctx: FeatureContext) -> List[dict]:
         return dot(face["normal"], minus(face["point_cm"], ring)) < 0
 
     # major is the radius of the ring, and minor the radius of the tube.
-    params = {"name": ctx.feature["name"], "center": point_mm(centre), "major": size(ctx, major, (SAME, HALF)),
-              "minor": size(ctx, minor, (SAME, HALF))}
+    params = {"name": ctx.feature["name"], "center": point_mm(centre), "major": size(ctx, "major radius", major, ("MajorDiameter",), 0.5),
+              "minor": size(ctx, "minor radius", minor, ("MinorDiameter",), 0.5)}
     params.update(bodies_and_operation(ctx, faces, inward))
     return [{"command": COMMAND, "params": params}]
 

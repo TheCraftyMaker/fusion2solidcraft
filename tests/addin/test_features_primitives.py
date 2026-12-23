@@ -2,8 +2,9 @@
 import pytest
 
 import fusion as fx
+import fusion_rollback as fr
 from feature_support import check_schema, param
-from fusion_bundle_export.export_features import read_feature
+from fusion_bundle_export.export_features import export_features, read_feature
 
 
 def circle(center, radius):
@@ -94,3 +95,14 @@ def test_hollow_square_pipe_record():
     p = record["properties"]
     assert p["section_type"] == "Square" and p["section_thickness"]["value"] == pytest.approx(0.1)
     assert [(k["kind"], k["role"]) for k in record["picks"]] == [("body", "participant")]
+
+
+def test_the_faces_are_read_with_the_marker_after_the_feature():
+    top = plane((1, 1, 2), (0, 0, 1), ((0, 0, 2), (2, 3, 2)))
+    box = fr.RolledFeature("BoxFeature", gates={"faces": "after"}, faces=fx.Coll([top]))
+    design = fr.open_design([("Box1", box)])
+    writer = fx.FakeWriter()
+    assert export_features(design, writer, lambda *a: True) is True
+    props = writer.members["designs/root/features/0.json"]["properties"]
+    assert [f["surface"] for f in props["faces"]] == ["Plane"] and "read_errors" not in props
+    assert design.timeline.markerPosition == 1
