@@ -32,7 +32,7 @@ def map_box(ctx: FeatureContext) -> List[dict]:
         length = high[axis] - low[axis]
         params[field] = (size(ctx, field, length, ROLES) if _closed(faces, axis)
                          else number_size(ctx, field, cm_to_mm(length), "an open side hides"))
-    params.update(bodies_and_operation(ctx, faces, lambda f: dot(f["normal"], minus(centre, f["point_cm"])) > 0))
+    params.update(bodies_and_operation(ctx, faces, lambda f: dot(f["normal"], minus(centre, f["point_cm"])) > 0, low + high))
     return [{"command": COMMAND, "params": params}]
 
 

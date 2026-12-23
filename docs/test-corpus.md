@@ -52,7 +52,7 @@ Each row is one script. "Rows" names the rows of `docs/coverage.md` that the des
 | `make_extrude_taper` | Tapered extrudes: both signs, two sides, symmetric, with a start offset, as a cut | Extrude |
 | `make_extrude_thin` | Thin extrudes: each wall location, closed and open profiles, two sides, join and cut | Extrude |
 | `make_extrude_other` | Surface extrudes; several sketches; a text with a circle; a new component | Extrude |
-| `make_primitives` | Box, cylinder, sphere, torus, coil, pipe | Primitives, Coil, Pipe |
+| `make_primitives` | Pipes along a sketch path: solid, hollow and a cut | Pipe |
 | `make_rib_web` | A rib and a web in a shelled box; a plastic boss | Rib, Web, Boss |
 | `make_draft_scale` | Draft from a fixed plane; uniform and non-uniform scale; split face; replace face | Draft, Scale, faces |
 | `make_fillet_options` | Variable, chord-length, G2 and setback fillets; a full round; a rule fillet | Fillet |

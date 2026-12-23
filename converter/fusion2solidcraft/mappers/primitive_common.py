@@ -1,15 +1,16 @@
-"""What the mappers of Box, Cylinder, Sphere and Torus share.
+"""What the mappers of Box, Cylinder, Sphere, Torus and Coil share.
 
 Fusion gives no sizes and no operation for a primitive feature. The mapper takes the sizes from the faces of the record and
 links a size to a model parameter of the feature that has the role of the size and the same value. The operation follows
-from the faces: faces that point into the primitive make a cut of the bodies that Fusion changes or removes. Else a feature
-that touches no earlier body makes a new one, and a feature that touches one joins it when its volume grows and intersects
+from the faces: faces that point into the primitive make a cut of the bodies that Fusion changes or removes. A cut that
+removes a body converts only when the faces of a box enclose that body, because an open side can hide a part of the tool.
+Else a feature that touches no earlier body makes a new one, and a feature that touches one joins it when its volume grows and intersects
 it when its volume shrinks.
 """
 
 from __future__ import annotations
 
-from typing import Callable, Dict, List
+from typing import Callable, Dict, List, Optional
 
 from ..context import FeatureContext, NotMapped, ensure_complete
 from ..units import cm_to_mm
@@ -17,6 +18,8 @@ from .feature_bodies import feature_bodies
 
 TOL_CM = 1e-6
 TOL_MM = 1e-5
+# A recorded bounding box agrees with the faces within this.
+BOX_CM = 1e-4
 
 
 def faces_of(ctx: FeatureContext, kind: str, command: str, surfaces: tuple) -> List[dict]:
@@ -71,8 +74,37 @@ def number_size(ctx: FeatureContext, field: str, value_mm: float, why: str) -> s
     return number(value_mm)
 
 
-def bodies_and_operation(ctx: FeatureContext, faces: List[dict], inward: Callable[[dict], bool]) -> Dict[str, object]:
-    """The operation field and the body fields. `inward` says whether a face points into the primitive."""
+def _recorded_box(ctx: FeatureContext, token: str) -> Optional[list]:
+    """The bounding box of the body in the last result record before this item, in cm."""
+    for index in range(ctx.index - 1, -1, -1):
+        for body in (ctx.bundle.result(index) or {}).get("bodies", []):
+            if body["token"] == token:
+                return body["bbox_cm"]
+    return None
+
+
+def _encloses(tool: Optional[list], box: Optional[list]) -> bool:
+    return bool(tool and box) and all(tool[i] - BOX_CM <= box[i] and box[i + 3] <= tool[i + 3] + BOX_CM
+                                      for i in range(3))
+
+
+def _removed_bodies(ctx: FeatureContext, names: List[str], tool: Optional[list]) -> List[str]:
+    """The names of the bodies, other than `names`, that the cut removes completely. Fusion's result lacks them, so
+    they are targets too. Raises NotMapped when `tool` does not enclose one of them."""
+    removed = [(token, name) for token, name in ctx.bodies.items()
+               if name not in names and ctx.bundle.body_gone_after(token, ctx.index)]
+    left = [name for token, name in removed if not _encloses(tool, _recorded_box(ctx, token))]
+    if left:
+        ctx.used_up.extend(token for token, _ in removed)
+        raise NotMapped(f"Fusion removes {', '.join(left)}, and the faces do not show that the tool reaches all of it",
+                        "solid.combine")
+    return [name for _, name in removed]
+
+
+def bodies_and_operation(ctx: FeatureContext, faces: List[dict], inward: Callable[[dict], bool],
+                         tool: Optional[list] = None) -> Dict[str, object]:
+    """The operation field and the body fields. `inward` says whether a face points into the primitive, and `tool` is
+    the box that a cut fills, when the faces give one."""
     sides = {inward(f) for f in faces}
     if len(sides) != 1:
         raise NotMapped("some faces of the primitive point into it and some out of it", "solid.combine")
@@ -80,9 +112,7 @@ def bodies_and_operation(ctx: FeatureContext, faces: List[dict], inward: Callabl
     known = [b for b in result if ctx.bodies.has(b["token"])]
     names = [ctx.bodies.sc_name(b["token"]) for b in known]
     if sides.pop():
-        # Fusion's result lacks a body that the cut removes completely, so that body is a target too.
-        names += [name for token, name in ctx.bodies.items()
-                  if name not in names and ctx.bundle.body_gone_after(token, ctx.index)]
+        names += _removed_bodies(ctx, names, tool)
         if not names:
             raise NotMapped("no body that the cut changes is known", "solid.combine")
         return {"operation": "cut", "targets": names}

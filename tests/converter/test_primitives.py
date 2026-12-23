@@ -2,6 +2,8 @@
 import pytest
 
 from fusion2solidcraft.context import BodyMap, NotMapped
+from fusion2solidcraft.fallback import apply_fallback
+from fusion2solidcraft.report import Loss
 from mapper_support import against, steps_of
 from primitive_support import box_faces, context, face
 from scbundles import model_param, user_param
@@ -184,9 +186,39 @@ def test_the_open_axis_of_a_box_is_not_linked(make_bundle):
 
 
 def test_a_cut_also_targets_the_body_that_it_removes_and_no_other(make_bundle):
-    faces = box_faces((0, 0, 0), (2, 3, 4), inward=True, skip=[(2, 1)])
-    ctx = joined(make_bundle, "Box", faces, 100000.0, 76000.0)
-    ctx.bodies.bind("t2", "Chip")
-    ctx.bodies.bind("t3", "Bystander")
-    ctx.bundle.body_gone_after = lambda token, index: token == "t2"
+    ctx = cut_that_removes(make_bundle, "Box", box_faces((0, 0, 0), (2, 3, 4), inward=True, skip=[(2, 1)]),
+                           Box(1, 1, 1, 6, 6, 6))
     assert one_step(ctx, "Box", "solid.box")["targets"] == ["Plate", "Chip"]
+
+
+def cut_that_removes(make_bundle, kind, faces, chip):
+    """A cut of the body "Plate" after which Fusion no longer has the body "Chip" (token t2, its box in mm)."""
+    before = joined(make_bundle, kind, faces, 100000.0, 76000.0)
+    before.bodies.bind("t2", "Chip")
+    before.bodies.bind("t3", "Bystander")
+    ctx = context(make_bundle, kind, faces, before.result_bodies(), earlier=[box_cm("t2", "Chip", chip)],
+                  bodies=before.bodies, session=before.session)
+    ctx.bundle.body_gone_after = lambda token, index: token == "t2"
+    return ctx
+
+
+@pytest.mark.parametrize("kind, faces, chip", [
+    ("Box", box_faces((0, 0, 0), (2, 3, 4), inward=True, skip=[(2, 1)]), Box(100, 0, 0, 105, 5, 5)),
+    ("Cylinder", [side(inward=True)], Box(1, 1, 1, 6, 6, 6)),
+])
+def test_a_cut_that_would_leave_a_removed_body_falls_back(make_bundle, kind, faces, chip):
+    ctx = cut_that_removes(make_bundle, kind, faces, chip)
+    with pytest.raises(NotMapped) as err:
+        steps_of(ctx, kind, [])
+    assert "Chip" in err.value.reason and ctx.used_up == ["t2"]
+
+
+def test_the_fallback_removes_the_body_that_the_cut_removes(make_bundle):
+    ctx = cut_that_removes(make_bundle, "Cylinder", [side(inward=True)], Box(1, 1, 1, 6, 6, 6))
+    ctx.session.bodies.update({"Chip": box_mm(Box(1, 1, 1, 6, 6, 6))})
+    ctx.used_up.append("t2")
+    ctx.session.checkpoint("before")
+    ctx.bodies.checkpoint("before")
+    ctx.bundle.result = lambda index: None
+    apply_fallback(ctx, "before", Loss("fusion/feature.not-supported", 1, "not mapped", None))
+    assert "Chip" not in ctx.session.body_names() and "Chip" in ctx.losses[0].message

@@ -31,14 +31,18 @@ def box_faces(lo, hi, inward=False, skip=()):
 
 
 def context(make_bundle, kind, faces=None, result=None, **fields):
-    """The context of one feature `kind` at timeline index 1. `fields` can give its `props`, its `picks` and the
-    parameters of the bundle as `params`."""
+    """The context of one feature `kind` at timeline index 1. `fields` can give its `props`, its `picks`, the
+    parameters of the bundle as `params` and the result bodies of an item before it as `earlier`."""
     body = dict(fields.pop("props", {}))
     params, picks = list(fields.pop("params", ())), list(fields.pop("picks", ()))
     if faces is not None:
         body["faces"] = faces
     feature = {"index": 1, "name": kind + "1", "type": kind, "properties": body, "picks": picks}
-    path = make_bundle([timeline_item(1, kind + "1", kind)], features={1: feature},
-                       results={1: result} if result is not None else None, parameters=params)
+    items, earlier = [timeline_item(1, kind + "1", kind)], fields.pop("earlier", None)
+    results = {} if result is None else {1: result}
+    if earlier is not None:
+        items.insert(0, timeline_item(0, "Extrude1", "Extrude"))
+        results[0] = earlier
+    path = make_bundle(items, features={1: feature}, results=results or None, parameters=params)
     fields.setdefault("session", FakeSession())
     return feature_context(load_bundle(path), 1, params=params, **fields)

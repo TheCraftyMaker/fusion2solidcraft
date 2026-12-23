@@ -224,8 +224,8 @@ Notes:
 - **Box, Cylinder, Sphere and Torus.** Fusion gives no sizes and no operation for these features. The add-in records their
   faces after the feature, and the mapper takes the sizes and the operation from them. A size follows a parameter of the
   feature that has its role and value. The open side of a box gives a number and a warning. A tilted box and a torus that is
-  not around the Z axis fall back (U44). The bundle `primitives_solids` proves a new body of each. Only unit tests cover a
-  join, a cut and an intersect.
+  not around the Z axis fall back (U44). The bundle `primitives_solids` proves a new body of each. A cut that removes a body
+  falls back unless the faces of a box enclose that body. Only unit tests cover a join, a cut and an intersect.
 - **Coil.** Fusion does not give the section, the section position or the turn direction of a coil, so the mapper takes them
   from the faces. A coil converts when it is around the Z axis, has a circular section and at least one turn, has no taper
   angle and makes a new body. The bundle `primitives_solids` proves revolutions and height. Only unit tests cover the other

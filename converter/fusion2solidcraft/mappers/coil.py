@@ -100,9 +100,9 @@ def map_coil(ctx: FeatureContext) -> List[dict]:
         raise NotMapped("a coil that joins, cuts or intersects a body is not converted", COMMAND)
     low, high = _caps(faces)
     section = low["circles"][0]["radius_cm"]
+    # The turns come first: a spiral or a part of a turn has no box that gives the axis.
+    turns = _turns(values, high["circles"][0]["center_cm"][2] - low["circles"][0]["center_cm"][2])
     axis, radius = _axis(faces, section)
-    rise = high["circles"][0]["center_cm"][2] - low["circles"][0]["center_cm"][2]
-    turns = _turns(values, rise)
     angle, clockwise = _direction(low, high, axis, turns)
     params = {"name": ctx.feature["name"], "base": point_mm(axis + [low["circles"][0]["center_cm"][2]]),
               "diameter": size(ctx, "diameter", values.get("Diameter", 0.0), ("Diameter",)),
