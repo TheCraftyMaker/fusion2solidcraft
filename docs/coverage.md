@@ -164,6 +164,9 @@ Notes:
   several bodies falls back, because only the copy has a known name.
   A split with a sketch curve that is not extended uses `extend: false`. SolidCraft refuses it when the curve does not cut
   through the body. A surface body cuts as a whole sheet. A solid cuts as a cut and an intersect with a copy of the target.
+  Fusion also cuts with the curves that are joined to the picked sketch curve, and the mapper passes this chain as
+  `curves`. The chain goes through each end that exactly one other curve shares. It includes construction curves and
+  leaves out projected curves. A picked projected curve cuts on its own.
   The bundle `body_options` proves these options.
   A move of faces goes to `solid.transform_face`. Only unit tests cover it: the Fusion API refuses a face move in a fixture
   script (`InternalValidationError : featVec.size() > 0`). A Move feature holds bodies or faces only. A sketch move is part
