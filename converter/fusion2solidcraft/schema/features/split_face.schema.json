@@ -1,0 +1,14 @@
+{
+  "$comment": "Feature type SplitFace: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "SplitFace",
+  "properties": {
+    "$comment": "split_type is a name, or the number of an enum value that the add-in does not know.",
+    "type": "object",
+    "properties": {
+      "split_type": {"type": ["string", "integer", "null"]},
+      "is_splitting_tool_extended": {"type": ["boolean", "null"]},
+      "read_errors": {"type": "array", "items": {"type": "string"}},
+      "unreadable_picks": {"type": "array", "items": {"type": "string"}}
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$comment": "Feature type ReplaceFace: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "ReplaceFace",
+  "properties": {
+    "$comment": "The record has no source faces: Fusion's API gives none.",
+    "type": "object",
+    "properties": {
+      "is_tangent_chain": {"type": ["boolean", "null"]},
+      "read_errors": {"type": "array", "items": {"type": "string"}},
+      "unreadable_picks": {"type": "array", "items": {"type": "string"}}
+    }
+  }
+}
