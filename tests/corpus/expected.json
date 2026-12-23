@@ -1121,6 +1121,95 @@
     "sol-loft": [15]
    }
   },
+  "face_tools_draft_plane": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Draft1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-draft-fixed-plane": [2]
+   }
+  },
+  "face_tools_scale_uniform": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Scale1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-scale": [2]
+   }
+  },
+  "face_tools_scale_xyz": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Scale1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-scale": [2]
+   }
+  },
+  "face_tools_split_plane": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "SplitFace1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-split-face": [3]
+   }
+  },
+  "face_tools_split_line": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "SplitFace1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-split-face": [3]
+   }
+  },
+  "face_tools_replace_face": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "ReplaceFace1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-replace-face": [3]
+   }
+  },
+  "face_tools_parting_one": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Draft1", "status": "fallback"}
+   ],
+   "proves": {}
+  },
+  "face_tools_parting_all": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Draft1", "status": "fallback"}
+   ],
+   "proves": {}
+  },
   "body_options": {
    "final_check_ok": true,
    "items": [

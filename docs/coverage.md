@@ -66,11 +66,11 @@ not "wrong geometry".
 
 | Status | Rows |
 | --- | --- |
-| `done` | 55 |
-| `partial` | 35 |
-| `no-export` | 61 |
+| `done` | 57 |
+| `partial` | 37 |
+| `no-export` | 56 |
 | `no-mapper` | 12 |
-| `no-sc` | 12 |
+| `no-sc` | 13 |
 | `out` | 7 |
 | Total | 182 |
 
@@ -124,21 +124,21 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-shell-both | Shell: equal inside and outside thickness | - | yes | yes | `solid.shell` `direction: both` | `done` |
 | sol-shell-both-unequal | Shell: unequal inside and outside thickness | - | yes | no | `solid.shell` (one thickness only) | `no-sc` |
 | sol-shell-rounded | Shell: rounded | 0 + 0 + 1 / 0 | yes | no | none found | `no-sc` |
-| sol-draft-fixed-plane | Draft: fixed plane, one side | - | no | no | `solid.draft` | `no-export` |
-| sol-draft-parting-line | Draft: parting line, two sides, symmetric | - | no | no | `solid.parting_draft` (all walls, `exclude`) | `no-export` |
-| sol-scale | Scale: uniform and non-uniform | - | no | no | `solid.scale` | `no-export` |
+| sol-draft-fixed-plane | Draft: fixed plane, one side | - | yes | yes | `solid.draft` | `done` |
+| sol-draft-parting-line | Draft: parting line, two sides, symmetric | - | yes | part | `solid.parting_draft` (both sides of a plane) | `no-sc` |
+| sol-scale | Scale: uniform and non-uniform | - | yes | yes | `solid.scale` | `done` |
 | sol-combine | Combine: join, cut, intersect, keep tools | 7 / 4 + 2 / 2 + 2 / 1 | yes | yes | `solid.combine` | `done` |
 | sol-combine-new-component | Combine: into a new component | - | yes | yes | `solid.combine`, `component.move_bodies` | `done` |
 | sol-split-body | Split Body: face, body, sketch curve, tool extended | 20 / 17 + 17 / 15 + 10 / 8 | yes | yes | `solid.split_body` | `done` |
 | sol-split-body-open | Split Body: tool not extended | 0 + 0 + 1 / 0 | yes | yes | `solid.split_body` `extend: false`, `tool_sheet` | `done` |
-| sol-split-face | Split Face | - | no | no | `solid.split_face` | `no-export` |
+| sol-split-face | Split Face | - | yes | part | `solid.split_face` | `partial` |
 | sol-silhouette | Silhouette Split | - | no | no | none found | `no-sc` |
 | sol-move-bodies | Move: bodies | 2 / 2 + 1 / 1 + 0 | yes | yes | `solid.move` | `done` |
 | sol-move-other | Move: faces, sketches or components | - | part | part | `solid.transform_face` | `partial` |
 | sol-copy-paste | Copy and Paste body | 1 / 1 + 0 + 0 | yes | yes | `solid.move` `copy` | `done` |
 | sol-remove | Remove | 24 / 24 + 24 / 24 + 18 / 18 | yes | yes | `solid.remove` | `done` |
 | sol-delete-face | Delete Face | 13 / 1 + 13 / 1 + 1 / 0 | yes | part | `face.delete` | `partial` |
-| sol-replace-face | Replace Face | - | no | no | `solid.replace_face` (planar targets) | `no-export` |
+| sol-replace-face | Replace Face | - | yes | part | `solid.replace_face` (planar targets) | `partial` |
 | sol-offset-faces | Offset Faces (Press Pull) | 17 / 7 + 17 / 7 + 6 / 4 | yes | part | `solid.offset_face` | `partial` |
 | sol-mirror | Mirror: bodies, features, faces, components | 0 + 0 + 1 / 1 | yes | part | `solid.mirror`, `component.mirror` | `partial` |
 | sol-pattern-rect | Rectangular Pattern | - | yes | part | `solid.pattern.rectangular` | `partial` |
@@ -293,10 +293,18 @@ Notes:
   converts. The bundles `pattern`, `pattern_options` and `mirror` prove the options that convert.
 - **Delete Face.** The mapper does not grow the pick. SolidCraft asks for the whole tangent chain of rounds, and its chain grows
   far beyond the faces that Fusion removes (items 137 and 139).
-- **Draft.** A Fusion parting-line draft drafts the faces that the user picks. `solid.parting_draft` drafts all walls of
-  the body and keeps the faces in `exclude` as drawn. So it can carry a Fusion draft only when the picked faces are all walls
-  of the body except the excluded ones. SolidCraft refuses an excluded face that is tangent to a drafted wall. The add-in
-  records no draft data yet.
+- **Draft.** A fixed-plane draft with one angle converts. Two angles and a symmetric angle fall back. A Fusion draft from a
+  fixed parting line changes one side of the line. `solid.parting_draft` drafts both sides of its plane, so this draft falls
+  back (U11). The mapper still tries `solid.parting_draft` for a parting plane or a planar parting face. It puts the walls
+  that Fusion did not pick in `exclude`, and it keeps the result only when it has Fusion's shape. No corpus item converts this
+  way. A moving parting line and a parting line along curves fall back.
+- **Scale.** Uniform and non-uniform scales of bodies convert. A scale of a sketch or a component falls back.
+- **Split Face.** These tools have a mapping: a plane, the surface of a face, one sketch line along a vector, and all the
+  curves of one sketch. A split to the closest point, a body as the tool and a part of the curves of a sketch fall back (U50,
+  U51). The face to split and a face that is the tool must be planes, cylinders, spheres, cones or tori. The mapper keeps the split
+  only when the areas and centroids of its faces match Fusion's result.
+- **Replace Face.** One planar target and faces of one body convert. A curved face and a surface target fall back (U52).
+  Fusion gives no source faces, so the mapper takes the planar faces whose plane is not in Fusion's result.
 - **Offset Faces.** The mapper takes the faces of one body. A mapping for several bodies (item 73) was tried. The offset of
   -0.05 mm removed ten times less volume than Fusion, so it was not merged.
 - **Derive.** The bodies come in as a STEP import with the loss `derive.base-body`. When the STEP holds more bodies than the

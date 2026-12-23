@@ -18,6 +18,8 @@ HEALTHY = [
     "thread", "thread_internal", "thread_modeled", "thread_modeled_bore",
     "sweep", "sweep_path", "sweep_rail", "sweep_fallback", "sweep_guide",
     "loft", "loft_ends", "loft_guides",
+    "face_tools_draft_plane", "face_tools_scale_uniform", "face_tools_scale_xyz", "face_tools_split_plane",
+    "face_tools_split_line", "face_tools_replace_face", "face_tools_parting_one", "face_tools_parting_all",
 ]
 
 

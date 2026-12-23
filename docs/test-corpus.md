@@ -54,7 +54,7 @@ Each row is one script. "Rows" names the rows of `docs/coverage.md` that the des
 | `make_extrude_other` | Surface extrudes; several sketches; a text with a circle; a new component | Extrude |
 | `make_primitives` | Box, cylinder, sphere, torus, coil, pipe | Primitives, Coil, Pipe |
 | `make_rib_web` | A rib and a web in a shelled box; a plastic boss | Rib, Web, Boss |
-| `make_draft_scale` | Draft from a fixed plane; uniform and non-uniform scale; split face; replace face | Draft, Scale, faces |
+| `make_face_tools` | Draft from a fixed plane and a parting line; uniform and non-uniform scale; split face; replace face | Draft, Scale, faces |
 | `make_fillet_options` | Variable, chord-length, G2 and setback fillets; a full round; a rule fillet | Fillet |
 | `make_shell_options` | Shell with inside, outside and both thicknesses; a rounded shell | Shell |
 | `make_surfaces` | Surface extrude, patch, stitch, unstitch, trim, untrim, extend, ruled, offset, thicken, boundary fill | Surfaces |
