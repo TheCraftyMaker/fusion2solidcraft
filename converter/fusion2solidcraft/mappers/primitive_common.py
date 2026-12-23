@@ -96,8 +96,8 @@ def _removed_bodies(ctx: FeatureContext, names: List[str], tool: Optional[list])
     left = [name for token, name in removed if not _encloses(tool, _recorded_box(ctx, token))]
     if left:
         ctx.used_up.extend(token for token, _ in removed)
-        raise NotMapped(f"Fusion removes {', '.join(left)}, and the faces do not show that the tool reaches all of it",
-                        "solid.combine")
+        raise NotMapped(f"Fusion removes {', '.join(left)} in this cut or a later one, and the faces do not show that the "
+                        "tool of this cut reaches all of it", "solid.combine")
     return [name for _, name in removed]
 
 

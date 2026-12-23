@@ -235,6 +235,13 @@ Notes:
   feature that has its role and value. The open side of a box gives a number and a warning. A tilted box and a torus that is
   not around the Z axis fall back (U44). The bundle `primitives_solids` proves a new body of each. A cut that removes a body
   falls back unless the faces of a box enclose that body. Only unit tests cover a join, a cut and an intersect.
+  The bundle does not say which cut removes a body, and this gives two limits:
+  - An earlier cut that does not remove the body can fall back too. The body is then removed one item early, and the final
+    shape is correct.
+  - A cut that removes a body can fall back for another reason: a tilted face, no face, a failed step check or a coil. The
+    body then stays, the loss does not name it, and the final compare reports it.
+
+  The clean solution for both is that the add-in records which bodies exist after each primitive.
 - **Coil.** Fusion does not give the section, the section position or the turn direction of a coil, so the mapper takes them
   from the faces. A coil converts when it is around the Z axis, has a circular section and at least one turn, has no taper
   angle and makes a new body. The bundle `primitives_solids` proves revolutions and height. Only unit tests cover the other
