@@ -1,22 +1,32 @@
-"""Draft from a fixed plane and from a parting line, uniform and non-uniform scale, split face and replace face."""
+"""Draft from a fixed plane and from a parting line, uniform and non-uniform scale, split face and replace face.
+
+Each case is its own design and bundle, face_tools_<case>. F2S_FACE_TOOLS_CASE names one case to run; without it, all run.
+With F2S_TRACE set, _trace logs each step."""
+import os
+
 import adsk.core
 import adsk.fusion
 
 import _runner as r
 import _support as s
+import _trace as t
 
 NAME = "face_tools"
 
 
-def box(design, x, anchor=False):
-    """A 20 x 10 x 10 mm body at x cm."""
-    return s.block(design, s.Rect(x, 0), anchor=anchor).bodies.item(0)
+def box(design):
+    """A 20 x 10 x 10 mm body at the origin, driven by the standard parameters."""
+    t.step("build: parameters")
+    s.standard_parameters(design)
+    t.step("build: box")
+    return s.block(design, s.Rect(0, 0), anchor=True).bodies.item(0)
 
 
 def offset_plane(root, base, distance):
     planes = root.constructionPlanes
     plane_input = planes.createInput()
     plane_input.setByOffset(base, s.expr(distance))
+    t.step("build: offset plane")
     return planes.add(plane_input)
 
 
@@ -26,19 +36,15 @@ def draft(root, faces, plane, setup=None):
     draft_input.setSingleAngle(False, s.expr("5 deg"))
     if setup:
         setup(draft_input)
+    t.step("build: add draft")
     return drafts.add(draft_input)
 
 
-def parting_draft(root, faces, plane, label):
-    """A draft from a fixed parting line at a plane. Prints why Fusion refuses it, so the other items still export."""
-    try:
-        draft(root, faces, plane, lambda i: i.setFixedPartingLineDraftFeatureType([plane], False))
-    except RuntimeError as exc:
-        print("%s: %s" % (label, exc))
-
-
-def side_faces(body):
-    return [f for f in body.faces if abs(f.geometry.normal.z) < 1e-6]
+def parting_draft(design, pick_faces):
+    """A draft of the faces that pick_faces returns, from a fixed parting line at the middle height."""
+    body = box(design)
+    middle = offset_plane(design.rootComponent, design.rootComponent.xYConstructionPlane, "d / 2")
+    draft(design.rootComponent, pick_faces(body), middle, lambda i: i.setFixedPartingLineDraftFeatureType([middle], False))
 
 
 def split(root, face, tool, setup=None):
@@ -46,45 +52,88 @@ def split(root, face, tool, setup=None):
     split_input = splits.createInput(s.collection([face]), tool, True)
     if setup:
         setup(split_input)
+    t.step("build: add split face")
     return splits.add(split_input)
 
 
-def build(design):
-    root = design.rootComponent
-    s.standard_parameters(design)
+def draft_plane(design):
     for name in ("DraftFeatureTypes", "SplitFaceSplitTypes", "FixedPlaneAngleModes", "PartingLineTypes"):
         values = getattr(adsk.fusion, name)
         print(name, {k: v for k, v in vars(values).items() if not k.startswith("_")})
+    root = design.rootComponent
+    draft(root, [s.face_at(box(design), "x", "max")], root.xYConstructionPlane)
 
-    draft(root, [s.face_at(box(design, 0, anchor=True), "x", "max")], root.xYConstructionPlane)
 
-    middle = offset_plane(root, root.xYConstructionPlane, "d / 2")
-    parting_draft(root, side_faces(box(design, 3)), middle, "parting draft of all walls")
-    parting_draft(root, [s.face_at(box(design, 6), "x", "max")], middle, "parting draft of one wall")
-
-    scales = root.features.scaleFeatures
-    uniform = box(design, 9)
-    scales.add(scales.createInput(s.collection([uniform]), uniform.vertices.item(0), s.expr("1.5")))
-    stretched = box(design, 14)
-    scale_input = scales.createInput(s.collection([stretched]), stretched.vertices.item(0), s.expr("1"))
-    scale_input.setToNonUniform(s.expr("1.5"), s.expr("1"), s.expr("2"))
+def scale_uniform(design):
+    body = box(design)
+    scales = design.rootComponent.features.scaleFeatures
+    scale_input = scales.createInput(s.collection([body]), body.vertices.item(0), s.expr("1.5"))
+    t.step("build: add scale")
     scales.add(scale_input)
 
-    cut_at = offset_plane(root, root.yZConstructionPlane, "210 mm")
-    split(root, s.face_at(box(design, 20), "z", "max"), cut_at)
 
-    by_line = box(design, 24)
+def scale_xyz(design):
+    body = box(design)
+    scales = design.rootComponent.features.scaleFeatures
+    scale_input = scales.createInput(s.collection([body]), body.vertices.item(0), s.expr("1"))
+    scale_input.setToNonUniform(s.expr("1.5"), s.expr("1"), s.expr("2"))
+    t.step("build: add scale")
+    scales.add(scale_input)
+
+
+def split_plane(design):
+    root = design.rootComponent
+    face = s.face_at(box(design), "z", "max")
+    split(root, face, offset_plane(root, root.yZConstructionPlane, "10 mm"))
+
+
+def split_line(design):
+    root = design.rootComponent
+    body = box(design)
+    t.step("build: line sketch")
     sketch = root.sketches.add(root.xYConstructionPlane)
-    sketch.sketchCurves.sketchLines.addByTwoPoints(s.pt(25, -0.5), s.pt(25, 1.5))
-    split(root, s.face_at(by_line, "z", "max"), sketch.sketchCurves.sketchLines.item(0),
-          lambda i: i.setAlongVectorSplitType(root.zConstructionAxis))
+    line = sketch.sketchCurves.sketchLines.addByTwoPoints(s.pt(1, -0.5), s.pt(1, 1.5))
+    split(root, s.face_at(body, "z", "max"), line, lambda i: i.setAlongVectorSplitType(root.zConstructionAxis))
 
-    replaced = box(design, 28)
+
+def replace_face(design):
+    root = design.rootComponent
+    face = s.face_at(box(design), "z", "max")
     target = offset_plane(root, root.xYConstructionPlane, "15 mm")
     replaces = root.features.replaceFaceFeatures
-    replaces.add(replaces.createInput(s.collection([s.face_at(replaced, "z", "max")]), False, target))
+    replace_input = replaces.createInput(s.collection([face]), False, target)
+    t.step("build: add replace face")
+    replaces.add(replace_input)
     print("replace face sources", [n for n in dir(adsk.fusion.ReplaceFaceFeature) if "nput" in n or "ource" in n])
 
 
+def parting_one(design):
+    parting_draft(design, lambda body: [s.face_at(body, "x", "max")])
+
+
+def parting_all(design):
+    parting_draft(design, lambda body: [f for f in body.faces if abs(f.geometry.normal.z) < 1e-6])
+
+
+# The parting-line drafts come last.
+CASES = [draft_plane, scale_uniform, scale_xyz, split_plane, split_line, replace_face, parting_one, parting_all]
+
+
+def selected(case):
+    """The case names to run: the given one, or all of them."""
+    names = [build.__name__ for build in CASES]
+    if not case:
+        return names
+    if case not in names:
+        raise ValueError("unknown case %r. The cases are: %s" % (case, ", ".join(names)))
+    return [case]
+
+
 def run(_context):
-    print(r.run_fixture(NAME, build))
+    if os.environ.get("F2S_TRACE"):
+        t.instrument(r)
+    builds = {build.__name__: build for build in CASES}
+    for case in selected(os.environ.get("F2S_FACE_TOOLS_CASE")):
+        t.step("case: " + case)
+        print(r.run_fixture(NAME + "_" + case, builds[case]))
+        t.step("case done: " + case)
