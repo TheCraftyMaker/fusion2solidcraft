@@ -67,8 +67,8 @@ not "wrong geometry".
 | Status | Rows |
 | --- | --- |
 | `done` | 53 |
-| `partial` | 35 |
-| `no-export` | 61 |
+| `partial` | 36 |
+| `no-export` | 60 |
 | `no-mapper` | 14 |
 | `no-sc` | 12 |
 | `out` | 7 |
@@ -107,7 +107,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-primitives | Box, Cylinder, Sphere, Torus | - | no | no | `solid.box`, `solid.cylinder`, `solid.sphere`, `solid.torus` | `no-export` |
 | sol-coil | Coil: revolutions and height, revolutions and pitch, height and pitch | - | no | no | `solid.coil` | `no-export` |
 | sol-coil-spiral | Coil: spiral | - | no | no | none found | `no-sc` |
-| sol-pipe | Pipe | - | no | no | `solid.pipe` | `no-export` |
+| sol-pipe | Pipe | - | yes | part | `solid.pipe` | `partial` |
 | sol-emboss | Emboss | 10 / 0 + 10 / 0 + 0 | part | part | `solid.emboss` | `partial` |
 | sol-fillet-constant | Fillet: constant radius, one or more edge sets | 11 / 4 + 8 / 4 + 3 / 1 | yes | yes | `solid.fillet` `edge_radii` | `done` |
 | sol-fillet-variable | Fillet: variable radius, start and end radius | - | yes | yes | `solid.fillet` `type: variable`, `start` | `done` |
@@ -221,6 +221,9 @@ Notes:
   - A modeled thread: SolidCraft's thread has another shape (bundles `thread_modeled` and `thread_modeled_bore`, U40).
   - A thread that SolidCraft refuses, or one that reads back different from Fusion's.
   No bundle holds a taper pipe thread.
+- **Pipe.** A pipe with a circular section, solid or hollow, converts along a path of one sketch or of body edges, as a new
+  body, join, cut or intersect. A square or triangular section, a distance along the path that stops before its end, a path of
+  several sketches and the operation New Component fall back.
 - **Sweep.** The add-in records the operation, the orientation, the twist, the taper and the two distances. It also records the
   curves of the path and of the guide rail, and the picks of the profile and the participant bodies.
   The mapper sends `solid.sweep`. The path is sketch curves of one or more sketches, or edges of one body. The profile is a

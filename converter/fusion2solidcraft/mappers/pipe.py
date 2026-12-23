@@ -13,7 +13,6 @@ from typing import Dict, List
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
 from .feature_bodies import feature_bodies
 from .path_curves import curve_refs, edge_path
-from .primitive_common import size
 
 COMMAND = "solid.pipe"
 OPERATIONS = {"NewBody": "new", "Join": "join", "Cut": "cut", "Intersect": "intersect"}
@@ -65,9 +64,9 @@ def map_pipe(ctx: FeatureContext) -> List[dict]:
         raise NotMapped("the add-in recorded no curves for the path", COMMAND)
     params: Dict[str, object] = {"name": ctx.feature["name"]}
     params.update(_path(ctx, curves))
-    params["diameter"] = size(ctx, _required(props, "section_size", "section size")["value"])
+    params["diameter"] = ctx.length("SectionSize", _required(props, "section_size", "section size"))
     if _required(props, "is_hollow", "hollow flag"):
-        params["wall"] = size(ctx, _required(props, "section_thickness", "wall thickness")["value"])
+        params["wall"] = ctx.length("SectionThickness", _required(props, "section_thickness", "wall thickness"))
     params["operation"] = op
     params.update(feature_bodies(ctx, op))
     return [{"command": COMMAND, "params": params}]

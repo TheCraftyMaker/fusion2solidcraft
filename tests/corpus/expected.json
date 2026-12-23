@@ -1120,6 +1120,38 @@
    "proves": {
     "sol-loft": [15]
    }
+  },
+  "primitives_pipe": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Pipe1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-pipe": [1]
+   }
+  },
+  "primitives_pipe_hollow": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Pipe1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-pipe": [1]
+   }
+  },
+  "primitives_pipe_cut": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Pipe1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-pipe": [3]
+   }
   }
  },
  "refused": {
