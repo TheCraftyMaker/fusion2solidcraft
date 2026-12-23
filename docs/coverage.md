@@ -283,13 +283,14 @@ Notes:
   far beyond the faces that Fusion removes (items 137 and 139).
 - **Draft.** A fixed-plane draft with one angle converts. Two angles and a symmetric angle fall back. A Fusion draft from a
   fixed parting line changes one side of the line. `solid.parting_draft` drafts both sides of its plane, so this draft falls
-  back (U53). The mapper still tries `solid.parting_draft` for a parting plane or a planar parting face. It puts the walls
+  back (U11). The mapper still tries `solid.parting_draft` for a parting plane or a planar parting face. It puts the walls
   that Fusion did not pick in `exclude`, and it keeps the result only when it has Fusion's shape. No corpus item converts this
   way. A moving parting line and a parting line along curves fall back.
 - **Scale.** Uniform and non-uniform scales of bodies convert. A scale of a sketch or a component falls back.
 - **Split Face.** These tools have a mapping: a plane, the surface of a face, one sketch line along a vector, and all the
   curves of one sketch. A split to the closest point, a body as the tool and a part of the curves of a sketch fall back (U50,
-  U51). The mapper keeps the split only when the areas and centroids of its faces match Fusion's result.
+  U51). The face to split and a face that is the tool must be planes, cylinders, spheres, cones or tori. The mapper keeps the split
+  only when the areas and centroids of its faces match Fusion's result.
 - **Replace Face.** One planar target and faces of one body convert. A curved face and a surface target fall back (U52).
   Fusion gives no source faces, so the mapper takes the planar faces whose plane is not in Fusion's result.
 - **Offset Faces.** The mapper takes the faces of one body. A mapping for several bodies (item 73) was tried. The offset of

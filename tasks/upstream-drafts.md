@@ -45,7 +45,7 @@ The study read only the short form for some commands. "Seen" says which form was
 | U8 | Silhouette Split | No command found | search |
 | U9 | Sweep with a guide surface | `solid.sweep` takes rails, no guide surface | short form |
 | U10 | Chamfer corner type miter or blend | `solid.chamfer` has no corner option | `detail: true` |
-| U11 | Draft from a parting line; two-sided or symmetric draft | `solid.parting_draft` can draft only all walls of a body | command list |
+| U11 | Draft with two angles or a symmetric angle; draft of one side of a parting line | `solid.draft` takes one angle, and `solid.parting_draft` drafts both sides of its plane | command list, dry run on a box |
 | U12 | Rounded shell | `solid.shell` has no corner option | `detail: true` |
 | U13 | Pattern compute option (optimized, identical, adjust) | The pattern commands have no such option | full schema |
 | U14 | Full round fillet and rule fillet | `solid.fillet` has no full round type and no rule selection | `detail: true` |
@@ -80,7 +80,6 @@ The study read only the short form for some commands. "Seen" says which form was
 | U50 | Split Face to the closest point | `solid.split_face` has no closest-point projection | `detail: true` |
 | U51 | Split Face by a part of the curves of a sketch | `solid.split_face` takes all the curves of a sketch, with no curve list | `detail: true` |
 | U52 | Replace Face on a curved face or with a surface target | `solid.replace_face` takes planar faces and a plane or a parallel face | `detail: true` |
-| U53 | Draft of one side of a parting line | `solid.parting_draft` drafts both sides of the parting plane | dry run on a box |
 
 The text of each draft, when it is sent, follows this form:
 

@@ -4,9 +4,6 @@ Each case is its own design and bundle, face_tools_<case>. F2S_FACE_TOOLS_CASE n
 With F2S_TRACE set, _trace logs each step."""
 import os
 
-import adsk.core
-import adsk.fusion
-
 import _runner as r
 import _support as s
 import _trace as t
@@ -57,9 +54,6 @@ def split(root, face, tool, setup=None):
 
 
 def draft_plane(design):
-    for name in ("DraftFeatureTypes", "SplitFaceSplitTypes", "FixedPlaneAngleModes", "PartingLineTypes"):
-        values = getattr(adsk.fusion, name)
-        print(name, {k: v for k, v in vars(values).items() if not k.startswith("_")})
     root = design.rootComponent
     draft(root, [s.face_at(box(design), "x", "max")], root.xYConstructionPlane)
 
@@ -104,7 +98,6 @@ def replace_face(design):
     replace_input = replaces.createInput(s.collection([face]), False, target)
     t.step("build: add replace face")
     replaces.add(replace_input)
-    print("replace face sources", [n for n in dir(adsk.fusion.ReplaceFaceFeature) if "nput" in n or "ource" in n])
 
 
 def parting_one(design):
