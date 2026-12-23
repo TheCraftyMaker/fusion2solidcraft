@@ -160,7 +160,8 @@ Each of them already has a row. Together the three designs add counts and no new
 Notes:
 
 - **Combine, Split Body and Move.** Fusion keeps the target of a combine into a new component and puts the result in the
-  component. The mapper combines a copy of the target and moves it there with `component.move_bodies`.
+  component. The mapper combines a copy of the target and moves it there with `component.move_bodies`. A result of
+  several bodies falls back, because only the copy has a known name.
   A split with a sketch curve that is not extended uses `extend: false`. SolidCraft refuses it when the curve does not cut
   through the body. A surface body cuts as a whole sheet. A solid cuts as a cut and an intersect with a copy of the target.
   The bundle `body_options` proves these options.

@@ -61,6 +61,9 @@ def _new_component_steps(ctx: FeatureContext, params: dict) -> List[dict]:
     join = dict(params, target=name)
     steps = [{"command": "solid.move", "params": copy}, {"command": "solid.combine", "params": join}]
     if component in ctx.session.component_names():
+        if len(made) > 1:
+            raise NotMapped(f"the combine puts {len(made)} bodies in {component}, and only one can move there",
+                            "solid.combine with new_component")
         steps.append({"command": "component.move_bodies", "params": {"bodies": [name], "component": component}})
     else:
         join.update(new_component=True, component_name=component)

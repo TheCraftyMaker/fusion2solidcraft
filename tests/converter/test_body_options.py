@@ -73,6 +73,16 @@ def test_a_component_that_solidcraft_has_takes_the_result(make_bundle):
     assert move_in == ("component.move_bodies", {"bodies": ["Body1 (2)"], "component": "Component2"})
 
 
+def test_several_result_bodies_cannot_move_into_a_component(make_bundle):
+    """component.move_bodies takes names, and SolidCraft names the other pieces only when the combine runs."""
+    session = FakeSession()
+    session.components = ["Component2"]
+    ctx = context(make_bundle, combine("Cut", new_component=True), bodies=bodymap("t1", "t2"), session=session,
+                  result=result_of("Body", "Component2", "Component2"))
+    with pytest.raises(NotMapped, match="2 bodies"):
+        mapped(ctx, "Combine")
+
+
 # Split Body with a tool that is not extended
 
 @pytest.mark.parametrize("cid, sc_curve", [("c0", "f_c0"), ("c1", "f_c1")])
