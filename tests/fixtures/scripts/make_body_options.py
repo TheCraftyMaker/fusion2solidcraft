@@ -1,4 +1,4 @@
-"""Split Body with tools that are not extended and Combine into a new component.
+"""Split Body with tools that are not extended or are joined curves, and Combine into a new component.
 
 Each case stands on its own part of the X axis, so one case does not change another."""
 import _runner as r
@@ -16,6 +16,8 @@ def build(design):
     _split_by_sheet(root, 10.0)
     _split_by_solid(design, 15.0)
     _combine_into_component(design, 20.0)
+    _split_by_chain(design, 30.0, False, 0)
+    _split_by_chain(design, 36.0, True, 1)
 
 
 def _u_body(root, x):
@@ -68,6 +70,19 @@ def _split_by_solid(design, x):
     body = _u_body(root, x)
     tool = s.block(design, s.Rect(x - 0.2, 1.0, s.Size(1.4, "14 mm"), s.Size(0.4, "4 mm")), "30 mm").bodies.item(0)
     _split(root, body, tool)
+
+
+def _split_by_chain(design, x, extended, picked):
+    """A block and three joined lines that make a U. Fusion cuts along all three, whichever one is picked."""
+    root = design.rootComponent
+    body = s.block(design, s.Rect(x, 0, s.Size(4.0, "40 mm"), s.Size(2.0, "20 mm")), "10 mm").bodies.item(0)
+    sk = root.sketches.add(root.xYConstructionPlane)
+    lines = sk.sketchCurves.sketchLines
+    first = lines.addByTwoPoints(pt(x + 1, 2.5), pt(x + 1, 1))
+    middle = lines.addByTwoPoints(first.endSketchPoint, pt(x + 3, 1))
+    last = lines.addByTwoPoints(middle.endSketchPoint, pt(x + 3, 2.5))
+    splits = root.features.splitBodyFeatures
+    splits.add(splits.createInput(body, (first, middle, last)[picked], extended))
 
 
 def _combine_into_component(design, x):

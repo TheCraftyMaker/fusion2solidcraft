@@ -7,28 +7,14 @@ could not read, or that has a picked entity with no record kind (`unreadable_pic
 
 from __future__ import annotations
 
-import math
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import List, Tuple
 
 from ..check import _flat_bbox
 from ..context import FeatureContext, NotMapped, ensure_complete
 from ..picks import resolve_bodies, resolve_body, resolve_face
 from ..topology import POINT_TOL_MM, surface_kind
-from ..units import point_mm
 from ..vectors import cross, dot
-
-PARALLEL_TOL = 1e-9
-Step = Tuple[str, Dict[str, Any]]
-
-
-def _unit(v: Sequence[float]) -> List[float]:
-    """`v` scaled to length 1. A zero vector raises ZeroDivisionError, so its feature falls back."""
-    n = math.sqrt(dot(v, v))
-    return [x / n for x in v]
-
-
-def _clean(v: float) -> float:
-    return round(v, 9) + 0.0
+from .split_curve import PARALLEL_TOL, Step, clean, split_by_curve, unit
 
 
 def _bbox_corners(ctx: FeatureContext, body: str) -> List[List[float]]:
@@ -45,7 +31,7 @@ def _tool_planes(ctx: FeatureContext, tool: str) -> List[Tuple[List[float], List
         if surface_kind(face.get("surface_type")) != "plane" or not face.get("plane_normal"):
             raise NotMapped(f"the splitting tool {tool} has a face that is not a plane, so the faces that cut are not "
                             "known", "solid.split_body with a face of the tool")
-        planes.append((list(face.get("point") or face["centroid"]), _unit(face["plane_normal"])))
+        planes.append((list(face.get("point") or face["centroid"]), unit(face["plane_normal"])))
     return planes
 
 
@@ -72,33 +58,6 @@ def _cutting_chain(ctx: FeatureContext, target: str, planes) -> Tuple[List[float
         if not any(abs(d - o) <= POINT_TOL_MM for o in offsets):
             offsets.append(d)
     return n, sorted(offsets)
-
-
-def _is_line(ctx: FeatureContext, pick: dict) -> bool:
-    sketch = ctx.bundle.sketch(pick["sketch_index"])
-    curve = next((c for c in sketch["curves"] if c["id"] == pick["curve_id"]), None)
-    return curve is not None and curve.get("type") == "SketchLine"
-
-
-def _line_plane(ctx: FeatureContext, pick: dict) -> dict:
-    """The plane through a straight sketch line along the sketch normal, in mm."""
-    sketch = ctx.bundle.sketch(pick["sketch_index"])
-    curve = next((c for c in sketch["curves"] if c["id"] == pick["curve_id"]), None)
-    if curve is None or curve.get("type") != "SketchLine":
-        raise NotMapped(f"the splitting tool is the sketch curve {pick['curve_id']}, which is not a straight line",
-                        "solid.split_body with sketch and line")
-    t = sketch["transform"]
-    rows = [[t[0], t[1], t[2]], [t[4], t[5], t[6]], [t[8], t[9], t[10]]]
-
-    def to_world(v):
-        return [dot(row, v) for row in rows]
-
-    g = curve["geometry"]
-    direction = to_world([e - s for s, e in zip(g["start"], g["end"])])
-    normal = cross(direction, to_world([0.0, 0.0, 1.0]))
-    if dot(normal, normal) < PARALLEL_TOL:
-        raise NotMapped("the splitting line has no direction in its sketch plane", "solid.split_body")
-    return {"origin": point_mm(pick["point"]), "normal": [_clean(c) for c in _unit(normal)]}
 
 
 def map_split_body(ctx: FeatureContext) -> List[dict]:
@@ -170,25 +129,12 @@ def _split_by_body(ctx: FeatureContext, tool: dict, targets: List[str], extended
     for target in targets:
         n, offsets = _cutting_chain(ctx, target, planes)
         for d in offsets:
-            plane = {"origin": [_clean(c * d) for c in n], "normal": [_clean(c) for c in n]}
+            plane = {"origin": [clean(c * d) for c in n], "normal": [clean(c) for c in n]}
             split.append(("solid.split_body", {"body": target, "plane": plane}))
     return split
 
 
-def _split_by_curve(ctx: FeatureContext, tool: dict, targets: List[str], extended: bool) -> List[Step]:
-    """A curve that is not extended cuts only as far as it is drawn, so a straight line cannot become its plane."""
-    if extended and _is_line(ctx, tool):
-        plane = _line_plane(ctx, tool)
-        return [("solid.split_body", {"body": target, "plane": plane}) for target in targets]
-    ref = ctx.sketch_ref(tool["sketch_index"], tool["curve_id"])
-    if ref is None:
-        raise NotMapped(f"the splitting tool is the curve {tool['curve_id']} of sketch {tool['sketch_index']}, which "
-                        "did not build in SolidCraft or has no known curve id", "solid.split_body with sketch and line")
-    drawn = {} if extended else {"extend": False}
-    return [("solid.split_body", {"body": target, "sketch": ref[0], "line": ref[1], **drawn}) for target in targets]
-
-
-_SPLITTERS = {"face": _split_by_face, "body": _split_by_body, "sketch_curve": _split_by_curve}
+_SPLITTERS = {"face": _split_by_face, "body": _split_by_body, "sketch_curve": split_by_curve}
 
 
 def register(mappers: dict) -> None:
