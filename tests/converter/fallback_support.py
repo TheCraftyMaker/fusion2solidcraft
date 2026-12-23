@@ -63,3 +63,12 @@ def fall_back_keeping_the_tools(ctx, session):
     apply_fallback(ctx, "item-4", loss())
     assert session.calls("remove_bodies")[0][1] == ["A"]
     assert sorted(session.bodies) == ["A", "B", "Other"]
+
+
+def run(make_bundle, result, imported, warnings=()):
+    """Run the fallback of item 4 with this result, while the STEP import gives the boxes `imported` and `warnings`."""
+    ctx, session, bodies = setup(make_bundle, result=result)
+    session.step_bodies = {b"STEP-4": [box_mm(b) for b in imported]}
+    session.step_warnings = list(warnings)
+    apply_fallback(ctx, "item-4", loss())
+    return ctx, session, bodies
