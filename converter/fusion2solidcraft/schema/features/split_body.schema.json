@@ -4,8 +4,7 @@
   "properties": {
     "$comment": "The properties of a SplitBody feature, as features/split_body.py writes them.",
     "$comment2": "is_splitting_tool_extended is always written (null when the read failed). The picks have the",
-    "$comment3": "roles bodies (bodies) and tool (a body, a face or a sketch curve). A construction plane as the",
-    "$comment4": "tool is not recorded: it is listed in unreadable_picks.",
+    "$comment3": "roles bodies (bodies) and tool (a body, a face, a sketch curve or a construction plane).",
     "type": "object",
     "properties": {
       "is_splitting_tool_extended": {
