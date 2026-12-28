@@ -111,7 +111,8 @@ def map_rectangular(ctx: FeatureContext) -> List[dict]:
     if layers > 1 and any(e.get("suppressed") for e in elements):
         raise NotMapped("an element is suppressed in a pattern that has more than one element in the same place", COMMAND)
     if layers > 1 and "bodies" in copied.params:
-        return layered_steps(ctx, COMMAND, copied, options, len(set(steps)), layers)
+        row = {"command": COMMAND, "params": {"name": ctx.feature["name"], **copied.params, **options}}
+        return layered_steps(ctx, row, len(set(steps)), layers)
     skipped = skipped_instances(elements, [1 + _mixed(s, counts) for s in steps], any(r[2].centered for r in used))
     if skipped:
         options["skip"] = skipped
