@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Dict, List, NamedTuple, Optional, Sequence
 
+from ..body_map import free_name
 from ..context import FeatureContext, NotMapped, ensure_named
 from ..picks import resolve_body
 from ..units import cm_to_mm, rad_to_deg
@@ -146,6 +147,26 @@ def skipped_instances(elements: List[dict], instances: Sequence[int], centered: 
     if 1 in skipped:
         raise NotMapped("the original instance is suppressed, and SolidCraft always keeps it")
     return skipped
+
+
+def layered_steps(ctx: FeatureContext, row: dict, instances: int, layers: int) -> List[dict]:
+    """The steps of a pattern of bodies whose row of `instances` lies `layers` times in the same place: the step `row`, then
+    a copy in place of the whole row for each further layer, because SolidCraft refuses a pattern with a spacing of zero.
+    The copies name the bodies of the row, so bodies without a name from Fusion's result get a free one."""
+    bodies, name = row["params"]["bodies"], row["params"]["name"]
+    size = len(bodies) * instances
+    new = size * layers - len(bodies)
+    names = new_body_names(ctx, new).get("body_names")
+    if names is None:
+        taken = set(ctx.session.body_names())
+        names = [free_name(taken, bodies[k % len(bodies)]) for k in range(new)]
+    first, rest = names[:size - len(bodies)], names[size - len(bodies):]
+    steps = [{"command": row["command"], "params": {**row["params"], "body_names": first}}]
+    for layer in range(1, layers):
+        steps.append({"command": "solid.move", "params": {
+            "name": f"{name} ({layer + 1})", "bodies": bodies + first, "copy": True,
+            "body_names": rest[(layer - 1) * size:layer * size]}})
+    return steps
 
 
 def step(ctx: FeatureContext, command: str, copied: Inputs, options: dict, total: int) -> List[dict]:

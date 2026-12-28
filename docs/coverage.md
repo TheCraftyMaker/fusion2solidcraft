@@ -167,6 +167,9 @@ Notes:
   Fusion also cuts with the curves that are joined to the picked sketch curve, and the mapper passes this chain as
   `curves`. The chain goes through each end that exactly one other curve shares. It includes construction curves and
   leaves out projected curves. A picked projected curve cuts on its own.
+  A split by several planes of a solid tool cuts the same body again for each plane. SolidCraft 0.76.0 leaves the name on the
+  largest piece, so the mapper sends `keep_name_at` with a point past the last plane. Only
+  SolidCraft 0.76.0 is tested with this option.
   The bundle `body_options` proves these options.
   A move of faces goes to `solid.transform_face`. Only unit tests cover it: the Fusion API refuses a face move in a fixture
   script (`InternalValidationError : featVec.size() > 0`). A Move feature holds bodies or faces only. A sketch move is part
@@ -610,25 +613,24 @@ an appearance or a folder.
 
 ## Minipolis designs
 
-Three designs have a count in the tables above. Their results on SolidCraft 0.69.1:
+Three designs have a count in the tables above. Their results on SolidCraft 0.76.0:
 
-- **Police station "Body".** 236 timeline items: 123 converted, 65 fallback, 48 sketches. The final compare passes.
-- **Gas station "Body" (v58).** 193 timeline items: 109 converted, 47 fallback, 37 sketches. The final compare passes.
+- **Police station "Body".** 236 timeline items: 126 converted, 62 fallback, 48 sketches. The final compare passes.
+- **Gas station "Body" (v58).** 193 timeline items: 112 converted, 44 fallback, 37 sketches. The final compare passes.
   13 bodies are hidden in Fusion.
-- **Chassis (v26).** 73 timeline items: 43 converted, 20 fallback, 10 sketches. The final compare passes. Of the fallbacks,
-  6 are picks that do not resolve, 7 are SolidCraft refusals (Chamfer4 is one of them), 3 fail because the body Chassis
-  already fails SMLib's check before the feature (items 22, 57 and 61), 2 have no mapping (rounded Shell, a sketch
-  curve that is not extended), and Extrude4 (item 48) falls back because
-  the mapper does not draw the text of Sketch4. SolidCraft also refuses all booleans on the body Chassis at that item.
+- **Chassis (v26).** 73 timeline items: 41 converted, 22 fallback, 10 sketches. The final compare passes. Of the fallbacks,
+  6 are picks that do not resolve, 9 are SolidCraft refusals (Chamfer4 is one of them), 4 fail because the body Chassis
+  already fails SMLib's check before the feature (items 22, 51, 52 and 61), 1 has no mapping (rounded Shell), and Extrude4
+  (item 48) falls back because SolidCraft does not draw a text of Sketch4.
   Chamfer3 (item 43) falls back because Fusion reports no edges
   for its two edge sets, with the marker before the item or after it. The add-in lists such an edge set as unreadable,
   and the fallback message names it. The two faces that the feature created are the only trace of the edges.
   Item 22 depends on one refusal. SolidCraft cannot cut Extrude10 natively: two of its four tool faces have edges 3e-5 mm
   from edges of the body, and SMLib cannot relate them. The fallback then imports Fusion's body, which holds edges shorter
   than 0.005 mm, so SMLib's check fails it. `body.repair` cannot fix this,
-  and a second import at a finer tolerance does not help this body. That import does repair the body for items 51 and 52.
-  Items 57 and 61 change bodies from the fallbacks of Split9 (item 56) and Chamfer4 (item 60). SMLib also finds coincident edges
-  in those bodies, and a finer tolerance does not repair that.
+  and a second import at a finer tolerance does not help this body. Items 51 and 52 change the body from the fallback of
+  Fillet2 (item 49), which also has edges shorter than 0.005 mm. Item 61 changes the body from the fallback of Chamfer4
+  (item 60). SMLib also finds coincident edges in that body, and a finer tolerance does not repair that.
 
 Three designs have no count:
 

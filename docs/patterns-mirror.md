@@ -71,6 +71,9 @@ A test on a headless SolidCraft 0.68.0 session showed these points:
 - `body_names` with `skip` gives the names to the instance slots, not to the copies that are made. So the converter
   sends `body_names` only when it skips nothing.
 
+SolidCraft 0.76.0 refuses a rectangular or path pattern with a spacing or extent of zero, and a circular pattern with an
+angle of zero. It also refuses an expression that gives zero.
+
 ## The link to earlier features
 
 A pattern or mirror of features must name the SolidCraft features that the earlier timeline items built. A fallback
@@ -122,12 +125,13 @@ record without `entity_type`, and the mapper makes the item fall back and asks f
 | Rectangular quantity, distance | `count<k>`, then `spacing<k>` (spacing type) or `distance<k>: count_extent` and `extent<k>` |
 | Rectangular symmetric | `alignment: center`; an even quantity falls back |
 | Rectangular, negative distance | The direction turned, and the distance as `-(<expression>)` |
-| Rectangular, quantity without a distance | `count<k>` with `spacing<k>: 0 mm` for bodies; not sent for features |
+| Rectangular, quantity without a distance | Bodies: `solid.move` with `copy` for each further layer; features: not sent |
 | Circular axis | `X`, `Y` or `Z` for an origin axis, else `{origin, dir}` from `axis_line` |
 | Circular angle | `angle`, left out for a full turn. A negative angle turns the axis |
 | Circular symmetric | `alignment: center`; an even quantity falls back |
 | Path curves | `path_sketch` and `path` for sketch curves, `path_body` and `path_edges` for edges |
 | Path start, flip, orientation | `start_fraction` (1 - start with a flip), `flip`, `orientation: path` or `identical` |
+| Path distance of 0 | No mapping (`no-sc`): the item falls back |
 | Path symmetric | No mapping (`no-sc`): the item falls back |
 | Mirror plane | `XY`, `XZ` or `YZ` for an origin plane, `{face}` for a body face, else `{origin, normal}` |
 | Mirror combine | `combine: true` |
@@ -140,6 +144,10 @@ Two checks keep a wrong copy out:
 - For each pattern and mirror, as for every other feature, the step check compares the surfaces of the bodies with
   Fusion's result (`shape_check.py`). Holes on the wrong side of a round plate leave the volume, the area, the counts and
   the bounding box as they are, and only the surfaces show them.
+
+When one direction of a rectangular pattern has a quantity and no distance, Fusion puts the row of bodies in the same place
+that many times. The converter makes the row as a pattern. For each further layer, it copies all bodies of the row in place.
+These copies do not follow a later edit of the two quantities or of the zero distance.
 
 A direction or an axis that comes from a vector does not follow a later edit of the edge or line that set it in Fusion.
 The positions are correct, and the link to that edge is lost.

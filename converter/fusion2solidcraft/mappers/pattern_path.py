@@ -9,8 +9,8 @@ from typing import Dict, List
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
 from .path_curves import curve_refs, edge_path
 from .pattern_input import (count_text, elements_of, input_params, instance_count, length_text, props, skipped_instances,
-                            step)
-from .pattern_layout import clean
+                            step, value_mm)
+from .pattern_layout import TOL_MM, clean, close
 
 COMMAND = "solid.pattern.path"
 
@@ -43,6 +43,8 @@ def map_path(ctx: FeatureContext) -> List[dict]:
     ensure_named("distance type", kind, COMMAND)
     if kind not in ("Spacing", "Extent"):
         raise NotMapped(f"the distance type {kind} has no mapping", COMMAND)
+    if close(value_mm(p.get("distance"), "distance"), 0.0, TOL_MM):
+        raise NotMapped("SolidCraft has no pattern on a path with a distance of 0", COMMAND)
     options = _path_params(ctx, curves)
     options["count"] = count_text(ctx, quantity, count)
     options["spacing" if kind == "Spacing" else "distance"] = length_text(ctx, p.get("distance"), "distance")

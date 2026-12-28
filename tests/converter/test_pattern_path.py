@@ -84,6 +84,13 @@ def test_symmetric_does_not_map(make_bundle):
     assert "symmetric" in refused(make_bundle, path(ELEMENTS, symmetric=True))
 
 
+@pytest.mark.parametrize("kind", ["Spacing", "Extent"])
+@pytest.mark.parametrize("expression", ["0 mm", "5 mm - 5 mm"])
+def test_a_distance_of_zero_does_not_map(make_bundle, kind, expression):
+    zero = {"expression": expression, "value": 0.0, "name": "Distance"}
+    assert "distance of 0" in refused(make_bundle, path(along([0, 0, 0]), distance_type=kind, distance=zero))
+
+
 def test_curves_of_two_sketches_do_not_map(make_bundle):
     curves = path_curves(0, ["c0"]) + path_curves(1, ["c0"])
     assert "one sketch" in refused(make_bundle, path(ELEMENTS, curves=curves))
