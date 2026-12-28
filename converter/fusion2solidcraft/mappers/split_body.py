@@ -7,7 +7,7 @@ could not read, or that has a picked entity with no record kind (`unreadable_pic
 
 from __future__ import annotations
 
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from ..body_map import free_name
 from ..check import _flat_bbox
@@ -39,8 +39,7 @@ def _tool_planes(ctx: FeatureContext, tool: str) -> List[Tuple[List[float], List
 def _cutting_chain(ctx: FeatureContext, target: str, planes) -> Tuple[List[float], List[float]]:
     """The planes of a solid tool that cross the target: one normal n and the offsets along n, ascending.
 
-    SolidCraft keeps the original body on the side that the plane normal points to, so splitting "the body" at the
-    offsets in this order leaves each next plane inside the original."""
+    Cuts at the offsets in this order leave each next plane inside the piece on the side of n."""
     corners = _bbox_corners(ctx, target)
     crossing = []
     for point, normal in planes:
@@ -59,6 +58,15 @@ def _cutting_chain(ctx: FeatureContext, target: str, planes) -> Tuple[List[float
         if not any(abs(d - o) <= POINT_TOL_MM for o in offsets):
             offsets.append(d)
     return n, sorted(offsets)
+
+
+def _farthest_point(ctx: FeatureContext, target: str, n: List[float], offset: float) -> Optional[List[float]]:
+    """The point of the target's faces and edges that is farthest along n, or None when it is not past the offset."""
+    topology = ctx.topology(target)
+    points = [f["point"] for f in topology.get("faces", []) if f.get("point")]
+    points += [e[k] for e in topology.get("edges", []) for k in ("start", "mid", "end") if e.get(k)]
+    far = max(points, key=lambda p: dot(n, p), default=None)
+    return list(far) if far is not None and dot(n, far) > offset + POINT_TOL_MM else None
 
 
 def map_split_body(ctx: FeatureContext) -> List[dict]:
@@ -121,9 +129,14 @@ def _split_by_body(ctx: FeatureContext, tool: dict, targets: List[str], extended
     split = []
     for target in targets:
         n, offsets = _cutting_chain(ctx, target, planes)
+        # Without a point SolidCraft leaves the name on the largest piece, which the next plane can miss.
+        keep = _farthest_point(ctx, target, n, offsets[-1]) if len(offsets) > 1 else None
         for d in offsets:
             plane = {"origin": [clean(c * d) for c in n], "normal": [clean(c) for c in n]}
-            split.append(("solid.split_body", {"body": target, "plane": plane}))
+            params = {"body": target, "plane": plane}
+            if keep is not None:
+                params["keep_name_at"] = keep
+            split.append(("solid.split_body", params))
     return split
 
 

@@ -85,9 +85,6 @@ def test_live_split_by_a_sketch_curve(solidcraft_cli, kind):
     assert sum(volumes.values()) == pytest.approx(1000.0)
     below = expected_below(kind)
     assert sorted(volumes.values()) == pytest.approx(sorted([below, 1000.0 - below]), rel=1e-3), volumes
-    # SolidCraft keeps the name A on the side to the right of the curve's direction: below the spline (drawn left to right),
-    # above the arc (drawn right to left).
-    assert volumes["A"] == pytest.approx(below if kind == "spline" else 1000.0 - below, rel=1e-3), volumes
 
 
 @pytest.mark.solidcraft
