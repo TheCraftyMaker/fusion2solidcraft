@@ -5,6 +5,15 @@ from __future__ import annotations
 from typing import Dict, Iterable, List, Optional, Tuple
 
 
+def free_name(taken: set, base: str) -> str:
+    """The first of `<base> (1)`, `<base> (2)` and so on that is not in `taken`. The name goes into `taken`."""
+    n = 1
+    while f"{base} ({n})" in taken:
+        n += 1
+    taken.add(f"{base} ({n})")
+    return f"{base} ({n})"
+
+
 class BodyMap:
     """Fusion native body tokens to SolidCraft body names.
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import List, Tuple
 
+from ..body_map import free_name
 from ..check import _flat_bbox
 from ..context import FeatureContext, NotMapped, ensure_complete
 from ..picks import resolve_bodies, resolve_body, resolve_face
@@ -95,14 +96,6 @@ def _split_by_face(ctx: FeatureContext, tool: dict, targets: List[str], extended
     return split
 
 
-def _free_name(taken: set, base: str) -> str:
-    n = 1
-    while f"{base} ({n})" in taken:
-        n += 1
-    taken.add(f"{base} ({n})")
-    return f"{base} ({n})"
-
-
 def _split_by_body_as_it_is(ctx: FeatureContext, tool: dict, targets: List[str]) -> List[Step]:
     """A surface body cuts as a whole sheet. A solid cuts with its boundary, which splits a target into the part
     outside the solid and the part inside it: a cut of the target and an intersect of a copy of it."""
@@ -114,7 +107,7 @@ def _split_by_body_as_it_is(ctx: FeatureContext, tool: dict, targets: List[str])
     taken = set(ctx.session.body_names())
     split: List[Step] = []
     for target in targets:
-        inside = _free_name(taken, target)
+        inside = free_name(taken, target)
         split.append(("solid.move", {"bodies": [target], "copy": True, "body_names": [inside]}))
         for body, operation in ((target, "cut"), (inside, "intersect")):
             split.append(("solid.combine", {"target": body, "tools": tools, "operation": operation, "keep_tools": True}))
