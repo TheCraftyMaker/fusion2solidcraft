@@ -128,6 +128,12 @@ compared a second time, unless the counts differ.
 The feature passes when the surface deviation is 0.01 mm or less in both directions and the bounding box agrees to 0.01 mm.
 The report keeps each difference in `warnings`.
 
+`inspect.compare` samples a mesh of each body, and a smaller tolerance gives a finer mesh. SolidCraft can mesh a face wrongly at
+one tolerance and correctly at another. The mesh then has an area that differs from the exact area of the body. When the
+deviation is more than 0.01 mm and the area of a mesh is wrong by more than 0.1 %, the converter compares the bodies again at
+0.008, 0.005 and 0.002 mm. The first compare with the correct area for both bodies decides, and the limit stays 0.01 mm.
+If no compare has the correct area, the first deviation stays.
+
 ## Sketch regions
 
 A projected edge that repeats a curve already in the sketch is drawn once. An edge is projected only when its ends match
