@@ -6,8 +6,10 @@ import re
 FINE_TOLERANCE_MM = 0.001
 
 _FAULTY = "needs repair"
-# The warnings of a sound solid: SolidCraft only says how it handled the tolerances.
-_TOLERANCE_NOTES = ("the file states a tolerance", "lie off their faces' surfaces")
+# The warnings of a sound solid: SolidCraft tells how it handled the tolerances, or that it kept only a piece of the surface
+# below a spline face.
+_SOUND_NOTES = ("the file states a tolerance", "lie off their faces' surfaces",
+                "spline faces kept to the piece of their surface between creases")
 _FAILED_TEST = re.compile(r"Sm\w+::Test #\d+")
 # A trim curve of zero length, and an edge shorter than its tolerance.
 _SHORT_EDGE_TESTS = {"SmEdgeuse::Test #11", "SmEdge::Test #7"}
@@ -18,7 +20,7 @@ _UNCERTAINTY = re.compile(rb"(UNCERTAINTY_MEASURE_WITH_UNIT\s*\(\s*LENGTH_MEASUR
 
 def sound(warnings):
     """Did every solid come in whole and without a fault? A warning of an unknown kind counts as a fault."""
-    return all(_FAULTY not in w and any(note in w for note in _TOLERANCE_NOTES) for w in warnings)
+    return all(_FAULTY not in w and any(note in w for note in _SOUND_NOTES) for w in warnings)
 
 
 def only_short_edges(warnings):

@@ -25,6 +25,9 @@ COINCIDENT = ("solid 'Body1': needs repair before it can be modelled: SMLib's ch
               "has Coincident Edges: Face has Coincident Edges.; SmEdge::Test #7 Bad Edge Length (x12) on edges 1, 2")
 NOTE = "solid 'Body1': the file states a tolerance of 0.01 mm, but the part has edges as short as 3.794e-3 mm: read at 9.486e-4 mm"
 GAPS = "solid 'Body1': 4 edges lie off their faces' surfaces by more than 0.001 mm: their tolerances are the gaps they have"
+COVERED = ("solid 'Body1': 1 edges lie off their faces' surfaces (up to 3.055e-3 mm, the edge from (8.543, 2.200, -0.660) to "
+           "(3.764, 2.200, 0.357)): their tolerances cover the gaps")
+CREASES = "solid 'Body1': 2 spline faces kept to the piece of their surface between creases beyond them"
 SURFACES = "solid 'Body1': imported as surfaces: its faces do not close"
 
 
@@ -46,8 +49,9 @@ def imported(session, replies, data=STEP):
     return [Path(c[1]["path"]).read_bytes() for c in calls if c[0] == sc.CMD_IMPORT_STEP]
 
 
-def test_a_body_with_short_edges_is_read_again_at_the_fine_tolerance(session):
-    assert imported(session, [{"warnings": [NOTE, SHORT]}, {"warnings": [GAPS]}]) == [STEP, FINE]
+@pytest.mark.parametrize("notes", [[GAPS], [COVERED, CREASES]])
+def test_a_body_with_short_edges_is_read_again_at_the_fine_tolerance(session, notes):
+    assert imported(session, [{"warnings": [CREASES, NOTE, SHORT]}, {"warnings": notes}]) == [STEP, FINE]
 
 
 @pytest.mark.parametrize("warnings", [[], [NOTE], [COINCIDENT], [SHORT, COINCIDENT]])
