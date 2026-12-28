@@ -81,6 +81,23 @@ The study read only the short form for some commands. "Seen" says which form was
 | U51 | Split Face by a part of the curves of a sketch | `solid.split_face` takes all the curves of a sketch, with no curve list | `detail: true` |
 | U52 | Replace Face on a curved face or with a surface target | `solid.replace_face` takes planar faces and a plane or a parallel face | `detail: true` |
 
+## Defects in the compare and the import cache
+
+- **U53. `inspect.compare` meshes a flat face wrongly at some tolerances.** Version 0.70.0. The compare reports a deviation of 1 mm for
+  two bodies whose volumes agree to 1e-11 mm3. The sampled area (`deviation.a_to_b.area_mm2`) shows the fault, because it differs
+  from the exact area (`a.area_mm2`).
+  Small repro, one file: import the Chassis `results/45.step` two times, then run `inspect.compare` on the two bodies. The exact area
+  is 2187.822 mm2. The sampled area is 2162.249 at tolerance 0.01, 2164.532 at 0.009, 2174.261 at 0.005 and 2187.845 at 0.008.
+  Repro of the 1 mm: import `results/43.step` with an empty import cache, make the cut of item 45 (Extrude19), import
+  `results/45.step` and compare at 0.01. The deviation is on the flat face at x = 20.2357553403771, which has 22 edges. It is
+  0.00014 mm at 0.008. The saved design gives the same result each time that it opens.
+  Ask for: a correct mesh of this face, or a warning when the area of the mesh differs from the exact area.
+- **U54. A body from the import cache differs from the body that the reader makes.** Version 0.70.0. `file.insert_step` keeps imports in
+  `%LOCALAPPDATA%\SolidCraft\imports`. After the same cut, the area of one face is 20.356083880565 mm2 with a new import and
+  20.356083892834 mm2 with a cached import. With U53, the same commands thus give two different answers. A comment in the
+  STEP file makes the import new. `doc.open` has `reuse_import`, but `file.insert_step` refuses it.
+  Ask for: the same body from the cache and from the reader, and `reuse_import` in `file.insert_step`.
+
 The text of each draft, when it is sent, follows this form:
 
 ```text
