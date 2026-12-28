@@ -618,9 +618,9 @@ Three designs have a count in the tables above. Their results on SolidCraft 0.76
 - **Police station "Body".** 236 timeline items: 126 converted, 62 fallback, 48 sketches. The final compare passes.
 - **Gas station "Body" (v58).** 193 timeline items: 112 converted, 44 fallback, 37 sketches. The final compare passes.
   13 bodies are hidden in Fusion.
-- **Chassis (v26).** 73 timeline items: 41 converted, 22 fallback, 10 sketches. The final compare passes. Of the fallbacks,
-  6 are picks that do not resolve, 9 are SolidCraft refusals (Chamfer4 is one of them), 4 fail because the body Chassis
-  already fails SMLib's check before the feature (items 22, 51, 52 and 61), 1 has no mapping (rounded Shell), and Extrude4
+- **Chassis (v26).** 73 timeline items: 43 converted, 20 fallback, 10 sketches. The final compare passes. Of the fallbacks,
+  6 are picks that do not resolve, 9 are SolidCraft refusals (Chamfer4 is one of them), 2 fail because the body Chassis
+  already fails SMLib's check before the feature (items 22 and 61), 1 has no mapping (rounded Shell), and Extrude4
   (item 48) falls back because SolidCraft does not draw a text of Sketch4.
   Chamfer3 (item 43) falls back because Fusion reports no edges
   for its two edge sets, with the marker before the item or after it. The add-in lists such an edge set as unreadable,
@@ -628,9 +628,9 @@ Three designs have a count in the tables above. Their results on SolidCraft 0.76
   Item 22 depends on one refusal. SolidCraft cannot cut Extrude10 natively: two of its four tool faces have edges 3e-5 mm
   from edges of the body, and SMLib cannot relate them. The fallback then imports Fusion's body, which holds edges shorter
   than 0.005 mm, so SMLib's check fails it. `body.repair` cannot fix this,
-  and a second import at a finer tolerance does not help this body. Items 51 and 52 change the body from the fallback of
-  Fillet2 (item 49), which also has edges shorter than 0.005 mm. Item 61 changes the body from the fallback of Chamfer4
-  (item 60). SMLib also finds coincident edges in that body, and a finer tolerance does not repair that.
+  and a second import at a finer tolerance does not help this body. The body from the fallback of Fillet2 (item 49) also has
+  edges shorter than 0.005 mm. The second import repairs it, so items 51 and 52 convert. Item 61 changes the body from the
+  fallback of Chamfer4 (item 60). SMLib also finds coincident edges in that body, and a finer tolerance does not repair that.
 
 Three designs have no count:
 
