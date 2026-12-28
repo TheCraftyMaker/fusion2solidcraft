@@ -1,0 +1,108 @@
+{
+  "$comment": "Feature type Box: the schema of its properties record, as features/box.py writes it.",
+  "feature_type": "Box",
+  "properties": {
+    "type": "object",
+    "properties": {
+      "faces": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/primitive_face"
+            }
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "definitions": {
+    "primitive_face": {
+      "type": "object",
+      "required": [
+        "surface",
+        "point_cm",
+        "normal",
+        "box_cm",
+        "circles"
+      ],
+      "properties": {
+        "surface": {
+          "type": "string"
+        },
+        "point_cm": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "normal": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "box_cm": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "origin_cm": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "axis": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "radius_cm": {
+          "type": "number"
+        },
+        "minor_radius_cm": {
+          "type": "number"
+        },
+        "circles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "center_cm",
+              "radius_cm"
+            ],
+            "properties": {
+              "center_cm": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "radius_cm": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

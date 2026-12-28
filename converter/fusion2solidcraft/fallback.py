@@ -50,8 +50,8 @@ def _consumed_tokens(ctx, result_bodies: List[dict]) -> Tuple[List[str], Set[str
     """Tokens of the bodies that the feature changed or used up in Fusion: its result bodies, and the picked bodies
     that it uses up or that Fusion no longer has after it. Any other picked body stays as it is. The set holds the
     tokens that only the second rule (Fusion no longer has the body) adds."""
-    tokens = [b["token"] for b in result_bodies]
-    gone: Set[str] = set()
+    tokens = [b["token"] for b in result_bodies] + ctx.used_up
+    gone: Set[str] = set(ctx.used_up)
     for pick in ctx.feature.get("picks", []):
         if pick.get("kind") != "body":
             continue

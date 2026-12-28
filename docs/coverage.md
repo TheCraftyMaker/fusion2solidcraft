@@ -67,8 +67,8 @@ not "wrong geometry".
 | Status | Rows |
 | --- | --- |
 | `done` | 57 |
-| `partial` | 37 |
-| `no-export` | 56 |
+| `partial` | 40 |
+| `no-export` | 53 |
 | `no-mapper` | 12 |
 | `no-sc` | 13 |
 | `out` | 7 |
@@ -104,10 +104,10 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-web | Web | - | no | no | `solid.web` | `no-export` |
 | sol-hole | Hole: simple, counterbore, countersink, tapped, tip, extents | - | yes | yes | `solid.hole` | `partial` |
 | sol-thread | Thread: cosmetic or modeled | - | yes | yes | `solid.thread` | `partial` |
-| sol-primitives | Box, Cylinder, Sphere, Torus | - | no | no | `solid.box`, `solid.cylinder`, `solid.sphere`, `solid.torus` | `no-export` |
-| sol-coil | Coil: revolutions and height, revolutions and pitch, height and pitch | - | no | no | `solid.coil` | `no-export` |
+| sol-primitives | Box, Cylinder, Sphere, Torus | - | yes | part | `solid.box`, `solid.cylinder`, `solid.sphere`, `solid.torus` | `partial` |
+| sol-coil | Coil: revolutions and height, revolutions and pitch, height and pitch | - | yes | part | `solid.coil` | `partial` |
 | sol-coil-spiral | Coil: spiral | - | no | no | none found | `no-sc` |
-| sol-pipe | Pipe | - | no | no | `solid.pipe` | `no-export` |
+| sol-pipe | Pipe | - | yes | part | `solid.pipe` | `partial` |
 | sol-emboss | Emboss | 10 / 0 + 10 / 0 + 0 | part | part | `solid.emboss` | `partial` |
 | sol-fillet-constant | Fillet: constant radius, one or more edge sets | 11 / 4 + 8 / 4 + 3 / 1 | yes | yes | `solid.fillet` `edge_radii` | `done` |
 | sol-fillet-variable | Fillet: variable radius, start and end radius | - | yes | yes | `solid.fillet` `type: variable`, `start` | `done` |
@@ -233,6 +233,26 @@ Notes:
   - A modeled thread: SolidCraft's thread has another shape (bundles `thread_modeled` and `thread_modeled_bore`, U40).
   - A thread that SolidCraft refuses, or one that reads back different from Fusion's.
   No bundle holds a taper pipe thread.
+- **Box, Cylinder, Sphere and Torus.** Fusion gives no sizes and no operation for these features. The add-in records their
+  faces after the feature, and the mapper takes the sizes and the operation from them. A size follows a parameter of the
+  feature that has its role and value. The open side of a box gives a number and a warning. A tilted box and a torus that is
+  not around the Z axis fall back (U44). The bundle `primitives_solids` proves a new body of each. A cut that removes a body
+  falls back unless the faces of a box enclose that body. Only unit tests cover a join, a cut and an intersect.
+  The bundle does not say which cut removes a body, and this gives two limits:
+  - An earlier cut that does not remove the body can fall back too. The body is then removed one item early, and the final
+    shape is correct.
+  - A cut that removes a body can fall back for another reason: a tilted face, no face, a failed step check or a coil. The
+    body then stays, the loss does not name it, and the final compare reports it.
+
+  The clean solution for both is that the add-in records which bodies exist after each primitive.
+- **Coil.** Fusion does not give the section, the section position or the turn direction of a coil, so the mapper takes them
+  from the faces. A coil converts when it is around the Z axis, has a circular section and at least one turn, has no taper
+  angle and makes a new body. The bundle `primitives_solids` proves revolutions and height. Only unit tests cover the other
+  two types, a clockwise coil and the section positions inside and outside. A square or triangular section, a taper angle
+  (U46), and a join, cut or intersect fall back.
+- **Pipe.** A pipe with a circular section, solid or hollow, converts along a path of one sketch or of body edges, as a new
+  body, join, cut or intersect. A square or triangular section, a distance along the path that stops before its end, a path of
+  several sketches and the operation New Component fall back.
 - **Sweep.** The add-in records the operation, the orientation, the twist, the taper and the two distances. It also records the
   curves of the path and of the guide rail, and the picks of the profile and the participant bodies.
   The mapper sends `solid.sweep`. The path is sketch curves of one or more sketches, or edges of one body. The profile is a
