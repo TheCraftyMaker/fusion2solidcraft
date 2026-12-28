@@ -1,0 +1,140 @@
+{
+  "$comment": "Feature type Pipe: the schema of its properties record, as features/pipe.py writes it.",
+  "feature_type": "Pipe",
+  "properties": {
+    "type": "object",
+    "properties": {
+      "operation": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Join",
+                  "Cut",
+                  "Intersect",
+                  "NewBody",
+                  "NewComponent"
+                ]
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        ]
+      },
+      "path": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "path_closed": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "distance_one": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "distance_two": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "section_type": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Circular",
+                  "Square",
+                  "Triangular"
+                ]
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        ]
+      },
+      "section_size": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "is_hollow": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "section_thickness": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/definitions/expression"
+          }
+        ]
+      },
+      "read_errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "unreadable_picks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

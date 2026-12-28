@@ -8,6 +8,7 @@ from .export_picks import PICK_ERRORS, read_picks
 from .export_timeline import snapshot_timeline
 from .feature_properties import Reader, read_properties
 from .features import PICK_FIELDS
+from .features._primitive import READ_AFTER
 from .linked import describe, marker_index
 from .rollback import RollbackGuard
 
@@ -48,6 +49,16 @@ def read_linked_feature(guard, index, name, kind, linked):
     return record
 
 
+def read_after(guard, record, entity, marker):
+    """Reads the properties again with the marker just after the item."""
+    guard.roll_after(marker)
+    reader = Reader()
+    props = read_properties(reader, record["type"], entity)
+    if reader.errors:
+        props["read_errors"] = reader.errors
+    record["properties"] = props
+
+
 def export_features(design, writer, progress):
     """Writes features/<index>.json for each item that is not a sketch. Returns False when the user stopped."""
     timeline, items, held, links = snapshot_timeline(design)
@@ -65,6 +76,9 @@ def export_features(design, writer, progress):
                 record = read_linked_feature(guard, i, item["name"], kind, links[i])
             else:
                 record = read_feature(i, item["name"], kind, entity)
+            if kind in READ_AFTER:
+                first = links[i][0] if i in links else entity
+                read_after(guard, record, first, marker_index(first, i) if i in links else i)
             if kind == "Derive":
                 record["properties"].update(derived.export(guard, i, entity))
             writer.add_json(member("features/%d.json" % i), record)
