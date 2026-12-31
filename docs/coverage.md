@@ -66,10 +66,10 @@ not "wrong geometry".
 
 | Status | Rows |
 | --- | --- |
-| `done` | 57 |
-| `partial` | 40 |
-| `no-export` | 53 |
-| `no-mapper` | 12 |
+| `done` | 70 |
+| `partial` | 39 |
+| `no-export` | 48 |
+| `no-mapper` | 5 |
 | `no-sc` | 13 |
 | `out` | 7 |
 | Total | 182 |
@@ -187,9 +187,8 @@ Notes:
   An extrude that mixes a sketch text with other profiles gives one `solid.extrude` for the text and one for the rest,
   because SolidCraft takes one kind in each call (U26). A join or cut converts this way when the shape check passes. A new
   body falls back, because the bodies of the two calls cannot be named. No fixture and no Minipolis item proves the text part.
-  The add-in records no flip or orientation for a sketch text. The mapper extrudes a text against the normal of its sketch,
-  as in the police design. A text that the Fusion API makes extrudes along the normal, so it fails the check (items 22 and 26
-  of `extrude_other`).
+  A text extrudes along the normal of its sketch, or against it when the text box turns clockwise (section 5). The texts of
+  `extrude_other` (items 22 and 26) have no recorded layout, and their extrudes fall back.
   Fusion measures an offset along the normal of the target. The mapper takes the sign of the SolidCraft offset from that normal.
   The text extrudes (items 209 and 210) pick a sketch text. The mapper sends `profiles: {type: text_regions, links}` with the
   link that `sketch.text` gave. Item 210 converts and passes the shape check (a separate compare measured at most 0.0016 mm).
@@ -423,38 +422,51 @@ old path in `mappers/plane.py`: an offset plane is found from its model paramete
 | ske-elliptical-arc | Elliptical arc | 38 + 38 + 2 | yes | yes | drawn as an exact spline | `done` |
 | ske-fixed-spline | Fixed spline | 241 + 34 + 34 | yes | yes | `sketch.spline.control_knots` | `done` |
 | ske-control-point-spline | Control point spline | 2 + 2 + 8 | yes | yes | `sketch.spline.control_knots` | `done` |
-| ske-fitted-spline | Fitted spline (fit points and handles) | 0 + 0 + 4 | part | part | `sketch.spline.fit_point` | `partial` |
-| ske-periodic-spline | Periodic (closed) spline | - | yes | no | `sketch.spline.control_point` `periodic` | `no-mapper` |
-| ske-conic | Conic curve | - | part | part | `sketch.spline.control_knots` with weights | `partial` |
+| ske-fitted-spline | Fitted spline (fit points and handles) | 0 + 0 + 4 | yes | part | `sketch.spline.control_knots` | `partial` |
+| ske-periodic-spline | Periodic (closed) spline | - | yes | yes | `sketch.spline.control_knots` | `done` |
+| ske-conic | Conic curve | - | yes | yes | `sketch.conic` | `done` |
 | ske-point | Sketch point | yes + 14 + 18 | yes | yes | `sketch.point` | `done` |
-| ske-text | Sketch text | 1 + 0 + 1 | part | part | `sketch.text` | `partial` |
+| ske-text | Sketch text | 1 + 0 + 1 | yes | part | `sketch.text` | `partial` |
 | ske-projected | Projected and included geometry (edge, face, vertex) | 1864 + n/c + n/c | yes | yes | sketch projection | `done` |
 | ske-construction-flag | Construction flag | yes | yes | yes | `construction: true` | `done` |
 | ske-on-face | Sketch on a body face or a construction plane | 48 + 37 + 10 | yes | yes | sketch on the recorded plane | `done` |
-| ske-3d-curves | 3D sketch curves (not in the sketch plane) | - | part | no | `sketch.line3d`, `sketch.spline3d.*` | `no-mapper` |
+| ske-3d-curves | 3D sketch curves (not in the sketch plane) | - | yes | part | `sketch.line3d`, `sketch.arc3d`, `sketch.spline3d` | `partial` |
 
 Notes:
 
-- A fitted spline is recorded as its NURBS curve, so it is drawn exactly. Its fit points and tangent handles are lost.
-- A conic is recorded as NURBS when `getData` reads. The mapper draws a rational curve only at degree 2. No test design has
-  a conic, so this row is unproven.
-- A sketch text is recorded with text, height, angle and font. The record has no position, box, path or alignment (the sketch's
-  `read_errors` list `c4 angle` and `c4 position`). The sketch builder takes the middle of the construction text box that
-  Fusion draws around the text (one text, four construction lines that form a rectangle along the text), draws the text
-  centred there, and moves it so that its ink, and not its advance width, is centred on that middle. The ink of "POLICE"
-  then starts at 7.1641 mm where Fusion's starts at 7.164 mm. A text without such a box is not drawn and is reported.
-- A sketch with a text is built turned over: its frame turns 180 degrees about the sketch x axis, so every curve keeps
-  its place in the world and the normal points the other way. Fusion's letters are the letters that SolidCraft draws in
-  that frame, and Fusion extrudes them along that normal. In the recorded frame the letters of item 210 are the mirror
-  image of Fusion's and deviate by up to 1.01 mm; in the turned frame the largest deviation is 0.0016 mm.
-  The shape check after the feature guards every text.
-- The turned frame is not correct for all texts. In that frame, the "TCM" text of Chassis Sketch4 is a mirror image. The
-  bundle does not record the direction that a text faces.
-- The text box must be parallel to a sketch axis. The box of the "TCM" text is at 0.26 degrees, and the Fusion angle does not
-  read. Thus the mapper does not draw that text. The bundle also does not record its letter spacing: the ink is 8.89 mm wide
-  in Fusion and 7.79 mm wide in SolidCraft.
-- A text that has no matching box, a sketch with more than one text, and the other text options (alignment, path,
-  letter spacing, bold, italic, line spacing) are not read and stay open for task 2.17.
+- A fitted spline is recorded as its NURBS curve and its fit points. The mapper draws the NURBS curve, so the shape is
+  exact. The fit points stay sketch points and do not control the curve. SolidCraft's fit-point spline has another degree
+  and another shape between the points, so it cannot replace the curve.
+- Fusion records a closed spline with short end knots. The mapper repeats the end knots (`clamped` in
+  `sketch_geometry.py`), which gives the same curve with one start and end point.
+- A conic is recorded with its apex and rho, and `sketch.conic` takes both. A record without them is drawn as a rational
+  spline of degree 2. SolidCraft has no rational spline of a higher degree.
+- The curve ends that are one sketch point in Fusion are one point in SolidCraft. The bundle lists them in `joined`. A
+  bundle without that list joins the line, arc and spline ends that are at the same place. When a sketch does not build
+  with joined ends, the converter builds it with separate ends.
+- A text in a box is recorded with its box lines, alignment, flips, style, letter spacing and ink box. The converter draws
+  it in the middle of its box. It then fits the letter height, the letter spacing and the place to the ink.
+  Fusion makes a capital letter exactly as high as the text height. SolidCraft uses the capital height from the font file,
+  which is 0.07 % different for Arial. The converter measures an "H" and corrects the height.
+- The first two lines of the text box show which way the text faces. When they turn clockwise, the text faces the back of
+  the sketch, and Fusion extrudes it against the sketch normal. A flip mirrors the letters and keeps the extrude direction.
+  SolidCraft has no mirrored text, so a sketch with mirrored letters is built turned over: its frame turns 180 degrees about
+  the sketch x axis, and every curve keeps its place in the world.
+- A text on a path stands on the path or hangs below it. On a tight arc, SolidCraft puts the letters a short distance along
+  the path from their place in Fusion (0.013 mm at a radius of 37.5 mm). When that is more than the limit of the shape
+  check, the extrude of the text falls back.
+- A text of several lines keeps its alignment. SolidCraft has another distance between the lines and no value for it (0.27 mm
+  at a height of 6 mm in Arial). The report has a warning, and the extrude of the text falls back.
+- The report names each text that is not drawn or that loses an option:
+  - a text that Fusion spreads over its path
+  - a text on a path with extra letter spacing or a flip
+  - a second text that faces the other way
+  - an underlined text
+- A bundle without the text layout needs one text with a box that is parallel to a sketch axis. The "TCM" text of Chassis
+  Sketch4 is not drawn, because its box is at 0.26 degrees and the bundle has no angle. A new export of the design records its layout.
+- A curve that leaves the sketch plane is drawn in space. Lines and arcs are exact. A spline or a conic goes through 49 points
+  on the curve, with a loss. SolidCraft has no command for a circle or an ellipse that leaves the plane.
+  A construction or reference curve in space becomes a normal curve, with a loss.
 
 ## 6. Sketch constraints
 
@@ -465,7 +477,7 @@ Notes:
 | cst-perpendicular | Perpendicular | 102 + 94 + 34 | yes | yes | `sketch.constraint.perpendicular` | `done` |
 | cst-offset | Offset (and `Offset2`, `TwoSidesOffset`) | 49 + 49 + 7 | yes | yes | `sketch.offset` | `done` |
 | cst-horizontal-vertical | Horizontal, Vertical (line) | 59 + 51 + 10 | yes | yes | `sketch.constraint.horizontal`, `.vertical` | `done` |
-| cst-points | Horizontal Points, Vertical Points | - | part | no | `sketch.constraint.horizontal` `points` | `no-mapper` |
+| cst-points | Horizontal Points, Vertical Points | - | yes | yes | `sketch.constraint.horizontal`, `.vertical` with `points` | `done` |
 | cst-midpoint | MidPoint | 24 + 17 + 28 | yes | yes | `sketch.constraint.midpoint` | `done` |
 | cst-collinear | Collinear | 23 + 23 + 6 | yes | yes | `sketch.constraint.collinear` | `done` |
 | cst-parallel | Parallel | 22 + 22 + 11 | yes | yes | `sketch.constraint.parallel` | `done` |
@@ -473,17 +485,30 @@ Notes:
 | cst-concentric | Concentric | 8 + 8 + 0 | yes | yes | `sketch.constraint.concentric` | `done` |
 | cst-equal | Equal | - | yes | yes | `sketch.constraint.equal` | `done` |
 | cst-fix | Fix | - | yes | yes | `sketch.constraint.fix` | `done` |
-| cst-smooth | Smooth (G2) | - | yes | part | mapped as tangent (G1) | `partial` |
-| cst-pattern-rect | Rectangular Pattern | 1 + 1 + 1 | part | no | `sketch.pattern.rectangular` | `no-export` |
-| cst-pattern-circ | Circular Pattern | - | part | no | `sketch.pattern.circular` | `no-export` |
-| cst-polygon | Polygon | - | yes | no | not checked | `no-mapper` |
-| cst-to-surface | Coincident To Surface, Perpendicular To Surface | - | part | no | not checked | `no-export` |
-| cst-planar-surface | Line On Planar Surface, Line Parallel To Planar Surface | - | part | no | `sketch.constraint.on_plane` (3D sketch) | `no-export` |
+| cst-smooth | Smooth (G2) | - | yes | yes | `sketch.constraint.curvature` | `done` |
+| cst-pattern-rect | Rectangular Pattern | 1 + 1 + 1 | yes | yes | `sketch.pattern.rectangular` | `done` |
+| cst-pattern-circ | Circular Pattern | - | yes | yes | `sketch.pattern.circular` | `done` |
+| cst-polygon | Polygon | - | yes | yes | `sketch.constraint.polygon` | `done` |
+| cst-to-surface | Coincident To Surface, Perpendicular To Surface | - | yes | yes | `sketch.project` and a constraint to its line | `done` |
+| cst-planar-surface | Line On Planar Surface, Line Parallel To Planar Surface | - | yes | yes | `sketch.project` and a constraint to its line | `done` |
 
 The police run drops 72 constraints (`fusion/sketch.constraint-dropped`). 25 of them are "45 degrees of freedom left" on
 Sketch2. A dropped constraint does not change the geometry, because each curve is drawn where Fusion recorded it.
-The pattern constraints record their entities and no count, spacing or axis. `HorizontalPoints` and `VerticalPoints` are
-read with the generic attribute list, and the mapper does not know the type names.
+
+A pattern becomes one `sketch.pattern` step, and the converter then looks for each copy at its recorded place. When a copy is
+not there, or an instance is suppressed, the copies are drawn as recorded, with a loss. The same applies to a pattern of sketch
+points, conics or elliptical arcs, because the converter cannot check the place of these copies. A bundle whose pattern has no count
+and spacing needs a new export for a native pattern.
+
+SolidCraft gives the copies of a pattern and the curves of an offset chain ids that show only in the built sketch. The
+converter finds these curves by their geometry and adds their constraints and dimensions in a second batch. When that batch
+moves the sketch, the converter goes back to the sketch before it.
+
+A constraint to a plane or a flat face goes to the line that the surface makes in the sketch (`sketch.project`). That line
+follows the surface. A curved face gives a loss.
+
+When SolidCraft refuses a constraint, the sketch is built without it, with a loss. A refused curvature constraint becomes a
+tangent constraint.
 
 ## 7. Sketch dimensions
 
@@ -494,20 +519,25 @@ read with the generic attribute list, and the mapper does not know the type name
 | dim-offset-curves | Offset curves | 48 + 48 + 7 | yes | yes | `sketch.offset` distance | `done` |
 | dim-diameter-radial | Diameter, Radial | 2 + 2 + 1 | yes | yes | `sketch.dimension` `diameter`, `radius` | `done` |
 | dim-angular | Angular | 0 + 0 + 2 | yes | yes | `sketch.dimension` `angle` | `done` |
-| dim-ellipse | Ellipse major and minor radius | - | yes | no | not checked | `no-mapper` |
-| dim-concentric-tangent | Concentric circle, tangent distance, linear diameter | - | yes | no | not checked | `no-mapper` |
-| dim-to-surface | Distance from a point or a line to a surface | - | part | no | not checked | `no-mapper` |
-| dim-driven | Driven (reference) dimension | - | no | no | `sketch.dimension` driven | `no-export` |
+| dim-ellipse | Ellipse major and minor radius | - | yes | yes | `sketch.dimension` `major`, `minor` | `done` |
+| dim-concentric-tangent | Concentric circle, tangent distance, linear diameter | - | yes | yes | `sketch.dimension`, with `far` or `type: diameter` | `done` |
+| dim-to-surface | Distance from a point or a line to a surface | - | yes | yes | `sketch.project` and `sketch.dimension` | `done` |
+| dim-driven | Driven (reference) dimension | - | yes | yes | `sketch.dimension` `driven` | `done` |
 | dim-formula | A dimension whose expression is a formula | - | yes | yes | expression field | `done` |
 
 A dimension expression that names parameters or units goes to SolidCraft as an expression, so it stays linked. A formula of
 numbers only (`5+5`) takes the unit that makes it equal the recorded value (`mm`, `cm`, `in`, `deg`, `rad`) and also goes
 as an expression. When no unit fits, the dimension gets the recorded value. When SolidCraft refuses the expression, it gets
 the recorded value and a loss (`dimension_value` and `FormulaSteps` in `sketch_values.py`). An offset distance always uses
-the recorded value of a numbers-only formula. The add-in does not read `isDriving`, so a driven dimension is sent as a driving
-one. The police bundle has no formula of numbers only: its 97 dimensions are linked as before.
+the recorded value of a numbers-only formula. The police bundle has no formula of numbers only: its 97 dimensions are linked as before.
 SolidCraft reads a dimension between two lines as an angle when the lines are not parallel to within approximately 1e-9 rad.
-Thus the mapper draws sketch points with 12 decimals in mm, and short lines stay parallel.
+Thus the mapper draws sketch points with 12 decimals in mm, and short lines stay parallel. When SolidCraft still asks for an
+angle, the dimension measures from the start of the first line.
+
+A driven dimension stays driven. A driving dimension that the other constraints already determine becomes driven, with a loss.
+A tangent distance does not record which edge of a circle it measures. The mapper calculates the edge from the value. When no
+edge gives the value, the dimension is a loss. For a linear dimension of a bundle without an orientation, the mapper finds the
+axis in the same way.
 
 ## 8. Parameters
 
@@ -651,4 +681,3 @@ These are findings of this study, not features. Each one has a task in the plan.
 2. **Some suppressed items are not built.** See section 11.
 3. **Text parameters are dropped without a loss.** `read_parameters` puts them in `read_errors`. The converter reports no
    loss for them.
-4. **Driven dimensions are sent as driving.** See section 7.

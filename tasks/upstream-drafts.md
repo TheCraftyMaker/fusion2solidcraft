@@ -102,6 +102,32 @@ The study read only the short form for some commands. "Seen" says which form was
   STEP file makes the import new. `doc.open` has `reuse_import`, but `file.insert_step` refuses it.
   Ask for: the same body from the cache and from the reader, and `reuse_import` in `file.insert_step`.
 
+## Sketch texts, patterns and 3D curves
+
+Version 0.78.0. The fixture bundles `sketch_text`, `sketch_patterns` and `sketch_3d` have the Fusion side of each item.
+
+- **U60. The capital height of a text comes from the font header.** `sketch.text` with `height: 6` and the font Arial draws an "H" of
+  5.996 mm. The header of the font says 1467 units, and the letter has 1466.
+  Ask for: letters whose measured capital height is the requested height.
+- **U61. A text on a path has no offset along the path.** On an arc with a radius of 37.5 mm, a centered text is 0.013 mm along the arc
+  from its place in Fusion. No field moves it. `at` has no effect with `path`.
+  Ask for: an offset along the path.
+- **U62. No mirrored text.** Fusion has a horizontal and a vertical flip. The converter turns the frame of the sketch over. Thus one
+  sketch cannot hold a normal text and a mirrored text.
+  Ask for: `flip_horizontal` and `flip_vertical` in `sketch.text`.
+- **U63. A text cannot fill its path.** Fusion can spread the letters over the full length of the path.
+  Ask for: an `align` value for this.
+- **U64. A sketch pattern cannot leave out an instance.** Fusion can suppress single copies.
+  Ask for: a list of instances to leave out in `sketch.pattern.rectangular` and `sketch.pattern.circular`.
+- **U65. No exact spline in space.** `sketch.spline3d` takes points that the curve goes through. `sketch.spline.control_knots` takes the
+  exact control points and knots, only in the sketch plane. No command draws a circle or an ellipse that leaves the plane.
+  Ask for: the fields of `control_knots` for a curve in space.
+- **U66. A distance between almost parallel lines is refused.** `sketch.dimension` on two almost parallel lines says
+  "expected an angle, got a length". The value has a length unit.
+  Ask for: a distance when the value is a length and the lines are parallel within the solver tolerance.
+- **U67. A text has no line spacing.** Two lines of Arial at a height of 6 mm are 0.27 mm from their distance in Fusion.
+  Ask for: a line spacing field in `sketch.text` and `sketch.edit_text`.
+
 The text of each draft, when it is sent, follows this form:
 
 ```text

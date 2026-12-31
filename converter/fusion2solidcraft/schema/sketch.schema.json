@@ -254,6 +254,17 @@
         }
       }
     },
+    "joined": {
+      "$comment": "Groups of curve ends that are one sketch point. Constraints name the last end of a group.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "items": {
+          "type": "string"
+        }
+      }
+    },
     "constraints": {
       "type": "array",
       "items": {
@@ -275,6 +286,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "pattern": {
+            "$ref": "#/definitions/pattern"
+          },
+          "surface": {
+            "$ref": "#/definitions/surface"
           }
         }
       }
@@ -303,6 +320,22 @@
           },
           "value": {
             "type": "number"
+          },
+          "orientation": {
+            "$comment": "The direction of a linear dimension between two points.",
+            "type": "string",
+            "enum": [
+              "aligned",
+              "horizontal",
+              "vertical"
+            ]
+          },
+          "driven": {
+            "$comment": "true for a dimension that measures only. Absent for a dimension that drives the sketch.",
+            "type": "boolean"
+          },
+          "surface": {
+            "$ref": "#/definitions/surface"
           }
         }
       }
@@ -486,6 +519,74 @@
         },
         "font": {
           "type": "string"
+        },
+        "position": {
+          "$ref": "#/definitions/vector"
+        },
+        "style": {
+          "$comment": "Fusion TextStyles bits: 1 bold, 2 italic, 4 underline.",
+          "type": "integer"
+        },
+        "flip": {
+          "$comment": "Horizontal flip, vertical flip.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "boolean"
+          }
+        },
+        "layout": {
+          "$comment": "box lists the ids of the four box lines. path is a curve id, or a pick for a body edge. spacing is",
+          "$comment2": "the extra space between characters as Fusion gives it.",
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "box",
+                "along_path",
+                "fit_on_path"
+              ]
+            },
+            "box": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "path": {
+              "type": [
+                "string",
+                "object",
+                "null"
+              ]
+            },
+            "above": {
+              "type": "boolean"
+            },
+            "horizontal": {
+              "type": "integer"
+            },
+            "vertical": {
+              "type": "integer"
+            },
+            "spacing": {
+              "type": "number"
+            }
+          }
+        },
+        "ink": {
+          "$comment": "x min, y min, x max, y max of the letter outlines.",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number"
+          }
         }
       }
     },
@@ -529,6 +630,122 @@
           "type": "boolean"
         },
         "closed": {
+          "type": "boolean"
+        },
+        "fit_points": {
+          "$comment": "SketchFittedSpline: the points that the spline goes through.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/vector"
+          }
+        },
+        "apex": {
+          "$ref": "#/definitions/vector"
+        },
+        "rho": {
+          "$comment": "SketchConicCurve: its rho value, with apex.",
+          "type": "number"
+        }
+      }
+    },
+    "parameter": {
+      "$comment": "A model parameter: its formula and its value in cm, rad or a count.",
+      "type": "object",
+      "required": [
+        "expression",
+        "value"
+      ],
+      "properties": {
+        "expression": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        }
+      }
+    },
+    "surface": {
+      "$comment": "The face or plane outside the sketch that the constraint or dimension refers to, as a pick record.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string"
+        }
+      }
+    },
+    "pattern": {
+      "$comment": "Settings of a RectangularPattern (directions, distance_type) or CircularPattern (center, quantity, angle,",
+      "$comment2": "symmetric). created lists the copies, suppressed has one flag for each copy.",
+      "type": "object",
+      "required": [
+        "created",
+        "suppressed"
+      ],
+      "properties": {
+        "created": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "suppressed": {
+          "type": "array",
+          "items": {
+            "type": "boolean"
+          }
+        },
+        "distance_type": {
+          "type": "string",
+          "enum": [
+            "extent",
+            "spacing"
+          ]
+        },
+        "directions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "entity",
+              "quantity",
+              "distance",
+              "symmetric"
+            ],
+            "properties": {
+              "entity": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "quantity": {
+                "$ref": "#/definitions/parameter"
+              },
+              "distance": {
+                "$ref": "#/definitions/parameter"
+              },
+              "symmetric": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "center": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quantity": {
+          "$ref": "#/definitions/parameter"
+        },
+        "angle": {
+          "$ref": "#/definitions/parameter"
+        },
+        "symmetric": {
           "type": "boolean"
         }
       }

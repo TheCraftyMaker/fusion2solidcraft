@@ -165,7 +165,7 @@ def test_sketch_round_trip_through_the_converter(tmp_path):
             fs.curve("SketchCircle", fx.Obj("Circle3D", center=fx.P(3, 3), normal=fx.P(0, 0, 1), radius=0.5)),
             fs.curve("SketchEllipse", fx.Obj("Ellipse3D", **ell)),
             fs.curve("SketchFittedSpline", nurbs),
-            fs.line((3, 3, 3), (4, 3, 3), isReference=True, referencedEntity=edge),
+            fs.line((3, 3, 0), (4, 3, 0), isReference=True, referencedEntity=edge),
         ],
         constraints=[fx.Obj("CoincidentConstraint", point=a.endSketchPoint, entity=b)],
     )

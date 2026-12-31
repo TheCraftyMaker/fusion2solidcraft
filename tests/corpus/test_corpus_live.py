@@ -5,6 +5,8 @@ from pathlib import Path
 import corpus_run
 import pytest
 
+from fusion2solidcraft.report import Loss, Report
+
 EXPECTED = json.loads((Path(__file__).resolve().parent / "expected.json").read_text(encoding="utf-8"))
 
 
@@ -25,6 +27,15 @@ def test_refused_bundle_gives_its_code(name):
     assert corpus_run.refusal_code(name) == EXPECTED["refused"][name]["code"]
 
 
+def test_a_refused_constraint_in_a_proving_sketch_is_unexpected():
+    report = Report()
+    losses = [Loss("c", 0, "SolidCraft refused sketch.constraint.polygon"), Loss("c", 0, "S has 3 degrees of freedom left in SolidCraft"),
+              Loss("c", 0, "a known loss")]
+    report.items = [{"index": n, "name": "S", "status": "sketch", "losses": losses} for n in (0, 1)]
+    entry = {"proves": {"cst-polygon": [0]}, "allowed_losses": ["known"]}
+    assert corpus_run.unexpected_losses(entry, report) == ["SolidCraft refused sketch.constraint.polygon"]
+
+
 @pytest.mark.solidcraft
 @pytest.mark.parametrize("name", sorted(EXPECTED["bundles"]))
 def test_live_bundle_matches_expected(name, solidcraft_cli, tmp_path):
@@ -32,4 +43,5 @@ def test_live_bundle_matches_expected(name, solidcraft_cli, tmp_path):
     entry = EXPECTED["bundles"][name]
     assert report.error is None, report.error
     assert corpus_run.item_statuses(report) == [(i["index"], i["name"], i["status"]) for i in entry["items"]]
+    assert corpus_run.unexpected_losses(entry, report) == []
     assert report.final_check["ok"] is entry["final_check_ok"], report.final_check

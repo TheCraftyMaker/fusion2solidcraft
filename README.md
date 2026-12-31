@@ -123,7 +123,7 @@ These parts of a design are left out:
 - Joints, rigid groups, motion links and contact sets.
 - Materials and appearances.
 - Configurations.
-- Timeline groups, text parameters and driven dimensions.
+- Timeline groups and text parameters.
 - The nesting of components inside components, and external components that are not a Derive.
 
 A design without a timeline (direct design) is not supported. Fusion can also stop responding during the export of a very large sketch.

@@ -18,9 +18,13 @@ class SketchSteps:
         self.index = index
         self.steps: List[Step] = []
         self.losses: List[Loss] = []
+        self.optional: List[Tuple[Step, tuple]] = []
 
-    def add(self, step: Step) -> None:
+    def add(self, step: Step, key: Optional[tuple] = None) -> None:
+        """Add a step. With a key, SolidCraft can refuse the step, and the next build then does without it."""
         self.steps.append(step)
+        if key is not None:
+            self.optional.append((step, key))
 
     def loss(self, code: str, message: str, suggestion: Optional[str] = None) -> None:
         self.losses.append(Loss(code, self.index, message, suggestion))
@@ -35,8 +39,10 @@ class SketchIds:
         self._ids: Dict[str, str] = {}
         self._points: Set[str] = set()
         self._projected: Set[str] = set()
-        self._counters = {"l": 0, "c": 0, "a": 0, "e": 0, "s": 0}
+        self._counters = {"l": 0, "c": 0, "a": 0, "e": 0, "s": 0, "n": 0, "w": 0}
         self._unsure: Set[str] = set()
+        self.pending: Set[str] = set()
+        self._names: Dict[str, str] = {}
 
     def get(self, fusion_id: str) -> Optional[str]:
         return self._ids.get(fusion_id)
@@ -55,6 +61,25 @@ class SketchIds:
     def register(self, fusion_id: str, sc_id: Optional[str]) -> None:
         if sc_id is not None:
             self._ids[fusion_id] = sc_id
+        else:
+            self.wait([fusion_id])
+
+    def wait(self, fusion_ids: Collection[str]) -> None:
+        """These curves are drawn, and their SolidCraft ids show only in the built sketch."""
+        self.pending |= set(fusion_ids)
+
+    def waits(self, entities: List[str]) -> bool:
+        """True when each entity is known or belongs to a curve whose id shows only in the built sketch."""
+        return all(e.partition(".")[0] in self.pending or self.ref(e) is not None for e in entities)
+
+    def found(self, fusion_id: str, sc_id: str, points: Dict[str, str]) -> None:
+        """The id of a waiting curve in the built sketch, and the ids of its end and centre points."""
+        self._ids[fusion_id] = sc_id
+        self.pending.discard(fusion_id)
+        self._names.update((f"{fusion_id}.{tail}", point) for tail, point in points.items())
+
+    def taken(self) -> Set[str]:
+        return set(self._ids.values())
 
     def register_point(self, fusion_id: str, sc_id: str) -> None:
         self._ids[fusion_id] = sc_id
@@ -69,6 +94,8 @@ class SketchIds:
         """The SolidCraft reference of a bundle entity, and whether it names a point."""
         if entity == "origin" and entity not in self._ids:
             return "origin", True
+        if entity in self._names:
+            return self._names[entity], True
         base, dot, tail = entity.partition(".")
         sid = self._ids.get(base)
         if sid is None:

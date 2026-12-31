@@ -85,11 +85,26 @@ it rolls on, and a fillet that it refuses stays a fallback.
 
 ## Sketch text
 
-The bundle records a text with its words, height, angle and font, and no position. The converter finds the construction text
-box that Fusion draws around the text and draws the text centred on the middle of that box. It then moves the text so that its
-ink is centred there. A sketch with a text is built turned over (its frame turns 180 degrees about its x axis), because that
-is the frame in which SolidCraft draws the letters that Fusion extrudes. An extrude that picks the text uses
-`profiles: {type: text_regions}`. A text with no text box is not drawn, and the features that use it fall back.
+A text is drawn in the middle of its text box. The converter then corrects the letter height, the letter spacing and the
+place to the ink that Fusion recorded. A text on a path stands on the path or hangs below it. A sketch whose letters are
+mirrored is built turned over (its frame turns 180 degrees about its x axis), because SolidCraft has no mirrored text.
+An extrude of that sketch keeps the direction that it has in Fusion. An extrude that picks the text uses `profiles:
+{type: text_regions}`.
+
+A bundle of an older add-in has no text layout. There the converter uses the construction box around the text, and a text
+without such a box is not drawn. The features that use a text that is not drawn fall back.
+
+## Sketch constraints
+
+Curve ends that are one point in Fusion are one point in SolidCraft. When SolidCraft refuses a constraint or a dimension, the
+sketch is built without it, and the report names it. A dimension that the other constraints already determine stays as a
+driven dimension.
+
+A sketch pattern is a native pattern when each copy lands where Fusion recorded it. Otherwise its curves are drawn as recorded.
+A constraint to a plane or a flat face goes to the line that the surface makes in the sketch.
+
+A curve of a 3D sketch that leaves the sketch plane is drawn in space. A spline there goes through points on the Fusion curve and
+is not exact.
 
 ## Face picks
 

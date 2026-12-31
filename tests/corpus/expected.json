@@ -3,6 +3,7 @@
  "bundles": {
   "sketch": {
    "final_check_ok": true,
+   "allowed_losses": ["the record has no position"],
    "items": [
     {"index": 0, "name": "Lines", "status": "sketch"},
     {"index": 1, "name": "Curves", "status": "sketch"},
@@ -20,7 +21,6 @@
     "ske-control-point-spline": [1],
     "ske-fitted-spline": [1],
     "ske-point": [1],
-    "ske-text": [1],
     "ske-projected": [4],
     "ske-construction-flag": [1],
     "ske-on-face": [5],
@@ -1302,6 +1302,107 @@
    "proves": {
     "sol-primitives": [0, 1, 2, 3],
     "sol-coil": [4]
+   }
+  },
+  "sketch_splines": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Closed", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Smooth", "status": "sketch"},
+    {"index": 3, "name": "Extrude2", "status": "converted"},
+    {"index": 4, "name": "Conic", "status": "sketch"},
+    {"index": 5, "name": "Extrude3", "status": "converted"}
+   ],
+   "proves": {
+    "ske-periodic-spline": [0, 1],
+    "ske-fitted-spline": [2, 3],
+    "cst-smooth": [2],
+    "ske-conic": [4, 5]
+   }
+  },
+  "sketch_patterns": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Grid", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Ring", "status": "sketch"},
+    {"index": 3, "name": "Extrude2", "status": "converted"},
+    {"index": 4, "name": "Hexagon", "status": "sketch"},
+    {"index": 5, "name": "Extrude3", "status": "converted"}
+   ],
+   "proves": {
+    "cst-pattern-rect": [0, 1],
+    "cst-pattern-circ": [2, 3],
+    "cst-polygon": [4]
+   }
+  },
+  "sketch_dimensions": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Points", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Round", "status": "sketch"},
+    {"index": 3, "name": "Extrude2", "status": "converted"},
+    {"index": 4, "name": "Tangent", "status": "sketch"},
+    {"index": 5, "name": "Extrude3", "status": "converted"},
+    {"index": 6, "name": "Diameter", "status": "sketch"}
+   ],
+   "proves": {
+    "cst-points": [0],
+    "dim-ellipse": [2],
+    "dim-concentric-tangent": [2, 4, 6],
+    "dim-driven": [6]
+   }
+  },
+  "sketch_text": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Box", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Flipped", "status": "sketch"},
+    {"index": 3, "name": "Extrude2", "status": "converted"},
+    {"index": 4, "name": "Downwards", "status": "sketch"},
+    {"index": 5, "name": "Extrude3", "status": "converted"},
+    {"index": 6, "name": "Above", "status": "sketch"},
+    {"index": 7, "name": "Extrude4", "status": "fallback", "note": "the letters are 0.013 mm along the arc from their place in Fusion: row ske-text"},
+    {"index": 8, "name": "Below", "status": "sketch"},
+    {"index": 9, "name": "Extrude5", "status": "converted"},
+    {"index": 10, "name": "Backwards", "status": "sketch"},
+    {"index": 11, "name": "Extrude6", "status": "converted"},
+    {"index": 12, "name": "Lines", "status": "sketch"},
+    {"index": 13, "name": "Extrude7", "status": "fallback", "note": "the lines are 0.27 mm from their distance in Fusion: row ske-text"},
+    {"index": 14, "name": "FlippedLines", "status": "sketch"},
+    {"index": 15, "name": "Extrude8", "status": "fallback", "note": "the lines are 0.27 mm from their distance in Fusion: row ske-text"},
+    {"index": 16, "name": "Upright", "status": "sketch"},
+    {"index": 17, "name": "Extrude9", "status": "converted"}
+   ],
+   "proves": {
+    "ske-text": [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 16, 17]
+   }
+  },
+  "sketch_3d": {
+   "final_check_ok": true,
+   "allowed_losses": ["draws a spline through points on it"],
+   "items": [
+    {"index": 0, "name": "Space", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"}
+   ],
+   "proves": {
+    "ske-3d-curves": [0]
+   }
+  },
+  "sketch_surface": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Base", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "ToSurface", "status": "sketch"}
+   ],
+   "proves": {
+    "cst-to-surface": [2],
+    "cst-planar-surface": [2],
+    "dim-to-surface": [2]
    }
   }
  },

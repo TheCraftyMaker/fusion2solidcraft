@@ -9,7 +9,8 @@ from .sketch_geometry import norm_type
 from .units import cm_to_mm, formula_unit, is_formula, rad_to_deg
 
 _LENGTH_DIMENSIONS = ("diameter", "radius", "radial", "linear", "offset", "offsetcurves", "horizontal", "vertical", "aligned",
-                      "distance")
+                      "distance", "ellipsemajorradius", "ellipseminorradius", "concentriccircle", "tangentdistance",
+                      "lineardiameter", "distancebetweenpointandsurface", "distancebetweenlineandplanarsurface")
 
 
 def _recorded_value(dim: dict, norm: str) -> Optional[str]:

@@ -67,7 +67,7 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 2.14 | Fillet and shell options; fillet type names | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.15 | Surface features | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.16 | Sheet metal | opus, then sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
-| 2.17 | Sketch entities, constraints and dimensions | sonnet | 2.1, Gate F | other 2.x | Not Started |
+| 2.17 | Sketch entities, constraints and dimensions | sonnet | 2.1, Gate F | other 2.x | In Progress |
 | 2.18 | Chassis fallbacks: cone picks and SMLib-invalid bodies | sonnet | 1.1, 1.8 | other 2.x | Completed |
 | 2.19 | Add-in hang on Box Sketch26 (index 82) | sonnet | 1.2 | other 2.x | Not Started |
 | 2.20 | Edge sets that export no edges (Chassis Chamfer3) | sonnet | 2.5, Gate F | other 2.x | Completed |

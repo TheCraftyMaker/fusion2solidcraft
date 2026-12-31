@@ -5,7 +5,8 @@ import math
 import pytest
 
 from fusion2solidcraft.sketches import sketch_build
-from fusion2solidcraft.sketch_text import TEXT_MARK, centring_step, ink_shift, link_ids, turned_over
+from fusion2solidcraft.sketch_text import TEXT_MARK, turned_over
+from fusion2solidcraft.sketch_text_fit import centring_step, ink_shift, link_ids
 from extrude_support import text_box_sketch
 from scbundles import timeline_item
 from sketch_records import PMAP

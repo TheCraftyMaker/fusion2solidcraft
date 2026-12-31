@@ -1,43 +1,53 @@
 """Sketch text: the sketch.text step for a SketchText, and the link that SolidCraft gives its letters.
 
-A sketch whose text is drawn is built turned over: its frame turns 180 degrees about the sketch x axis, so the y axis and
-the normal point the other way and every curve keeps its place in the world. Fusion's letters are the letters that SolidCraft
-draws in that frame, and the extrude runs along that normal. In the recorded frame the letters are mirrored.
+SolidCraft has no mirrored text. A sketch whose letters are mirrored in the recorded frame is built turned over: its frame turns
+180 degrees about the sketch x axis, so the y axis and the normal point the other way and every curve keeps its place in the
+world. The letters read correctly in that frame.
+
+The first two lines of a text box give the frame of the text. When they turn clockwise, the text faces the back of the sketch:
+its letters are mirrored, and Fusion extrudes them against the sketch normal. A flip mirrors the letters and leaves the
+extrude direction as it is.
 """
 
 from __future__ import annotations
 
 import copy
 import math
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
-from .mcp_client import McpError
-from .session import StepFailed
-from .sketch_geometry import norm_type, xy
+from .sketch_geometry import xy
+from .sketch_text_box import faces_back, is_text, text_centre
 from .units import cm_to_mm, rad_to_deg
 
 TEXT_MARK = "text#"
-TOL_CM = 1e-4
-MIN_SHIFT_MM = 1e-6
 _KEYS = ("text", "height", "angle", "font")
+_ALIGN = ("left", "center", "right")
+BOLD, ITALIC, UNDERLINE = 1, 2, 4  # the bits of a Fusion text style
+OTHER_WAY = "its letters are mirrored in the frame in which the sketch is built, and SolidCraft has no mirrored text"
 
-
-_VECTORS = ("start", "end", "center", "normal", "major_axis", "reference_vector")
+_VECTORS = ("start", "end", "center", "normal", "major_axis", "reference_vector", "apex")
 _VECTOR_LISTS = ("control_points", "fit_points")
-
-
-def is_text(curve: dict) -> bool:
-    return norm_type(curve["type"]) == "text"
 
 
 def _turn(v: list) -> list:
     return [v[0], -v[1], -v[2]] if len(v) == 3 else [v[0], -v[1]]
 
 
+def _mirrored(sketch: dict, curve: dict) -> bool:
+    across, up = curve["geometry"].get("flip") or (False, False)
+    return faces_back(sketch, curve) != (across != up)
+
+
+def _on_path(curve: dict) -> bool:
+    return (curve["geometry"].get("layout") or {}).get("kind") not in (None, "box")
+
+
 def built_turned(sketch: dict) -> bool:
-    """True when the sketch has a text that is drawn, so SolidCraft builds it turned over."""
-    turned = turned_over(sketch)
-    return any(is_text(c) and text_step(turned, c) is not None for c in turned["curves"])
+    """True when SolidCraft builds the sketch turned over, because the letters of its first drawn text are mirrored."""
+    for curve in sketch["curves"]:
+        if is_text(curve) and ("layout" in curve["geometry"] or text_step(sketch, curve) is not None):
+            return not _on_path(curve) and _mirrored(sketch, curve)
+    return False
 
 
 def turned_over(sketch: dict) -> dict:
@@ -57,48 +67,11 @@ def turned_over(sketch: dict) -> dict:
                 g[key] = [_turn(p) for p in g[key]]
         if is_text(curve) and isinstance(g.get("angle"), (int, float)):
             g["angle"] = -g["angle"]
+        if g.get("ink"):
+            g["ink"] = [g["ink"][0], -g["ink"][3], g["ink"][2], -g["ink"][1]]
     for point in out["points"]:
         point["geometry"] = _turn(point["geometry"])
     return out
-
-
-def _box_corners(sketch: dict, direction: Tuple[float, float]) -> Optional[List[List[float]]]:
-    """The four corners of the construction rectangle whose sides are along and square to the text direction, or None
-    when the sketch has no such rectangle of four lines."""
-    lines = []
-    for c in sketch["curves"]:
-        g = c["geometry"]
-        if norm_type(c["type"]) != "line" or not c.get("construction"):
-            continue
-        dx, dy = g["end"][0] - g["start"][0], g["end"][1] - g["start"][1]
-        length = math.hypot(dx, dy)
-        along = abs(dx * direction[1] - dy * direction[0]) <= 1e-6 * length
-        square = abs(dx * direction[0] + dy * direction[1]) <= 1e-6 * length
-        if length > TOL_CM and (along or square):
-            lines.append((g["start"][:2], g["end"][:2]))
-    if len(lines) != 4:
-        return None
-    corners: List[List[float]] = []
-    for point in (p for line in lines for p in line):
-        for known in corners:
-            if math.dist(known, point) <= TOL_CM:
-                break
-        else:
-            corners.append(list(point))
-    ends = [p for line in lines for p in line]
-    counts = [sum(1 for e in ends if math.dist(e, c) <= TOL_CM) for c in corners]
-    return corners if len(corners) == 4 and counts == [2, 2, 2, 2] else None
-
-
-def text_centre(sketch: dict, curve: dict) -> Optional[List[float]]:
-    """The middle (cm) of the text's box, or None when the sketch does not show one text with one box."""
-    if sum(1 for c in sketch["curves"] if is_text(c)) != 1:
-        return None
-    angle = curve["geometry"]["angle"]
-    corners = _box_corners(sketch, (math.cos(angle), math.sin(angle)))
-    if corners is None:
-        return None
-    return [sum(c[0] for c in corners) / 4, sum(c[1] for c in corners) / 4]
 
 
 def text_step(sketch: dict, curve: dict) -> Optional[dict]:
@@ -114,62 +87,45 @@ def text_step(sketch: dict, curve: dict) -> Optional[dict]:
         "align": "center", "vertical_align": "middle"}}
 
 
-def ink_shift(inspected: dict, link: str, step: dict) -> float:
-    """How far (mm) along the text direction the ink of the text with this link lies from the middle that its step asked for.
-    `inspected` is the reply of sketch.inspect."""
-    params = step["params"]
-    angle = math.radians(params["angle"])
-    u = (math.cos(angle), math.sin(angle))
-    along = []
-    for curve in inspected.get("curves", []):
-        if curve.get("link") != link:
-            continue
-        for key in ("start_at", "end_at"):
-            if curve.get(key):
-                along.append(curve[key][0] * u[0] + curve[key][1] * u[1])
-    if not along:
-        return 0.0
-    return params["at"][0] * u[0] + params["at"][1] * u[1] - (min(along) + max(along)) / 2
+def placed_step(sketch: dict, curve: dict, turned: bool, ref) -> Tuple[Optional[dict], str]:
+    """The sketch.text step of a SketchText, or None and the reason. `turned` says that the sketch is built turned over, and
+    `ref` gives the SolidCraft id of a curve."""
+    g = curve["geometry"]
+    layout = g.get("layout")
+    if layout is None:
+        return text_step(sketch, curve), ("the record has no position, and the sketch has no text box with a point on its left "
+                                          "side")
+    params: Dict[str, object] = {"text": g["text"], "at": [0.0, 0.0], "height": cm_to_mm(g["height"]), "font": g["font"],
+                                 "align": _ALIGN[layout.get("horizontal", 1)]}
+    style = g.get("style") or 0
+    params.update((name, True) for name, bit in (("bold", BOLD), ("italic", ITALIC)) if style & bit)
+    if layout["kind"] == "box":
+        if _mirrored(sketch, curve):
+            return None, OTHER_WAY
+        return _in_box(sketch, g, layout, params), "its box is not in the sketch"
+    if turned or any(g.get("flip") or []):
+        return None, OTHER_WAY
+    path = ref(layout["path"]) if isinstance(layout.get("path"), str) else None
+    if layout["kind"] != "along_path" or path is None:
+        return None, "SolidCraft does not spread a text over a path, or its path is not a curve of the sketch"
+    if layout.get("spacing"):
+        return None, "the extra space between the letters of a text on a path has no SolidCraft value"
+    params.update(path=path[0], vertical_align="baseline" if layout.get("above") else "top")
+    return {"command": "sketch.text", "params": params}, ""
 
 
-def centring_step(sketch_name: str, link: str, step: dict, shift: float) -> dict:
-    """The sketch.edit_text step that moves a text by `shift` mm along its direction."""
-    angle = math.radians(step["params"]["angle"])
-    x, y = step["params"]["at"]
-    return {"command": "sketch.edit_text", "params": {
-        "sketch": sketch_name, "link": link, "at": [x + shift * math.cos(angle), y + shift * math.sin(angle)]}}
-
-
-def link_ids(curve_ids: Dict[str, str], steps: List[dict], results: list) -> Dict[str, str]:
-    """`curve_ids` with each text mark replaced by the link of the sketch.text step that SolidCraft ran. A text whose step
-    gave no link is left out."""
-    text_results = [r for s, r in zip(steps, results) if s["command"] == "sketch.text"]
-    out = {}
-    for fusion_id, sc_id in curve_ids.items():
-        if not sc_id.startswith(TEXT_MARK):
-            out[fusion_id] = sc_id
-            continue
-        n = int(sc_id[len(TEXT_MARK):])
-        link = text_results[n].get("link") if n < len(text_results) and isinstance(text_results[n], dict) else None
-        if link:
-            out[fusion_id] = link
-    return out
-
-
-def centre_texts(session, sketch_name: str, steps: List[dict], results: list) -> Optional[str]:
-    """Move each text that the steps drew so that its ink is centred on the middle of its text box. Returns the reason when
-    SolidCraft refuses, and None otherwise."""
-    texts = [(s, r["link"]) for s, r in zip(steps, results)
-             if s["command"] == "sketch.text" and isinstance(r, dict) and r.get("link")]
-    if not texts:
+def _in_box(sketch: dict, g: dict, layout: dict, params: Dict[str, object]) -> Optional[dict]:
+    """The text in the middle of its box, along the first line of the box. `fit_texts` then moves it to its recorded ink. A text
+    of several lines keeps its alignment, because the alignment sets the place of the lines beside each other."""
+    sides = [c["geometry"] for cid in layout["box"] for c in sketch["curves"] if c["id"] == cid]
+    if len(sides) != 4:
         return None
-    try:
-        inspected = session.sketch_inspect(sketch_name)
-        edits = [centring_step(sketch_name, link, step, shift) for step, link in texts
-                 for shift in [ink_shift(inspected, link, step)] if abs(shift) > MIN_SHIFT_MM]
-        if edits:
-            session.batch([{"command": "sketch.edit", "params": {"sketch": sketch_name}}, *edits,
-                           {"command": "sketch.finish", "params": {}}])
-    except (McpError, StepFailed) as err:
-        return str(err)
-    return None
+    base = sides[0]
+    angle = math.atan2(base["end"][1] - base["start"][1], base["end"][0] - base["start"][0])
+    if (g.get("flip") or [False])[0]:
+        angle += math.pi
+    centre = [sum(s[k][i] for s in sides for k in ("start", "end")) / 8 for i in (0, 1)]
+    params.update(at=xy(centre), angle=rad_to_deg(angle), vertical_align="middle")
+    if "\n" not in g["text"]:
+        params["align"] = "center"
+    return {"command": "sketch.text", "params": params}

@@ -20,7 +20,7 @@ from typing import Dict, List
 from ..context import FeatureContext, NotMapped, ensure_complete, ensure_named
 from ..orientation import oriented
 from .extrude_bodies import group_bodies, step_bodies
-from .extrude_direction import dot, sketch_normal
+from .extrude_direction import along_recorded, dot, plane_normal
 from .extrude_extents import extents, required, start_fields, taper_fields
 from .extrude_profiles import Group, profile_groups
 from .extrude_split import split_join
@@ -57,7 +57,7 @@ def _check_groups(ctx: FeatureContext, groups: List[Group], common: Dict[str, ob
     if common.get("side") in SWAPPED and any(g.kind == "curves" for g in groups):
         raise NotMapped("a thin extrude of open curves with a wall on one side, in several sketches, has no mapping",
                         SUGGESTION)
-    normals = [sketch_normal(ctx, g.picks[0]) for g in groups]
+    normals = [plane_normal(ctx, g.picks[0]) for g in groups]
     if common.get("direction") != "symmetric" and any(dot(normals[0], n) < 0 for n in normals[1:]):
         raise NotMapped("the sketches of the extrude face opposite ways, and one extent cannot serve both",
                         "one solid.extrude per sketch")
@@ -68,7 +68,7 @@ def _steps(ctx: FeatureContext, common: Dict[str, object], groups: List[Group], 
     name = ctx.feature["name"]
     steps = []
     for n, (group, names) in enumerate(zip(groups, bodies), start=1):
-        params = {"name": name if n == 1 else f"{name} ({n})", **group.params, **common, **names}
+        params = {"name": name if n == 1 else f"{name} ({n})", **group.params, **along_recorded(ctx, group.picks[0], common), **names}
         step = {"command": command, "params": params}
         if group.kind == "curves" and params.get("side") in SWAPPED:
             # SolidCraft and Fusion can take the two sides of an open curve the other way round.

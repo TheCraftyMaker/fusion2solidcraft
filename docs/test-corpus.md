@@ -60,8 +60,12 @@ Each row is one script. "Rows" names the rows of `docs/coverage.md` that the des
 | `make_surfaces` | Surface extrude, patch, stitch, unstitch, trim, untrim, extend, ruled, offset, thicken, boundary fill | Surfaces |
 | `make_sheet_metal` | A rule, a base flange, edge flanges, a hem, unfold and refold, a flat pattern | Sheet metal |
 | `make_construction` | Planes, axes and points by each `setBy*` method, with a sketch or a feature on each | Construction |
-| `make_sketch_entities` | Fitted, periodic and control point splines, a conic, a text, 3D sketch curves | Sketch entities |
-| `make_sketch_constraints` | Pattern, polygon, smooth, points constraints; driven, ellipse, tangent dimensions | Constraints |
+| `make_sketch_splines` | A closed spline; a fitted spline that is smooth to a line; a conic | Sketch entities |
+| `make_sketch_text` | Texts in a turned box, flipped, in a box drawn downwards, above and below an arc, on a line, in two lines, on a vertical plane | Sketch entities |
+| `make_sketch_3d` | Lines and a spline that leave the sketch plane | Sketch entities |
+| `make_sketch_patterns` | Rectangular patterns by spacing and by extent, circular patterns, a polygon | Constraints |
+| `make_sketch_dimensions` | Points constraints; ellipse, concentric, tangent, linear diameter and driven dimensions | Constraints |
+| `make_sketch_surface` | Constraints and dimensions from lines and points to an origin plane and to a body face | Constraints |
 | `make_parameters` | User parameters with comments, a text parameter, formula expressions in sketch dimensions | Parameters |
 | `make_timeline` | Timeline groups, a suppressed feature, a suppressed sketch, the marker before the end | Timeline |
 | `make_assembly` | Nested components, a grounded component, joints of each type with limits, joint origins, a rigid group | Assembly |
@@ -96,6 +100,8 @@ user's approval. The self-made scripts above come first, because they have no li
    Each row of `docs/coverage.md` has an id in its first column. Each bundle of `expected.json` has a `proves` object.
    It maps a row id to the timeline items that exercise the row. An item proves a row only when its status is `converted`,
    `sketch` or `suppressed`. The value `"final"` names the whole design: its final check must pass.
+   The status `sketch` does not show a refused constraint. Thus the live test also fails when a sketch that proves a row has a
+   loss. The entry lists the expected losses in `allowed_losses`, and the count of the degrees of freedom is always allowed.
    A proof shows that the family of the row converts. It does not show each option that the row lists.
    A bundle that the converter refuses is listed under `refused`, with its code and the rows it proves.
 5. **Minipolis acceptance.** The police bundle and the other Minipolis bundles run as today, outside the repository, with

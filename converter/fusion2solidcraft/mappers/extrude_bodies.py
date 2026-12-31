@@ -7,7 +7,7 @@ from typing import Callable, Dict, List, Optional
 
 from ..context import FeatureContext, NotMapped
 from ..picks import resolve_body
-from ..sketch_text import is_text
+from ..sketch_text_box import is_text
 from .extrude_profiles import SUGGESTION, Group
 
 

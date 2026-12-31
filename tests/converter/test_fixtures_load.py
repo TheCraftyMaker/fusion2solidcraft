@@ -9,6 +9,7 @@ BUNDLES = Path(__file__).resolve().parents[1] / "fixtures" / "bundles"
 
 HEALTHY = [
     "primitives_pipe", "primitives_pipe_hollow", "primitives_pipe_cut", "primitives_solids",
+    "sketch_splines", "sketch_patterns", "sketch_dimensions", "sketch_text", "sketch_3d", "sketch_surface",
     "sketch", "extrude", "extrude_other", "extrude_taper", "extrude_thin", "extrude_to", "split_body", "body_options",
     "remove", "combine",
     "fillet", "fillet_asymmetric", "fillet_chord",

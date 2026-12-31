@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import math
 from typing import List
 
@@ -30,3 +31,16 @@ def source_resolves(ctx: FeatureContext, source: dict, curve: dict, transform: L
         if any(all(math.dist(w, g) <= POINT_TOL_MM for w, g in zip(want, order)) for order in (got, got[::-1])):
             return True
     return False
+
+
+def resolved_sketch(state, item) -> dict:
+    """A copy of the sketch record in which each curve projected from an edge that SolidCraft cannot find, or whose
+    SolidCraft edge has other ends than the curve, is a reference curve."""
+    sketch = copy.deepcopy(state.bundle.sketch(item.index))
+    ctx = state.context(item.index, {})
+    for curve in sketch["curves"]:
+        source = curve.get("projected_from")
+        if isinstance(source, dict) and source.get("kind") == "edge" and not source_resolves(ctx, source, curve, sketch["transform"]):
+            curve["projected_from"] = None
+            curve["reference"] = True
+    return sketch
