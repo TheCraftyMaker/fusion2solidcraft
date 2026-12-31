@@ -1,0 +1,32 @@
+{
+  "$comment": "Feature type Boss: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Boss",
+  "properties": {
+    "$comment": "A type is a name, or the number of an enum value that the add-in does not know. Each size is a parameter.",
+    "type": "object",
+    "properties": {
+      "shape": {"type": ["string", "integer", "null"]},
+      "alignment": {"type": ["string", "integer", "null"]},
+      "hole_type": {"type": ["string", "integer", "null"]},
+      "hole_extent": {"type": ["string", "integer", "null"]},
+      "rib_type": {"type": ["string", "integer", "null"]},
+      "direction": {"anyOf": [{"type": "null"}, {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}]},
+      "is_direction_flipped": {"type": ["boolean", "null"]},
+      "is_geometry_opposite": {"type": ["boolean", "null"]},
+      "sketch_points": {
+        "anyOf": [
+          {"type": "null"},
+          {"type": "array", "items": {
+            "type": "object", "required": ["sketch_index", "point_cm"], "properties": {
+              "sketch_index": {"type": "integer"},
+              "point_cm": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}
+            }
+          }}
+        ]
+      },
+      "sizes": {"type": "object", "additionalProperties": {"anyOf": [{"type": "null"}, {"$ref": "#/definitions/expression"}]}},
+      "read_errors": {"type": "array", "items": {"type": "string"}},
+      "unreadable_picks": {"type": "array", "items": {"type": "string"}}
+    }
+  }
+}

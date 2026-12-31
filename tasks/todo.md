@@ -61,7 +61,7 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 2.8 | Sweep | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.9 | Loft | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.10 | Primitives, coil, pipe | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
-| 2.11 | Rib, web, boss | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
+| 2.11 | Rib, web, boss | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed, boss without a mapper |
 | 2.12 | Draft, scale, split face, replace face | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.13 | Body operation options (combine, split, move) | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.14 | Fillet and shell options; fillet type names | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |

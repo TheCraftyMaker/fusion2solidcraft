@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Callable, List, Optional
+from itertools import chain
+from typing import Callable, Iterable, List, Optional
 
 from .context import FeatureContext, NotMapped, sc_component
 from .mcp_client import McpError, McpServerExited, McpTimeout
@@ -15,17 +16,17 @@ PROBE = "orientation"
 Touched = Callable[[list], List[str]]
 
 
-def _gives_fusions_shape(ctx: FeatureContext, step: dict, data: bytes, component,
+def _gives_fusions_shape(ctx: FeatureContext, steps: List[dict], data: bytes, component,
                          touched: Optional[Touched] = None) -> Optional[bool]:
-    """Runs the step, compares the bodies of the step with Fusion's result and undoes all of it. The bodies are those
-    that `touched` names, else the body in the step's params. None when SolidCraft refuses the step. A stopped or hung
+    """Runs the steps, compares their bodies with Fusion's result and undoes all of it. The bodies are those that
+    `touched` names, else the body in the params of the first step. None when SolidCraft refuses a step. A stopped or hung
     server is not asked to restore."""
     session = ctx.session
     session.checkpoint(PROBE)
     try:
-        results = session.batch([step])
+        results = session.batch(steps)
         created = session.insert_step(data, sc_component(session, component))
-        names = touched(results) if touched else [step["params"]["body"]]
+        names = touched(results) if touched else [steps[0]["params"]["body"]]
         matches = bool(names) and all(
             any(deviation(session, name, other).max_mm <= TOLERANCE_MM for other in created) for name in names)
     except (McpServerExited, McpTimeout):
@@ -40,24 +41,32 @@ def _gives_fusions_shape(ctx: FeatureContext, step: dict, data: bytes, component
 
 def first_of_fusions_shape(ctx: FeatureContext, trials: List[dict], mismatch: str,
                            touched: Optional[Touched] = None) -> dict:
-    """The first of the trial steps whose bodies have the shape of Fusion's result. When SolidCraft refuses every trial,
-    the first one is kept, so that the conversion reports what SolidCraft says. When none has the shape, NotMapped with
-    the message `mismatch`."""
+    """first_steps_of_fusions_shape for trials of one step each. Returns the step."""
+    return first_steps_of_fusions_shape(ctx, [[step] for step in trials], mismatch, touched)[0]
+
+
+def first_steps_of_fusions_shape(ctx: FeatureContext, trials: Iterable[List[dict]], mismatch: str,
+                                 touched: Optional[Touched] = None) -> List[dict]:
+    """The first of the trials whose bodies have the shape of Fusion's result. A trial is a list of steps, and `trials`
+    gives the next one only when it is needed. When SolidCraft refuses every trial, the first one is kept, so that the
+    conversion reports what SolidCraft says. When none has the shape, NotMapped with the message `mismatch`."""
+    trials = iter(trials)
+    first = next(trials)
     data = ctx.bundle.result_step(ctx.index)
     expected = ctx.bundle.result(ctx.index)
     if data is None or not expected or not expected.get("bodies"):
-        raise NotMapped("the bundle has no Fusion result to choose between the forms of the feature", trials[0]["command"])
+        raise NotMapped("the bundle has no Fusion result to choose between the forms of the feature", first[0]["command"])
     component = expected["bodies"][0].get("component")
     refused = True
-    for trial in trials:
+    for trial in chain([first], trials):
         matches = _gives_fusions_shape(ctx, trial, data, component, touched)
         if matches:
             ctx.shape_proven = True
             return trial
         refused = refused and matches is None
     if refused:
-        return trials[0]
-    raise NotMapped(mismatch, trials[0]["command"])
+        return first
+    raise NotMapped(mismatch, first[0]["command"])
 
 
 def oriented(ctx: FeatureContext, step: dict, swapped: dict, body: Optional[str] = None) -> dict:
