@@ -103,7 +103,7 @@ These options are available:
 
 These features become a fallback. SolidCraft can refuse a fallback import. The body is then missing, and the converter tells you.
 
-- Solid features: rib, web, box, cylinder, sphere, torus, coil, pipe, draft, scale, split face, replace face, thicken,
+- Solid features: box, cylinder, sphere, torus, coil, pipe, draft, scale, split face, replace face, thicken,
   boundary fill, plastic boss and rule fillet.
 - Surface features, except some surface extrudes.
 - Sheet metal.
@@ -114,6 +114,7 @@ These features convert, but some of their options fall back:
 - Hole and thread: modeled threads.
 - Sweep: partial paths, most tapers and guide surfaces.
 - Loft: rails, closed lofts, and tangent or direction end conditions.
+- Rib and web: a draft angle, or the thickness on one side of the curves.
 - Fillet: full round, G2, setback corners, and a variable radius with points between the ends.
 - Shell: rounded, or a different thickness inside and outside.
 - Emboss: a simple emboss converts, but the ones in larger designs often fall back.

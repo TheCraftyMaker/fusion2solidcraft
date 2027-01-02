@@ -23,6 +23,10 @@ HEALTHY = [
     "loft", "loft_ends", "loft_guides",
     "face_tools_draft_plane", "face_tools_scale_uniform", "face_tools_scale_xyz", "face_tools_split_plane",
     "face_tools_split_line", "face_tools_replace_face", "face_tools_parting_one", "face_tools_parting_all",
+    "rib_chain", "rib_curved", "rib_distance", "rib_one_side", "rib_other_body", "rib_outward", "rib_reversed_line",
+    "rib_round_post", "rib_short", "rib_to_next", "web_chain", "web_chain_and_line", "web_cross", "web_distance",
+    "web_extended", "web_flipped", "web_not_extended", "web_oblique", "web_one_side", "web_round_cup",
+    "web_two_in_cup",
 ]
 
 

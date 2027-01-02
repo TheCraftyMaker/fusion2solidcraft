@@ -1,0 +1,21 @@
+{
+  "$comment": "Feature type Rib: the schema of its properties record. The join adds a branch for it to the feature schema.",
+  "feature_type": "Rib",
+  "properties": {
+    "$comment": "extent_type is a name, or the number of an enum value that the add-in does not know.",
+    "type": "object",
+    "properties": {
+      "thickness": {"anyOf": [{"type": "null"}, {"$ref": "#/definitions/expression"}]},
+      "is_symmetric": {"type": ["boolean", "null"]},
+      "is_flipped": {"type": ["boolean", "null"]},
+      "is_thickness_from_top": {"type": ["boolean", "null"]},
+      "extent_type": {"type": ["string", "integer", "null"]},
+      "depth": {"anyOf": [{"type": "null"}, {"$ref": "#/definitions/expression"}]},
+      "draft_angle": {"anyOf": [{"type": "null"}, {"$ref": "#/definitions/expression"}]},
+      "fillet_radius": {"anyOf": [{"type": "null"}, {"$ref": "#/definitions/expression"}]},
+      "is_draft_direction_flipped": {"type": ["boolean", "null"]},
+      "read_errors": {"type": "array", "items": {"type": "string"}},
+      "unreadable_picks": {"type": "array", "items": {"type": "string"}}
+    }
+  }
+}

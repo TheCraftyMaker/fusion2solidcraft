@@ -1121,6 +1121,294 @@
     "sol-loft": [15]
    }
   },
+  "rib_chain": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Rib1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-rib": [3]
+   }
+  },
+  "rib_curved": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Rib1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-rib": [3]
+   }
+  },
+  "rib_distance": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Rib1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-rib": [3]
+   }
+  },
+  "rib_one_side": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Rib1", "status": "fallback", "note": "thickness on one side of the curve (U55): row sol-rib"}
+   ]
+  },
+  "rib_other_body": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Extrude2", "status": "converted"},
+    {"index": 4, "name": "Sketch3", "status": "sketch"},
+    {"index": 5, "name": "Rib1", "status": "fallback", "note": "SolidCraft stops at a body that Fusion passes (U56): row sol-rib"}
+   ]
+  },
+  "rib_outward": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Rib1", "status": "fallback", "note": "grows away from the walls, other shape: row sol-rib"}
+   ]
+  },
+  "rib_reversed_line": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Rib1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-rib": [3]
+   }
+  },
+  "rib_round_post": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Extrude2", "status": "converted"},
+    {"index": 4, "name": "Sketch3", "status": "sketch"},
+    {"index": 5, "name": "Rib1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-rib": [5]
+   }
+  },
+  "rib_short": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Rib1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-rib": [3]
+   }
+  },
+  "rib_to_next": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Sketch2", "status": "sketch"},
+    {"index": 3, "name": "Rib1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-rib": [3]
+   }
+  },
+  "web_chain": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Web1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-web": [7]
+   }
+  },
+  "web_chain_and_line": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Web1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-web": [7]
+   }
+  },
+  "web_cross": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Web1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-web": [7]
+   }
+  },
+  "web_distance": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Web1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-web": [7]
+   }
+  },
+  "web_extended": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Web1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-web": [7]
+   }
+  },
+  "web_flipped": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Web1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-web": [7]
+   }
+  },
+  "web_not_extended": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Web1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-web": [7]
+   }
+  },
+  "web_oblique": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Web1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-web": [7]
+   }
+  },
+  "web_one_side": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Web1", "status": "fallback", "note": "thickness on one side of the curve (U55): row sol-web"}
+   ]
+  },
+  "web_round_cup": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Web1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-web": [7]
+   }
+  },
+  "web_two_in_cup": {
+   "final_check_ok": true,
+   "items": [
+    {"index": 0, "name": "Sketch1", "status": "sketch"},
+    {"index": 1, "name": "Extrude1", "status": "converted"},
+    {"index": 2, "name": "Plane1", "status": "converted"},
+    {"index": 3, "name": "Sketch2", "status": "sketch"},
+    {"index": 4, "name": "Extrude2", "status": "converted"},
+    {"index": 5, "name": "Plane2", "status": "converted"},
+    {"index": 6, "name": "Sketch3", "status": "sketch"},
+    {"index": 7, "name": "Web1", "status": "converted"}
+   ],
+   "proves": {
+    "sol-web": [7]
+   }
+  },
   "face_tools_draft_plane": {
    "final_check_ok": true,
    "items": [

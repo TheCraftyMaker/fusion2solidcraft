@@ -53,7 +53,9 @@ Each row is one script. "Rows" names the rows of `docs/coverage.md` that the des
 | `make_extrude_thin` | Thin extrudes: each wall location, closed and open profiles, two sides, join and cut | Extrude |
 | `make_extrude_other` | Surface extrudes; several sketches; a text with a circle; a new component | Extrude |
 | `make_primitives` | Pipes along a sketch path: solid, hollow and a cut | Pipe |
-| `make_rib_web` | A rib and a web in a shelled box; a plastic boss | Rib, Web, Boss |
+| `make_rib` | Ribs, one for each case: next face, depth, chain, curve, one side, round post, another body in the way | Rib |
+| `make_web` | Webs, one for each case: extended or not, depth, crossing lines, chains, oblique and round walls | Web |
+| `make_boss` | Plastic bosses, one for each case. They need the Fusion Design Extension, and no bundle exists yet | Boss |
 | `make_face_tools` | Draft from a fixed plane and a parting line; uniform and non-uniform scale; split face; replace face | Draft, Scale, faces |
 | `make_fillet_options` | Variable, chord-length, G2 and setback fillets; a full round; a rule fillet | Fillet |
 | `make_shell_options` | Shell with inside, outside and both thicknesses; a rounded shell | Shell |

@@ -67,9 +67,9 @@ not "wrong geometry".
 | Status | Rows |
 | --- | --- |
 | `done` | 70 |
-| `partial` | 39 |
-| `no-export` | 48 |
-| `no-mapper` | 5 |
+| `partial` | 41 |
+| `no-export` | 45 |
+| `no-mapper` | 6 |
 | `no-sc` | 13 |
 | `out` | 7 |
 | Total | 182 |
@@ -100,8 +100,8 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-sweep | Sweep: path, guide rail, orientation, twist, taper | - | yes | yes | `solid.sweep` | `partial` |
 | sol-sweep-guide-surface | Sweep: guide surface | - | no | no | none found | `no-sc` |
 | sol-loft | Loft: sections, rails, centerline, end conditions | - | yes | part | `solid.loft` | `partial` |
-| sol-rib | Rib | - | no | no | `solid.rib` | `no-export` |
-| sol-web | Web | - | no | no | `solid.web` | `no-export` |
+| sol-rib | Rib | - | yes | yes | `solid.rib` | `partial` |
+| sol-web | Web | - | yes | yes | `solid.web`, `solid.rib` | `partial` |
 | sol-hole | Hole: simple, counterbore, countersink, tapped, tip, extents | - | yes | yes | `solid.hole` | `partial` |
 | sol-thread | Thread: cosmetic or modeled | - | yes | yes | `solid.thread` | `partial` |
 | sol-primitives | Box, Cylinder, Sphere, Torus | - | yes | part | `solid.box`, `solid.cylinder`, `solid.sphere`, `solid.torus` | `partial` |
@@ -148,7 +148,7 @@ Each of them already has a row. Together the three designs add counts and no new
 | sol-thicken | Thicken | - | no | no | `surface.thicken` | `no-export` |
 | sol-boundary-fill | Boundary Fill | - | no | no | `solid.boundary_fill` | `no-export` |
 | sol-derive | Derive | 1 / 1 + 1 / 1 + 0 | yes | part | `file.insert_step` (no history) | `partial` |
-| sol-plastic-boss | Plastic Boss | - | no | no | `plastic.boss` | `no-export` |
+| sol-plastic-boss | Plastic Boss | - | yes | no | `plastic.boss` | `no-mapper` |
 | sol-snapshot | Snapshot (a captured position) | - | no | no | `occurrence.move` | `no-export` |
 | sol-base-feature | Base Feature (direct edits in a parametric design) | - | no | no | `file.insert_step` | `out` |
 | sol-custom-feature | Custom Feature | - | no | no | none | `out` |
@@ -320,6 +320,30 @@ Notes:
   back (U11). The mapper still tries `solid.parting_draft` for a parting plane or a planar parting face. It puts the walls
   that Fusion did not pick in `exclude`, and it keeps the result only when it has Fusion's shape. No corpus item converts this
   way. A moving parting line and a parting line along curves fall back.
+- **Rib and Web.** The add-in records the curves, the thickness and its side, the extent, the depth, the draft angle and the fillet
+  radius. The mapper builds the feature on each side of the curves and keeps the one that has the shape of Fusion's result.
+  The bundles `rib_*` and `web_*` prove these options:
+  - A rib of one line, a chain or a curve, up to the next face or with a depth. A line that stops before the wall is extended.
+  - A web of one or more curves or chains, up to the next face or with a depth, extended to the walls or not.
+
+  `solid.web` makes one wall for each curve, so a chain becomes a `solid.rib` along the sketch normal. A web with several
+  chains becomes one feature for each chain.
+  An extended web ends on the walls. At a wall that is round or oblique to the web, SolidCraft's end leaves a gap (U57). The
+  mapper then gives the ends a fixed length that runs into the wall, and records a warning: these ends do not follow the walls
+  when the walls move.
+  The rows stay `partial` for these cases, which fall back:
+  - A thickness on one side of the curves (U55).
+  - A draft angle. SolidCraft has the options `draft` and `pull`, but no bundle proves how they match Fusion's.
+  - A rib that reaches another body before its own. SolidCraft stops at that body (U56).
+  - A rib with a depth that grows away from the walls. The end of SolidCraft's rib differs from Fusion's by 0.28 mm.
+  - A rib or web whose result is not one body.
+
+  A fillet radius goes to SolidCraft as `fillet`. No bundle proves it, because Fusion makes a rib fillet or a rib draft only with
+  the Design Extension.
+- **Plastic Boss.** The add-in records the types, the sizes and the sketch points of a boss, and the boss falls back. Fusion makes
+  a boss only with the Design Extension. No bundle holds a boss, so only unit tests cover the record, and there is no mapper.
+  `make_boss` has the cases for a mapper, but no export of them exists. `plastic.boss` lacks several
+  options of Fusion's boss (U59).
 - **Scale.** Uniform and non-uniform scales of bodies convert. A scale of a sketch or a component falls back.
 - **Split Face.** These tools have a mapping: a plane, the surface of a face, one sketch line along a vector, and all the
   curves of one sketch. A split to the closest point, a body as the tool and a part of the curves of a sketch fall back (U50,
