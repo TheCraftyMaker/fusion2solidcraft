@@ -27,6 +27,8 @@ def curve_kind(curve: dict) -> Optional[str]:
         return fixed[kind]
     if kind == "ellipticalarc":
         return "s"
+    if kind == "coniccurve" and "rho" in curve["geometry"]:
+        return "n"
     g = curve["geometry"]
     if kind == "text" or "control_points" not in g or "knots" not in g:
         return None
@@ -81,7 +83,24 @@ def _spline(curve: dict, sid: Optional[str]) -> Tuple[str, dict]:
     return "sketch.spline.control_knots", params
 
 
-_DRAWERS = {"l": _line, "a": _arc, "c": _circle, "e": _ellipse, "s": _spline}
+def _conic(curve: dict, sid: Optional[str]) -> Tuple[str, dict]:
+    g = curve["geometry"]
+    ends = g["control_points"]
+    return "sketch.conic", {"start": xy(ends[0]), "end": xy(ends[-1]), "apex": xy(g["apex"]), "rho": g["rho"]}
+
+
+_DRAWERS = {"l": _line, "a": _arc, "c": _circle, "e": _ellipse, "s": _spline, "n": _conic}
+_END_FIELDS = {"sketch.line": ("points", "points"), "sketch.spline.control_knots": ("points", "points"),
+               "sketch.arc.center_point": ("start", "end"), "sketch.conic": ("start", "end")}
+
+
+def use_point(step: Step, tail: str, point: str) -> None:
+    """Make the `start` or `end` of the drawn curve the sketch point `point` that exists already."""
+    params, field = step["params"], _END_FIELDS[step["command"]][tail == "end"]
+    if field == "points":
+        params["points"][-1 if tail == "end" else 0] = point
+    else:
+        params[field] = point
 
 
 def draw_step(curve: dict, kind: str, sid: Optional[str], construction: bool) -> Step:

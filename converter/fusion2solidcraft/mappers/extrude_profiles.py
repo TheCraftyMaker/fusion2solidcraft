@@ -11,7 +11,7 @@ from typing import Dict, List, NamedTuple
 from ..context import FeatureContext, NotMapped
 from ..picks import resolve_face
 from ..profile_regions import sketch_regions
-from ..sketch_text import is_text
+from ..sketch_text_box import is_text
 
 SUGGESTION = "solid.extrude"
 TARGET_ROLES = ("to", "to2", "from")

@@ -2,20 +2,19 @@
 
 from __future__ import annotations
 
-import copy
 import logging
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from .mcp_client import McpError, McpServerExited, McpTimeout
 from .offset_check import batch_checked
 from .report import FEATURE_NOT_SUPPORTED, SKETCH_CONSTRAINT_DROPPED, Loss
 from .session import StepFailed
-from .sketch_values import FormulaSteps
+from .sketch_late import LATE_GUARD, add_late, find_waiting, map_late
+from .sketch_refusals import Refusals
+from .sketch_sources import resolved_sketch
 from .sketch_state import free_sketch_name
-from .sketch_offsets import OffsetKey, OffsetSteps, offset_key
-from .sketch_sources import source_resolves
-from .sketch_text import centre_texts, link_ids
-from .sketches import sketch_build
+from .sketch_text_fit import fit_texts, link_ids
+from .sketches import SketchBuild
 
 log = logging.getLogger(__name__)
 MAX_SKETCH_RENAMES = 50
@@ -53,18 +52,13 @@ class _SketchRun:
 
     def __init__(self, state, item):
         self.state, self.item = state, item
-        self.sketch = _resolved_sketch(state, item)
+        self.sketch = resolved_sketch(state, item)
         self.fusion_name = self.sketch["name"]
         self.name = self.sketch["name"] = free_sketch_name(state, self.fusion_name)
-        self.refused: Dict[OffsetKey, str] = {}  # each offset step that is drawn as recorded, and why
-        self.counts: Dict[OffsetKey, int] = {}  # the number of curves that Fusion recorded for each offset step
-        self.formulas = FormulaSteps({}, {})  # the dimension formulas that SolidCraft refused, and those that the build sends
-        self.dropped_steps: List[dict] = []
-        self.curve_ids: Dict[str, str] = {}
+        self.refusals = Refusals(item.index)
+        self.made: SketchBuild
         self.steps: List[dict] = []
         self.built: List[Loss] = []  # what the mapper itself leaves out
-        self.extra: List[Loss] = []  # what SolidCraft refused, on top of that
-        self.dropped = False
         self.renames = 0
 
     def _body(self, token: str) -> Optional[str]:
@@ -74,42 +68,82 @@ class _SketchRun:
     def build(self) -> None:
         """Map the sketch again with what SolidCraft refused so far. Nothing changes when the mapper raises."""
         self.sketch["name"] = self.name
-        self.counts.clear()
-        self.formulas.recorded.clear()
-        built, built_losses, ids = sketch_build(self.item.index, self.sketch, self.state.params, self._body,
-                                                OffsetSteps(self.refused, self.counts, self.formulas))
-        self.curve_ids.clear()
-        self.curve_ids.update(ids)
-        built = [s for s in built if s not in self.dropped_steps]
-        self.steps = built + [{"command": "sketch.solve", "params": {"sketch": self.name}}]
-        self.built = built_losses
+        made = SketchBuild(self.item.index, self.sketch, self.state.params, self._body, self.refusals.for_build())
+        made.build()
+        self.made = made
+        self.steps = self.refusals.applied(made.out.steps) + [{"command": "sketch.solve", "params": {"sketch": self.name}}]
+        self.built = made.out.losses
 
     def failed(self, why: str) -> List[Loss]:
-        return _sketch_failed(self.state, self.item, self.built + self.extra, self.name, why)
+        return _sketch_failed(self.state, self.item, self.built + self.refusals.losses, self.name, why)
 
     def run_steps(self) -> Optional[list]:
         """Run the steps until SolidCraft takes them. Returns the results, or None when the steps must be built
         again. Raises _SketchRefused when no retry can help."""
         while True:
             try:
-                results, wrong = batch_checked(self.state.session, self.steps, self.counts)
+                return self._guarded_try()
             except StepFailed as err:
-                step = self.steps[err.step] if 0 <= err.step < len(self.steps) else None
-                command = step["command"] if step else "?"
-                if self._rename(command, err) or self._refuse_offset(command, step, err) or self._refuse_formula(command, step, err):
+                if self._must_build_again(err):
                     return None
-                if self._drop_constraint(command, step, err):
-                    continue  # the same steps without the refused one: no new build
-                raise _SketchRefused(f"step {command}: {err.message}") from err
             except (McpServerExited, McpTimeout):
                 raise
             except McpError as err:
                 raise _SketchRefused(str(err)) from err
-            if wrong is None:
-                return results
-            key, made = wrong
-            self.refused[key] = f"SolidCraft made {made} curves where Fusion recorded {self.counts[key]}"
-            return None
+
+    def _guarded_try(self) -> Optional[list]:
+        """`_try_steps`, with the sketch taken back when it has a pattern and must be built again."""
+        session = self.state.session
+        if not any(step["command"].startswith("sketch.pattern.") for step in self.steps):
+            return self._try_steps()
+        session.checkpoint(LATE_GUARD)
+        try:
+            results = self._try_steps()
+        except (McpServerExited, McpTimeout):
+            raise
+        except (McpError, StepFailed):
+            session.restore(LATE_GUARD)
+            raise
+        (session.restore if results is None else session.forget)(LATE_GUARD)
+        return results
+
+    def _try_steps(self) -> Optional[list]:
+        """Run the steps once. Returns None when an offset or a pattern made other curves than Fusion has."""
+        results, wrong = batch_checked(self.state.session, self.steps, self.refusals.counts)
+        if wrong is None:
+            return results if self._patterns_fit() else None
+        key, made = wrong
+        self.refusals.reasons[key] = f"SolidCraft made {made} curves where Fusion recorded {self.refusals.counts[key]}"
+        return None
+
+    def _must_build_again(self, err: StepFailed) -> bool:
+        """What follows a refused step: True for a new build, and False for the same steps without the refused constraint.
+        Raises _SketchRefused when no retry can help."""
+        step = self.steps[err.step] if 0 <= err.step < len(self.steps) else {"command": "?", "params": {}}
+        if self._rename(step["command"], err) or self.refusals.build_again(step, self.made.out.optional, err):
+            return True
+        if self.refusals.drop(step, err):
+            self.steps = self.refusals.applied(self.steps)
+            return False
+        if self.refusals.unjoin():
+            return True
+        raise _SketchRefused(f"step {step['command']}: {err.message}") from err
+
+    def _patterns_fit(self) -> bool:
+        """Learn the ids that show only in the built sketch, and refuse each pattern that did not put its copies where Fusion
+        has them."""
+        why = "SolidCraft puts the copies of the pattern in other places"
+        try:
+            find_waiting(self.state.session, self.name, self.made.ids, self.made.curves)
+        except (McpServerExited, McpTimeout):
+            raise
+        except (McpError, LookupError, TypeError, ValueError) as err:
+            log.warning("timeline item %d (%s): the built sketch cannot be read: %s", self.item.index, self.item.name, err)
+            why = f"the converter cannot read the built sketch: {err}"
+        wrong = [p for p in self.made.patterns.values() if p.reason is None and self.made.ids.pending & set(p.copies)]
+        for pattern in wrong:
+            self.refusals.reasons[pattern.key] = why
+        return not wrong
 
     def _rename(self, command: str, err: StepFailed) -> bool:
         """SolidCraft already has a feature of this name, such as the sketch that it made for an extrude of a body
@@ -121,71 +155,37 @@ class _SketchRun:
         self.name = free_sketch_name(self.state, self.fusion_name)
         return True
 
-    def _refuse_offset(self, command: str, step: Optional[dict], err: StepFailed) -> bool:
-        """SolidCraft cannot make this offset (its curves would cross): draw the curves as Fusion has them."""
-        if command != "sketch.offset" or offset_key(step["params"]) in self.refused:
-            return False
-        self.refused[offset_key(step["params"])] = f"SolidCraft refused sketch.offset: {err.message}"
-        return True
-
-    def _refuse_formula(self, command: str, step: Optional[dict], err: StepFailed) -> bool:
-        """SolidCraft cannot read the formula of this dimension: send the value that Fusion recorded."""
-        if command != "sketch.dimension" or step is None:
-            return False
-        key = (tuple(step["params"]["entities"]), step["params"]["value"])
-        fresh = key in self.formulas.recorded and key not in self.formulas.refused
-        if fresh:
-            self.formulas.refused[key] = err.message
-        return fresh
-
-    def _drop_constraint(self, command: str, step: Optional[dict], err: StepFailed) -> bool:
-        """Leave out the first constraint or dimension that SolidCraft refuses, and record the loss."""
-        if self.dropped or not (command.startswith("sketch.constraint.") or command == "sketch.dimension"):
-            return False
-        self.dropped = True
-        self.extra.append(Loss(SKETCH_CONSTRAINT_DROPPED, self.item.index,
-                               f"SolidCraft refused {command} {step['params']}: {err.message}",
-                               "Add the constraint in SolidCraft if the sketch must stay constrained."))
-        self.dropped_steps.append(step)
-        self.steps = self.steps[: err.step] + self.steps[err.step + 1:]
-        return True
+    def _solved_dof(self, results: list):
+        """The degrees of freedom of the sketch, after the constraints on the curves that show only in the built sketch."""
+        late = map_late(self.made.mapper, self.item)
+        self.built += late.losses
+        if late.steps:
+            return add_late(self.state.session, self.name, late.steps, self.refusals)
+        solved = results[-1] if results and isinstance(results[-1], dict) else {}
+        return solved.get("dof")
 
     def finish(self, results: list) -> List[Loss]:
         """Record the built sketch in the state and return its losses."""
         state, index, name = self.state, self.item.index, self.name
-        losses = self.built + self.extra
+        dof = self._solved_dof(results)
+        losses = self.built + self.refusals.of_built_sketch()
         state.sketches[index] = name
         state.sketch_names.add(name)
-        problem = centre_texts(state.session, name, self.steps, results)
+        problem = fit_texts(state.session, name, self.steps, results, self.made.drawer.inks)
         if problem:
-            state.warnings.append(f"timeline item {index} ({self.fusion_name}): the text stays where SolidCraft centred "
-                                  f"its advance width: {problem}")
+            state.warnings.append(f"timeline item {index} ({self.fusion_name}): the text differs from the text in "
+                                  f"Fusion: {problem}")
         feature_id = results[0].get("sketch") if results and isinstance(results[0], dict) else None
         if isinstance(feature_id, int) and not isinstance(feature_id, bool):
-            state.sketch_refs[index] = (feature_id, link_ids(self.curve_ids, self.steps, results))
+            state.sketch_refs[index] = (feature_id, link_ids(self.made.ids.curve_map(), self.steps, results))
         if name != self.fusion_name:
             state.warnings.append(f"timeline item {index} ({self.fusion_name}): the sketch is called {name} in "
                                   "SolidCraft, because SolidCraft or an earlier sketch already uses its name")
-        solved = results[-1] if results and isinstance(results[-1], dict) else {}
-        dof = solved.get("dof")
         if isinstance(dof, (int, float)) and dof > 0:
             losses.append(Loss(SKETCH_CONSTRAINT_DROPPED, index,
                                f"the sketch {name} has {dof:g} degrees of freedom left in SolidCraft",
                                "Add constraints or dimensions in SolidCraft if the sketch must be fully constrained."))
         return losses
-
-
-def _resolved_sketch(state, item) -> dict:
-    """A copy of the sketch record in which each curve projected from an edge that SolidCraft cannot find, or whose
-    SolidCraft edge has other ends than the curve, is a reference curve."""
-    sketch = copy.deepcopy(state.bundle.sketch(item.index))
-    ctx = state.context(item.index, {})
-    for curve in sketch["curves"]:
-        source = curve.get("projected_from")
-        if isinstance(source, dict) and source.get("kind") == "edge" and not source_resolves(ctx, source, curve, sketch["transform"]):
-            curve["projected_from"] = None
-            curve["reference"] = True
-    return sketch
 
 
 def _sketch_failed(state, item, losses: List[Loss], name: str, why: str) -> List[Loss]:

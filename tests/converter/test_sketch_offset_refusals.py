@@ -1,5 +1,6 @@
 from fusion2solidcraft.sketch_offsets import OffsetSteps
-from fusion2solidcraft.sketches import offset_key, sketch_build, sketch_steps
+from fusion2solidcraft.sketch_offsets import offset_key
+from fusion2solidcraft.sketches import sketch_build, sketch_steps
 from sketch_records import PMAP, commands, curve, offset_params, offset_sketch, rectangle, sketch
 
 

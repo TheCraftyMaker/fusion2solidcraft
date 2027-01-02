@@ -76,15 +76,16 @@ def test_offset_that_makes_the_recorded_number_of_curves_is_kept(make_bundle):
 def _sketch_build_fails_on_retry(monkeypatch):
     from fusion2solidcraft import sketch_run as convert_module
 
-    real, calls = convert_module.sketch_build, []
+    calls = []
 
-    def build(*args, **kwargs):
-        calls.append(1)
-        if len(calls) > 1:
-            raise RuntimeError("broken retry")
-        return real(*args, **kwargs)
+    class Build(convert_module.SketchBuild):
+        def __init__(self, *args, **kwargs):
+            calls.append(1)
+            if len(calls) > 1:
+                raise RuntimeError("broken retry")
+            super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr(convert_module, "sketch_build", build)
+    monkeypatch.setattr(convert_module, "SketchBuild", Build)
 
 
 @pytest.mark.parametrize("retry", ["wrong-count", "refused-offset", "rename"])

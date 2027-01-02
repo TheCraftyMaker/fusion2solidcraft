@@ -48,6 +48,15 @@ def item_statuses(report):
     return [(i["index"], i["name"], i["status"]) for i in report.items]
 
 
+def unexpected_losses(entry, report):
+    """The losses of the sketches that prove a row, without the count of the degrees of freedom and the `allowed_losses` of the
+    entry. The status of a sketch does not show them."""
+    proofs = {index for items in entry.get("proves", {}).values() for index in items}
+    allowed = ["degrees of freedom left", *entry.get("allowed_losses", [])]
+    return [loss.message for i in report.items if i["index"] in proofs and i["status"] == "sketch" for loss in i["losses"]
+            if not any(text in loss.message for text in allowed)]
+
+
 def entry_of(report):
     """The expected.json entry for a report, without proofs."""
     return {"final_check_ok": bool(report.final_check and report.final_check["ok"]),

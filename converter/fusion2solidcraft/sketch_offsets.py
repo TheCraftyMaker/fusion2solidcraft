@@ -108,13 +108,14 @@ class OffsetSteps:
     """The sketch.offset steps of one sketch build, by offset_key. `refused` holds the steps that are drawn as Fusion
     recorded them instead, and maps each one to its reason when it is a mapping. `counts` receives the number of curves
     that Fusion recorded for each step that the build makes. `formulas` does the same for the dimension steps whose value is a
-    formula."""
+    formula. `join` is False when the sketch does not build with its curve ends joined."""
 
     def __init__(self, refused: Collection[OffsetKey] = (), counts: Optional[Dict[OffsetKey, int]] = None,
-                 formulas: Optional[FormulaSteps] = None):
+                 formulas: Optional[FormulaSteps] = None, join: bool = True):
         self.refused = refused
         self.counts = counts if counts is not None else {}
         self.formulas = formulas or FormulaSteps()
+        self.join = join
 
     def refuses(self, key: OffsetKey) -> bool:
         return key in self.refused

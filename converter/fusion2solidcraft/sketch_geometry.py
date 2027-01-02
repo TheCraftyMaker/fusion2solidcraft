@@ -84,6 +84,18 @@ def elliptical_arc(g: dict) -> Tuple[List[List[float]], List[float], List[float]
     return points, knots, weights
 
 
+def clamped(g: dict) -> dict:
+    """A periodic spline as the clamped spline that it is. Fusion gives a closed spline all the control points of the clamped
+    form, but repeats the first knot `degree` times and the last one once. Other splines come back as they are."""
+    p, knots, n = g.get("degree"), g.get("knots"), len(g.get("control_points") or [])
+    if not g.get("periodic") or not knots or len(knots) != n or n <= p:
+        return g
+    inner = knots[p:-1]
+    if any(k != knots[0] for k in knots[:p]) or math.dist(g["control_points"][0], g["control_points"][-1]) > TOL:
+        return g
+    return {**g, "knots": [knots[0]] * (p + 1) + inner + [knots[-1]] * (p + 1), "periodic": False}
+
+
 def sketch_plane(sketch: dict) -> dict:
     t = sketch.get("transform") or []
     if len(t) == 16:

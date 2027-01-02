@@ -67,7 +67,7 @@ Models: sonnet by default, haiku for read-only lookups, opus for design work and
 | 2.14 | Fillet and shell options; fillet type names | sonnet | 2.0, 2.1, Gate F | other 2.x | Completed |
 | 2.15 | Surface features | sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
 | 2.16 | Sheet metal | opus, then sonnet | 2.0, 2.1, Gate F | other 2.x | Not Started |
-| 2.17 | Sketch entities, constraints and dimensions | sonnet | 2.1, Gate F | other 2.x | Not Started |
+| 2.17 | Sketch entities, constraints and dimensions | sonnet | 2.1, Gate F | other 2.x | Completed |
 | 2.18 | Chassis fallbacks: cone picks and SMLib-invalid bodies | sonnet | 1.1, 1.8 | other 2.x | Completed |
 | 2.19 | Add-in hang on Box Sketch26 (index 82) | sonnet | 1.2 | other 2.x | Not Started |
 | 2.20 | Edge sets that export no edges (Chassis Chamfer3) | sonnet | 2.5, Gate F | other 2.x | Completed |
@@ -453,3 +453,23 @@ The Phase 1 branches are merged in `cov/phase1`. The suite gives 1004 passed, 3 
 design gives 121 converted, 67 fallback and 48 sketches (baseline 111, 77, 48). The gas station "Body" gives 108, 48 and 37,
 and Chassis gives 29, 34 and 10. Every final compare agrees, no item got worse, and the component trees match.
 `docs/acceptance-v1.md` lists each item that changed and its cause. Box and the two scenes are still open (tasks 2.18, 2.19).
+
+### Task 2.17
+
+Six Fusion bundles prove the new sketch rows. On SolidCraft 0.78.0 each timeline item of the police, gas and Chassis designs
+has the same status as on `main`, and every final compare agrees. The degrees of freedom left in the sketches decrease:
+
+| Design | `main` | Task 2.17 |
+|---|---|---|
+| Police station | 1630 | 557 |
+| Gas station | 1519 | 518 |
+| Chassis | 1072 | 474 |
+
+The suite gives 2663 passed, 3 skipped and 3 failed. The failures are `hole_modeled`, `thread_modeled` and
+`thread_modeled_bore`, which also fail on `main` with SolidCraft 0.78.0.
+
+These parts need a new export of the design with the current add-in:
+
+- The text c266 of the Chassis (item 47), and `Extrude4` (item 48) that uses it.
+- The rectangular patterns of the Chassis (item 44) and of the gas and police designs (item 100).
+- The six MidPoint constraints of `Sketch4` in the Chassis, whose curves are not in the record.

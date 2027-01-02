@@ -1,5 +1,7 @@
 """Records of the curves and texts of one sketch: geometry in sketch space and the source of a reference curve."""
-from .common import native_token, point, short_type, try_read
+from .common import iterate, native_token, point, short_type, try_read
+from .export_picks import PICK_ERRORS, pick_reader
+from .sketch_relations import entity_ids
 
 
 def _arc_fields(g):
@@ -40,7 +42,12 @@ def _geometry(kind, c):
         fields.update(start_angle=g.startAngle, end_angle=g.endAngle, start=point(c.startSketchPoint.geometry),
                       end=point(c.endSketchPoint.geometry))
         return fields
-    return _nurbs_fields(g)
+    fields = _nurbs_fields(g)
+    if kind == "SketchFittedSpline":
+        fields["fit_points"] = [point(p.geometry) for p in iterate(getattr(c, "fitPoints", None))]
+    if kind == "SketchConicCurve":
+        fields.update(apex=point(c.apexSketchPoint.geometry), rho=c.rhoValue)
+    return fields
 
 
 def _unsupported_geometry():
@@ -78,21 +85,76 @@ def _source(curve):
 
 def end_points(c):
     """Sketch points of a curve with the suffix that names them in constraints and dimensions."""
-    for attr, suffix in (("startSketchPoint", "start"), ("endSketchPoint", "end"), ("centerSketchPoint", "center")):
+    for attr, suffix in (("startSketchPoint", "start"), ("endSketchPoint", "end"), ("centerSketchPoint", "center"),
+                         ("apexSketchPoint", "apex")):
         p = getattr(c, attr, None)
         if p is not None:
             yield p, suffix
 
 
-def text_record(cid, t, errors):
+_TEXT_KINDS = {"MultiLineTextDefinition": "box", "AlongPathTextDefinition": "along_path", "FitOnPathTextDefintion": "fit_on_path",
+               "FitOnPathTextDefinition": "fit_on_path"}
+
+
+def _path(entity, ids):
+    """The id of the sketch curve that a text follows, or a pick for an edge of a body."""
+    if entity.entityToken in ids:
+        return ids[entity.entityToken]
+    reader = pick_reader(short_type(entity))
+    try:
+        return reader(entity) if reader is not None else None
+    except PICK_ERRORS:
+        return None
+
+
+def _text_layout(definition, ids, errors, cid):
+    """How a text is placed: in a box, along a path or spread over a path. box lists the ids of the four box lines."""
+    kind = _TEXT_KINDS.get(short_type(definition))
+    if kind is None:
+        return None
+    layout = {"kind": kind}
+    if kind == "box":
+        layout["box"] = entity_ids(definition, ("rectangleLines",), ids, errors, cid)
+        layout["vertical"] = definition.verticalAlignment
+    else:
+        layout.update(path=_path(definition.path, ids), above=bool(definition.isAbovePath))
+    if kind != "fit_on_path":
+        layout.update(horizontal=definition.horizontalAlignment, spacing=definition.characterSpacing)
+    return layout
+
+
+def _ink(text):
+    """The box [x min, y min, x max, y max] around the ends of the curves that outline the letters."""
+    # Fusion gives no outline for a text whose extrude is the last feature, until the bounding box of the text is read.
+    getattr(text, "boundingBox", None)
+    ends = []
+    for curve in text.asCurves():
+        evaluator = curve.evaluator
+        _, start, end = evaluator.getParameterExtents()
+        ends += [evaluator.getPointAtParameter(t)[1] for t in (start, end)]
+    if not ends:
+        return None
+    xs, ys = [p.x for p in ends], [p.y for p in ends]
+    return [min(xs), min(ys), max(xs), max(ys)]
+
+
+def text_record(cid, t, ids, errors):
     geometry = {
         "text": try_read(errors, "%s text" % cid, lambda: t.text, ""),
         "height": try_read(errors, "%s height" % cid, lambda: t.height, 0.0),
         "angle": try_read(errors, "%s angle" % cid, lambda: t.angle, 0.0),
         "font": try_read(errors, "%s font" % cid, lambda: t.fontName, ""),
     }
-    position = try_read(errors, "%s position" % cid, lambda: point(t.position))
-    if position is not None:
-        geometry["position"] = position
+    optional = {
+        "position": lambda: point(t.position),
+        "style": lambda: getattr(t, "textStyle", None),
+        "flip": lambda: [bool(t.isHorizontalFlip), bool(t.isVerticalFlip)] if hasattr(t, "isVerticalFlip") else None,
+        "layout": lambda: _text_layout(t.definition, ids, errors, cid) if hasattr(t, "definition") else None,
+        "ink": lambda: _ink(t) if hasattr(t, "asCurves") else None,
+    }
+    for name, read in optional.items():
+        value = try_read(errors, "%s %s" % (cid, name), read)
+        if value is not None:
+            geometry[name] = value
     return {"id": cid, "type": "SketchText", "construction": False, "reference": False, "geometry": geometry,
             "projected_from": None}

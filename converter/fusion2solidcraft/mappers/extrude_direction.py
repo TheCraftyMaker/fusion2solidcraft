@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import List
+from typing import Dict, List
 
 from ..context import FeatureContext, NotMapped
 from ..sketch_text import built_turned
+from ..sketch_text_box import faces_back, is_text
 from .extrude_profiles import SUGGESTION, profile_picks
 
 
@@ -18,11 +19,39 @@ def _profile_point(ctx: FeatureContext) -> List[float]:
     return pick.get("point_cm") or pick["point"]
 
 
+def plane_normal(ctx: FeatureContext, pick: dict) -> List[float]:
+    """The normal of the sketch of a profile pick, as Fusion recorded it."""
+    return [ctx.bundle.sketch(pick["sketch_index"])["transform"][i] for i in (2, 6, 10)]
+
+
 def sketch_normal(ctx: FeatureContext, pick: dict) -> List[float]:
     """The normal of the sketch of a profile pick, as SolidCraft builds that sketch."""
+    normal = plane_normal(ctx, pick)
+    return [-n for n in normal] if built_turned(ctx.bundle.sketch(pick["sketch_index"])) else normal
+
+
+def recorded_normal(ctx: FeatureContext, pick: dict) -> List[float]:
+    """The normal along which Fusion extrudes a profile pick: the sketch normal, or its opposite for a text that faces the
+    back of the sketch."""
     sketch = ctx.bundle.sketch(pick["sketch_index"])
-    sign = -1.0 if built_turned(sketch) else 1.0
-    return [sign * sketch["transform"][i] for i in (2, 6, 10)]
+    text = next((c for c in sketch["curves"] if c["id"] == pick.get("curve_id") and is_text(c)), None)
+    normal = plane_normal(ctx, pick)
+    return [-n for n in normal] if text is not None and faces_back(sketch, text) else normal
+
+
+def along_recorded(ctx: FeatureContext, pick: dict, params: Dict[str, object]) -> Dict[str, object]:
+    """The fields of an extrude of the pick in the direction of the Fusion extrude, which its first profile sets. SolidCraft
+    extrudes along the normal of the sketch as it is built. A target sets its own direction."""
+    if "sketch_index" not in pick or dot(sketch_normal(ctx, pick), recorded_normal(ctx, profile_picks(ctx.feature)[0])) > 0:
+        return params
+    out = dict(params)
+    if "start_offset" in out and "from" not in out:
+        out["start_offset"] = f"-({out['start_offset']})"
+    if "to" in out or out.get("direction") == "symmetric":
+        return out
+    if out.pop("direction", None) != "negative":
+        out["direction"] = "negative"
+    return out
 
 
 def profile_normal(ctx: FeatureContext) -> List[float]:
@@ -47,7 +76,7 @@ def start_point(ctx: FeatureContext) -> List[float]:
     start = ctx.feature["properties"].get("start_extent") or {}
     offset = (start.get("offset") or {}).get("value") or 0.0
     if start.get("type") == "OffsetStartDefinition":
-        return _moved(point, profile_normal(ctx), offset)
+        return _moved(point, recorded_normal(ctx, profile_picks(ctx.feature)[0]), offset)
     target = start.get("entity_point_cm")
     if start.get("type") != "FromEntityStartDefinition" or not target:
         return point

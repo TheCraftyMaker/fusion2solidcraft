@@ -30,7 +30,8 @@ def test_sketch_curve_types():
     assert ellipse["params"]["center"] == [10.0, 10.0]
     assert ellipse["params"]["major"] == [15.0, 10.0]
     assert ellipse["params"]["minor_radius"] == 2.0
-    assert fit["params"]["points"] == [[0.0, 10.0], [5.0, 12.0], [10.0, 10.0]]
+    # The arc ends where the spline starts, and one point of the sketch serves both.
+    assert fit["params"]["points"] == ["f_b.end", [5.0, 12.0], [10.0, 10.0]]
     assert fit["params"]["degree"] == 2 and fit["params"]["knots"] == [0, 0, 0, 1, 1, 1]
     assert ctrl["params"]["points"][3] == [30.0, 10.0]
 

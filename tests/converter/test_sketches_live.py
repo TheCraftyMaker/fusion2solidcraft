@@ -1,7 +1,11 @@
 import pytest
 
 from fusion2solidcraft.launch import open_session
-from fusion2solidcraft.sketches import sketch_steps
+from fusion2solidcraft.sketch_late import add_late, find_waiting
+from fusion2solidcraft.sketch_offsets import OffsetSteps
+from fusion2solidcraft.sketch_refusals import Refusals
+from fusion2solidcraft.sketch_state import SketchSteps
+from fusion2solidcraft.sketches import SketchBuild, sketch_steps
 from sketch_records import PMAP, commands, curve, loop_offset_sketch, nurbs, rectangle, sketch, two_loops
 
 
@@ -11,14 +15,23 @@ def test_live_loop_offset_and_later_steps(solidcraft_cli):
              curve("h", "SketchCircle", {"center": [8, 5, 0], "radius": 0.2})]
     record = loop_offset_sketch(after)
     record["constraints"] += [{"type": "Concentric", "entities": ["g", "h"]}]
-    steps, losses = sketch_steps(2, record, PMAP)
+    made = SketchBuild(2, record, PMAP, None, OffsetSteps())
+    made.build()
+    late, refusals = SketchSteps(2), Refusals(2)
     session = open_session(cli=solidcraft_cli)
     try:
-        results = session.batch(steps + [{"command": "sketch.solve", "params": {"sketch": "Loop"}}])
+        results = session.batch(made.out.steps + [{"command": "sketch.solve", "params": {"sketch": "Loop"}}])
+        find_waiting(session, "Loop", made.ids, made.curves)
+        made.mapper.map_late(late)
+        before = session.sketch_inspect("Loop")
+        add_late(session, "Loop", late.steps, refusals)
+        after_late = session.sketch_inspect("Loop")
     finally:
         session.close()
     assert results[-1].get("solved", True)
-    assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"]
+    assert commands(late.steps) == ["sketch.constraint.horizontal"]
+    assert made.out.losses + late.losses + refusals.losses == []
+    assert len(after_late["constraints"]) == len(before["constraints"]) + 1
 
 
 @pytest.mark.solidcraft

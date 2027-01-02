@@ -55,20 +55,20 @@ _SAMPLES = 32
 _POLYLINE = 256
 
 
-def _spline_point(g: dict, u: float) -> List[float]:
+def spline_point(g: dict, u: float) -> List[float]:
     """The point of a B-spline at parameter u, by de Boor's algorithm, in homogeneous coordinates when it has weights."""
     p, t, cps = g["degree"], g["knots"], g["control_points"]
     w = g.get("weights") or [1.0] * len(cps)
     k = p
     while k < len(cps) - 1 and t[k + 1] <= u:
         k += 1
-    d = [[cps[j][0] * w[j], cps[j][1] * w[j], w[j]] for j in range(k - p, k + 1)]
+    d = [[*(x * w[j] for x in cps[j]), w[j]] for j in range(k - p, k + 1)]
     for r in range(1, p + 1):
         for j in range(p, r - 1, -1):
             span = t[j + 1 + k - r] - t[j + k - p]
             a = 0.0 if span == 0 else (u - t[j + k - p]) / span
             d[j] = [(1 - a) * x + a * y for x, y in zip(d[j - 1], d[j])]
-    return [d[p][0] / d[p][2], d[p][1] / d[p][2]]
+    return [x / d[p][-1] for x in d[p][:-1]]
 
 
 def _circle_at(c, r: float, a0: float, sweep: float, n: int) -> List[List[float]]:
@@ -95,7 +95,7 @@ def curve_points(curve: dict, n: int) -> Optional[List[List[float]]]:
     if g.get("control_points") and g.get("knots") and not g.get("periodic"):
         t, p = g["knots"], g["degree"]
         u0, u1 = t[p], t[len(g["control_points"])]
-        return [_spline_point(g, u0 + (u1 - u0) * i / n) for i in range(n + 1)]
+        return [spline_point(g, u0 + (u1 - u0) * i / n)[:2] for i in range(n + 1)]
     return None
 
 

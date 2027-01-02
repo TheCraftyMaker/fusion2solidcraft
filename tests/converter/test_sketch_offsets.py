@@ -1,4 +1,6 @@
-from fusion2solidcraft.sketches import sketch_build, sketch_steps
+from fusion2solidcraft.sketch_offsets import OffsetSteps
+from fusion2solidcraft.sketch_state import SketchSteps
+from fusion2solidcraft.sketches import SketchBuild, sketch_build, sketch_steps
 from sketch_records import PMAP, commands, curve, loop_offset_sketch, offset_params, offset_sketch, rectangle, sketch
 
 
@@ -45,8 +47,26 @@ def test_multi_curve_offset_does_not_register_child_ids():
     assert commands(steps).count("sketch.offset") == 1
     assert commands(steps).count("sketch.constraint.horizontal") == 0
     assert "sketch.constraint.concentric" in commands(steps)
-    assert [l.code for l in losses] == ["fusion/sketch.constraint-dropped"] * 2
-    assert "oa" in losses[0].message and "q" in losses[1].message
+    assert losses == []
+
+
+def test_a_constraint_on_a_chain_offset_child_waits_for_the_id_of_the_curve():
+    made = SketchBuild(2, loop_offset_sketch([]), PMAP, None, OffsetSteps())
+    made.build()
+    assert "sketch.constraint.horizontal" not in commands(made.out.steps) and "oa" in made.ids.pending
+    late = SketchSteps(2)
+    made.ids.found("oa", "l9", {})
+    made.mapper.map_late(late)
+    assert late.steps == [{"command": "sketch.constraint.horizontal", "params": {"line": "l9"}}] and late.losses == []
+
+
+def test_a_constraint_on_a_chain_offset_child_that_is_not_found_is_a_loss():
+    made = SketchBuild(2, loop_offset_sketch([]), PMAP, None, OffsetSteps())
+    made.build()
+    late = SketchSteps(2)
+    made.mapper.map_late(late)
+    assert late.steps == [] and [l.code for l in late.losses] == ["fusion/sketch.constraint-dropped"]
+    assert "oa" in late.losses[0].message
 
 
 def test_single_curve_offset_registers_child_id():

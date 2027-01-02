@@ -62,13 +62,13 @@ class FakeSession:
         return results
 
     def _note_sketch_lines(self, steps):
-        """A fake sketch has one profile: the box around its lines, in sketch mm."""
+        """A fake sketch has one profile: the box around its lines, in sketch mm. A point given by its id is in the list already."""
         name = None
         for step in steps:
             if step["command"] == "sketch.create":
                 name = step["params"]["name"]
             elif step["command"] == "sketch.line" and name is not None and name not in self.profiles:
-                self.profiles.setdefault("_pts_" + name, []).extend(step["params"]["points"])
+                self.profiles.setdefault("_pts_" + name, []).extend(p for p in step["params"]["points"] if not isinstance(p, str))
         pts = self.profiles.pop("_pts_" + name, None) if name else None
         if pts:
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
