@@ -17,6 +17,7 @@ CMD_RENAME = "body.rename"
 CMD_SAVE = "file.save"
 CMD_MEASURE = "inspect.measure"
 CMD_COMPARE = "inspect.compare"
+CMD_DISTANCE = "inspect.distance_to_body"
 CMD_SKETCH_INSPECT = "sketch.inspect"
 CMD_ACTIVATE = "component.activate"
 CMD_COMPONENTS = "component.list"
@@ -87,6 +88,11 @@ class SolidCraftSession:
     def compare(self, a, b, tolerance_mm):
         """The raw reply of inspect.compare for the bodies `a` and `b`: the surface deviation both ways."""
         return self._command(CMD_COMPARE, {"a": a, "b": b, "tolerance": tolerance_mm})
+
+    def distances(self, body, points):
+        """The distance in mm of each world point (mm) to the body: negative inside the material."""
+        reply = self._command(CMD_DISTANCE, {"body": body, "points": points})
+        return [r["distance_mm"] for r in reply["results"]]
 
     def topology(self, body):
         return self._client.call("body_topology", {"body": body}, self._timeout_s)

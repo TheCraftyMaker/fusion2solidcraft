@@ -83,6 +83,11 @@ The study read only the short form for some commands. "Seen" says which form was
 | U50 | Split Face to the closest point | `solid.split_face` has no closest-point projection | `detail: true` |
 | U51 | Split Face by a part of the curves of a sketch | `solid.split_face` takes all the curves of a sketch, with no curve list | `detail: true` |
 | U52 | Replace Face on a curved face or with a surface target | `solid.replace_face` takes planar faces and a plane or a parallel face | `detail: true` |
+| U55 | Rib and web with the thickness on one side of the curve | `symmetric` of `solid.rib` and `solid.web` is about the growth, and the thickness is always centered | `detail: true`; fixtures `rib_one_side`, `web_one_side` |
+| U56 | Rib up to the next face of its own body | The rib stops at another body in its way, also when `participants` names only the target | fixture `rib_other_body` |
+| U57 | Web that ends on a round or oblique wall | The `support` end is cut square to the curve and leaves a wedge of up to 1 mm open | fixtures `web_oblique`, `web_round_cup` |
+| U58 | Extend a rib along the sketch normal to the walls | `extend: true` changes nothing with `direction: "normal"` | A rib 0.5 to 7 mm from the wall |
+| U59 | Plastic boss: counterbore and countersink hole, step alignment, tip radius, hole draft, second side | `plastic.boss` has one diameter, one plain hole, a draft, a root fillet and ribs | `detail: true` |
 
 ## Defects in the compare and the import cache
 
